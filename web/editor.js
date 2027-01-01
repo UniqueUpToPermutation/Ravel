@@ -1199,15 +1199,23 @@ const Editor = (() => {
     S.input = false; S.caret = null; S.layer = 0; S.sel = []; S.track = null; plain();
   }
 
+  // Another project: nothing chosen or done in the last one applies to it.
+  function opened() {
+    queue = []; undo = []; redo = [];
+    drag = pressed = null;
+    reset(); moved(); draw();
+  }
+
   // The tracks that a choice of clef applies to.
   function chosen() {
+    const there = list => list.filter(i => meta.tracks[i]); // the page may still show a project that was closed
     if (!view) return [];
-    if (new Set(view.voices.map(v => v.part)).size === 1) return view.ids.slice();
-    if (S.bar) return [...new Set(view.voices.slice(S.bar.voice, S.bar.last + 1).flatMap(v => v.tracks))];
+    if (new Set(view.voices.map(v => v.part)).size === 1) return there(view.ids);
+    if (S.bar) return there([...new Set(view.voices.slice(S.bar.voice, S.bar.last + 1).flatMap(v => v.tracks))]);
     const on = parts().map(p => p.track);
     if (!on.length && S.track !== null) on.push(S.track);
     // Tracks that share a staff share its clef.
-    return [...new Set(view.voices.filter(v => v.tracks.some(i => on.includes(i))).flatMap(v => v.tracks))];
+    return there([...new Set(view.voices.filter(v => v.tracks.some(i => on.includes(i))).flatMap(v => v.tracks))]);
   }
 
   // A track's staves may come or go with its clef, so let go of places on the
@@ -1279,5 +1287,5 @@ const Editor = (() => {
   }
 
   build();
-  return { get on() { return S.on; }, keyName, draw, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
+  return { get on() { return S.on; }, keyName, draw, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, opened, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
 })();

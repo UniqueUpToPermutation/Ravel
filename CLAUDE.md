@@ -72,6 +72,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   on each track, so it is saved with the project. A host that can't keep it would need
   files named by the piece's id, which don't exist yet and must hold no notes. Zoom and
   layout stay on the Mac.
+- Another project: `leaves` in `index.html` notices that one was opened or tracks went away, and
+  `Editor.opened` drops the selection and undo. The page keeps `tracks`, as the panel sends only
+  what changed. `showEmpty` is the page without notes.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.
