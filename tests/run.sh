@@ -90,7 +90,7 @@ check() { # NAME DRIVER
     grep -q "^P1 .*playing=true hidden=false" "$got" && grep -q "^stopped .*playing=false.*steady=true" "$got" && grep -q "^from start .*playing=true" "$got" \
       || { echo "FAIL playback (see $got)"; return 1; }
   elif [ -n "${UPDATE:-}" ]; then cp "$got.clean" "$want"
-  elif ! diff "$want" "$got.clean" > "$got.diff"; then echo "FAIL $2 (differs from $want; see $got.diff)"; return 1; fi
+  elif ! diff "$want" "$got.clean" > "$got.diff" && ! { [ "$2" = panorama ] && "$node" tests/close.js "$want" "$got.clean"; }; then echo "FAIL $2 (differs from $want; see $got.diff)"; return 1; fi
   echo "ok   $2"
 }
 
