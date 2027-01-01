@@ -1,4 +1,4 @@
-start: 0/960/67(Slur) 960/1920/69(Slur) 1920/2880/71 2880/3840/72(Staccato+Accent) 3840/4320/74(Pizz.) 4320/4800/72(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+start: 0/960/67(slur) 960/1920/69(slur) 1920/2880/71 2880/3840/72(staccato+accent) 3840/4320/74(pizzicato) 4320/4800/72(pizzicato) 4800/5760/71(pizzicato) 5760/7680/67(tenuto) | msg=
 layout 14 of 14
 G sharp 68:1 [V:P0S0] (!p!^G2 A2 B2) .!accent!!ff!c2 | "^pizz."dc B2 "^arco"!tenuto!G4 | z8 | z8 | z8 | z8 | z8 | z8 |]
 again 69:0
@@ -6,7 +6,7 @@ flat 68:-1 [V:P0S0] (!p!_A2 =A2 B2) .!accent!!ff!c2 | "^pizz."dc B2 "^arco"!tenu
 flat x3 66:-1 [V:P0S0] (!p!_G2 A2 B2) .!accent!!ff!c2 | "^pizz."dc B2 "^arco"!tenuto!G4 | z8 | z8 | z8 | z8 | z8 | z8 |]
 natural 67:0
 dragged 960,1920,2880,3840,4320
-all up a semitone: 0/960/67{0}(Slur) 960/1920/70(Slur) 1920/2880/72 2880/3840/73(Staccato+Accent) 3840/4320/75(Pizz.) 4320/4800/73(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+all up a semitone: 0/960/67{0}(slur) 960/1920/70(slur) 1920/2880/72 2880/3840/73(staccato+accent) 3840/4320/75(pizzicato) 4320/4800/73(pizzicato) 4800/5760/71(pizzicato) 5760/7680/67(tenuto) | msg=
 disabled Trill Major,Portamento,Harmonics,Breath,Scoop,Doit,Fall,Stopped,Open,Trill Minor,Arco,C. Legno,Bridge,Fingerb.,Center,Con Sordino,Senza Sordino,Cup,Stem,Straight
 width 1320
 done

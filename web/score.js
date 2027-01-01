@@ -6,16 +6,19 @@
     "0":"C","1":"G","2":"D","3":"A","4":"E","5":"B","6":"F#","7":"C#" };
   const mod = (a, b) => ((a % b) + b) % b;
 
-  const MARKS = { "Staccato": ".", "Tenuto": "!tenuto!", "Accent": "!accent!", "Trill": "!trill!",
-    "Trill Major": "!trill!", "Trill Minor": "!trill!", "Tremolo": "!///!", "Harmonics": "!open!",
-    "Stopped": "!+!", "Breath": "!breath!" };
-  const TEXTS = { "Portamento": "port.", "Scoop": "scoop", "Doit": "doit", "Fall": "fall" };
+  // Articulations have our own names; the script in each host translates them.
+  const MARKS = { "staccato": ".", "tenuto": "!tenuto!", "accent": "!accent!", "trill": "!trill!",
+    "trill-major": "!trill!", "trill-minor": "!trill!", "tremolo": "!///!", "harmonic": "!open!",
+    "stopped": "!+!", "breath": "!breath!" };
+  // Single gestures, written on every note that has them.
+  const TEXTS = { "scoop": "scoop", "doit": "doit", "fall": "fall" };
   // Techniques stay in force, so they are written only where they change.
   const TECHNIQUES = [
-    { off: "arco", names: { "Pizz.": "pizz.", "C. Legno": "col legno", "Arco": "" } },
-    { off: "ord.", names: { "Bridge": "sul pont.", "Fingerb.": "sul tasto", "Center": "" } },
-    { off: "senza sord.", names: { "Con Sordino": "con sord.", "Cup": "cup mute", "Stem": "stem mute",
-      "Straight": "straight mute", "Senza Sordino": "" } }];
+    { off: "arco", names: { "pizzicato": "pizz.", "col-legno": "col legno", "arco": "" } },
+    { off: "ord.", names: { "sul-ponticello": "sul pont.", "sul-tasto": "sul tasto", "ordinario": "" } },
+    { off: "senza sord.", names: { "con-sordino": "con sord.", "cup-mute": "cup mute", "stem-mute": "stem mute",
+      "straight-mute": "straight mute", "senza-sordino": "" } },
+    { off: "senza port.", names: { "portamento": "port." }, glides: true }];
   const LEVELS = { pp: 0, p: 0.2, mp: 0.4, mf: 0.6, f: 0.8, ff: 1 };
 
   // Nearest named level. Stays on the current one for small differences, so
@@ -29,15 +32,18 @@
 
   // Finds gradual changes over three or more notes: runs that keep rising or
   // falling. Even steps count from one level; uneven ones need to go further,
-  // so ordinary expressive variation isn't mistaken for a hairpin.
+  // so ordinary expressive variation isn't mistaken for a hairpin. A rest of an
+  // eighth note or more ends one: silence has no dynamic.
   function findHairpins(heads, values, levels) {
     const all = Object.values(levels || LEVELS), gap = (Math.max(...all) - Math.min(...all)) / (all.length - 1);
     const found = [];
-    let i = 0;
+    let i = 0, sounding = 0;
+    const held = heads.map(h => sounding = Math.max(sounding, h.off));
+    const joined = k => heads[k + 1].on - held[k] < Q / 2;
     while (i + 1 < heads.length) {
       const dir = Math.sign(values[i + 1] - values[i]);
       let j = i;
-      while (j + 1 < heads.length && values[j] !== null && values[j + 1] !== null &&
+      while (j + 1 < heads.length && joined(j) && values[j] !== null && values[j + 1] !== null &&
         dir && Math.sign(values[j + 1] - values[j]) === dir) j++;
       const total = Math.abs(values[j] - values[i]);
       if (j - i >= 2) {
@@ -50,11 +56,14 @@
     return found;
   }
 
-  const KNOWN = new Set([...Object.keys(MARKS), ...Object.keys(TEXTS), "Slur",
+  const KNOWN = new Set([...Object.keys(MARKS), ...Object.keys(TEXTS), "slur",
     ...TECHNIQUES.flatMap(t => Object.keys(t.names))]);
 
   // Returns, per quantized note, the ABC to write before it and slur ends.
-  function markings(notes, grid, dyn) {
+  // signs lists everything written, so that it can be selected: where it is, the
+  // notes it covers, and erase, which takes a note and returns it without the sign.
+  // Words and dynamics belong to the staff; slurs and articulations to one voice of it.
+  function markings(notes, grid, dyn, scope) {
     const pre = new Map(), ends = new Map();
     const heads = [];
     for (const n of notes) {
@@ -69,36 +78,83 @@
       const v = h.notes.map(n => n.raw[6]).filter(x => typeof x === "number");
       return v.length ? Math.max(...v) : null;
     });
-    const hairpins = dyn ? findHairpins(heads, values, dyn.levels) : [];
+    const hairpins = dyn && scope === "staff" ? findHairpins(heads, values, dyn.levels) : [];
+    const signs = [], raws = (a, b) => heads.slice(a, b).flatMap(h => h.notes.map(n => n.raw));
+    const without = (n, names, add) => [...n.slice(0, 4), n[4].filter(a => !names.includes(a)).concat(add || []), ...n.slice(5)];
+    const withLevel = (n, v) => [...n.slice(0, 6), typeof n[6] === "number" ? v : n[6], ...n.slice(7)];
+    const running = TECHNIQUES.map(() => null);
+    let first = 0, letter = null;
+    const active = (h, t) => h && Object.keys(t.names).find(x => t.names[x] && h.arts.has(x));
     heads.forEach((h, i) => {
-      const text = [];
+      const text = [], here = { on: h.on, to: h.on, first: raws(i, i + 1) }, own = { slur: "", text: "", marks: "", dyn: "" };
+      pre.set(h.on, own);
+      if (scope === "voice") return articulations(h, i, here, own);
       TECHNIQUES.forEach((t, k) => {
-        const name = Object.keys(t.names).find(x => t.names[x] && h.arts.has(x));
+        const name = active(h, t);
         const label = name ? t.names[name] : "";
-        if (label !== now[k]) { text.push(label || t.off); now[k] = label; }
+        if (label !== now[k]) {
+          now[k] = label;
+          // A glide needs a note to glide into, so a rest or a fresh attack ends it unsaid.
+          const last = heads[i - 1];
+          if (t.glides && !label && (!last.arts.has("slur") || h.on - last.off > grid || h.arts.has("staccato"))) {
+            if (running[k]) { running[k].end = i; running[k] = null; }
+            return;
+          }
+          text.push(label || t.off);
+          // Without this sign, the technique before it carries on.
+          const before = active(heads[i - 1], t);
+          if (running[k]) running[k].end = i;
+          signs.push(running[k] = { ...here, kind: "text", label: label || t.off, start: i, end: heads.length,
+            erase: n => without(n, Object.keys(t.names), before) });
+        }
       });
       for (const a of h.arts) {
-        if (TEXTS[a]) text.push(TEXTS[a]);
-        else if (!KNOWN.has(a)) text.push(a.toLowerCase().replace(/["\\%]/g, ""));
+        if (!TEXTS[a] && KNOWN.has(a)) continue;
+        const label = TEXTS[a] || a.toLowerCase().replace(/["\\%]/g, "");
+        text.push(label);
+        signs.push({ ...here, kind: "text", label, notes: here.first, erase: n => without(n, [a]) });
       }
-      const next = heads[i + 1];
-      const joins = h.arts.has("Slur") && next && next.on - h.off <= grid;
-      let s = "";
-      if (joins && !open) { open = h; s = "("; }
-      else if (!joins && open) { ends.set(h.notes[0], true); open = null; }
-      s += text.length ? '"^' + text.join(", ") + '"' : "";
-      s += [...new Set([...h.arts].map(a => MARKS[a]).filter(Boolean))].join("");
+      own.text = text.length ? '"^' + text.join(", ") + '"' : "";
       if (dyn && values[i] !== null) {
         const starts = hairpins.find(p => p.from === i), ending = hairpins.find(p => p.to === i);
         if (!hairpins.some(p => p.from < i && i < p.to)) {
           const to = levelOf(values[i], dyn.levels, starts || ending ? null : level);
-          if (to !== level || ending) s += "!" + to + "!";
+          if (letter && (starts || to !== level || ending)) { letter.end = i; letter = null; }
+          if (to !== level || ending) {
+            own.dyn = "!" + to + "!";
+            const before = values.slice(0, i).filter(v => v !== null).pop();
+            signs.push(letter = { ...here, kind: "dynamic", label: to, start: i, end: heads.length,
+              anchors: !!(starts || ending), erase: n => withLevel(n, before === undefined ? null : before) });
+          }
           level = to;
         }
       }
-      if (s) pre.set(h.on, s);
     });
-    return { pre, ends, hairpins: hairpins.map(p => ({ on: heads[p.from].on, to: heads[p.to].on, sign: p.sign })) };
+
+    function articulations(h, i, here, own) {
+      const kinds = [...new Set([...h.arts].map(a => MARKS[a]).filter(Boolean))];
+      for (const mark of kinds) signs.push({ ...here, kind: "mark", label: mark, notes: here.first,
+        erase: n => without(n, Object.keys(MARKS).filter(a => MARKS[a] === mark)) });
+      own.marks = kinds.join("");
+      if (h.notes.some(n => n.raw[7])) signs.push({ ...here, kind: "shape", label: "", notes: here.first,
+        erase: n => [...n.slice(0, 7), null, ...n.slice(8)] });
+      const next = heads[i + 1];
+      const joins = h.arts.has("slur") && next && next.on - h.off <= grid;
+      if (joins && !open) { open = h; first = i; own.slur = "("; }
+      else if (!joins && open) {
+        ends.set(h.notes[0], true);
+        signs.push({ on: open.on, to: h.on, first: raws(first, first + 1), kind: "slur", label: "", notes: raws(first, i), erase: n => without(n, ["slur"]) });
+        open = null;
+      }
+    }
+    for (const g of signs) if (!g.notes) g.notes = raws(g.start, g.end);
+    // The notes at both ends of a hairpin keep their own dynamics without it.
+    for (const p of hairpins) {
+      const ends = new Set([...raws(p.from, p.from + 1), ...raws(p.to, p.to + 1)]);
+      signs.push({ on: heads[p.from].on, to: heads[p.to].on, first: raws(p.from, p.from + 1), kind: "hairpin", label: p.sign,
+        notes: raws(p.from, p.to + 1), erase: n => ends.has(n) ? n : withLevel(n, values[p.from]) });
+    }
+    return { pre, ends, signs, hairpins: hairpins.map(p => ({ on: heads[p.from].on, to: heads[p.to].on, sign: p.sign })) };
   }
 
   // Krumhansl key profiles; returns number of sharps (+) or flats (-).
@@ -214,9 +270,9 @@
     // A repeated pitch must end where its next attack begins.
     const last = {};
     for (const n of out) {
-      const prev = last[n.p];
+      const same = n.p + "/" + (n.raw[9] || 0), prev = last[same];
       if (prev && prev.off > n.on) prev.off = n.on;
-      last[n.p] = n;
+      last[same] = n;
     }
     return { notes: out.filter(n => n.off > n.on), trip };
   }
@@ -264,10 +320,221 @@
   const cleanLyric = s => String(s).replace(/[\\|%"\[\]\r\n]/g, "").trim()
     .replace(/[-_*~]/g, "").replace(/\s+/g, "~");
 
-  // Returns per-measure ABC and lyric tokens for one staff.
-  function staffMeasures(q, ms, key, grid, dyn) {
+  // Notes that only overlap the next one a little are played legato, which is
+  // not a second voice.
+  function trimLegato(notes, grid) {
+    const chosen = n => n.raw[9] || null;
+    notes.forEach((n, i) => {
+      const next = notes.slice(i + 1, i + 9).find(m => m.on > n.on);
+      if (next && chosen(n) === chosen(next) && n.off > next.on && n.off - next.on <= grid && next.off > n.off && next.on - n.on > n.off - next.on) n.off = next.on;
+    });
+  }
+
+  // For winds: gives every note that sounds with others a voice of its own, the
+  // highest first. A voice chosen by the user is kept where it has room.
+  const LINES = 4;
+  function assignLines(notes, grid) {
+    trimLegato(notes, grid);
+    // rank: how many higher notes sound with a note, at most, leaving out those
+    // whose voice the user chose. most: how many sound
+    // at once anywhere in the passage it overlaps with.
+    const with_ = new Map(notes.map(n => [n, []])), most = new Map();
+    let active = [], passage = [], size = 0;
+    const close = () => { passage.forEach(n => most.set(n, size)); passage = []; size = 0; };
+    for (const n of notes) {
+      active = active.filter(m => m.off > n.on);
+      if (!active.length) close();
+      for (const m of active) { with_.get(m).push(n); with_.get(n).push(m); }
+      active.push(n); passage.push(n); size = Math.max(size, active.length);
+    }
+    close();
+    const rank = n => {
+      const near = with_.get(n), times = [n.on, ...near.map(m => m.on).filter(t => t > n.on)];
+      return Math.max(...times.map(t => near.filter(m => !(m.raw[9] >= 1) && m.p > n.p && m.on <= t && m.off > t).length));
+    };
+    const held = Array(LINES).fill(null), last = Array(LINES).fill(null);
+    for (let i = 0; i < notes.length;) {
+      const on = notes[i].on, fresh = [];
+      while (i < notes.length && notes[i].on === on) fresh.push(notes[i++]);
+      fresh.sort((a, b) => b.p - a.p);
+      let free = held.map((n, k) => k).filter(k => !held[k] || held[k].off <= on);
+      free.forEach(k => held[k] = null);
+      const put = (n, k) => { n.layer = k; held[k] = n; last[k] = n.p; free = free.filter(f => f !== k); };
+      const rest = fresh.filter(n => {
+        const k = n.raw[9] >= 1 ? n.raw[9] - 1 : -1;
+        if (!free.includes(k)) return true;
+        put(n, k);
+      });
+      const extra = rest.splice(free.length);
+      const size = Math.max(...fresh.map(n => most.get(n)));
+      const cost = (n, k) => 10 * Math.abs(k - Math.min(rank(n), LINES - 1)) + (k >= size ? 5 : 0) + (last[k] === null ? 3 : Math.min(6, Math.abs(last[k] - n.p) / 2)) +
+        held.reduce((t, h, j) => t + (h && !(h.raw[9] >= 1) && (j < k ? h.p < n.p : h.p > n.p) ? 50 : 0), 0);
+      // The best way to hand the notes, from the top, to free voices in order.
+      const best = (a, from) => {
+        if (a === rest.length) return { cost: 0, to: [] };
+        let found = null;
+        for (let f = from; f <= free.length - (rest.length - a); f++) {
+          const more = best(a + 1, f + 1), total = cost(rest[a], free[f]) + more.cost;
+          if (!found || total < found.cost) found = { cost: total, to: [free[f], ...more.to] };
+        }
+        return found;
+      };
+      const to = best(0, 0).to;
+      rest.forEach((n, a) => put(n, to[a]));
+      extra.forEach(n => n.layer = LINES - 1); // more than four at once
+    }
+  }
+
+  // Gives each note of a staff a layer: 0, or 1 where a second voice moves
+  // separately. Notes that start and end together stay chords in one voice.
+  // A voice chosen by the user is kept, and the other notes fit around it.
+  function assignLayers(notes, grid, ms) {
+    const chosen = n => n.raw[9] >= 1 ? Math.min(n.raw[9], 2) - 1 : null;
+    trimLegato(notes, grid);
+    const last = [null, null], chords = [];
+    let i = 0;
+    while (i < notes.length) {
+      let j = i + 1, off = notes[i].off;
+      while (j < notes.length && notes[j].on < off) off = Math.max(off, notes[j++].off);
+      const group = notes.slice(i, j), end = [0, 0];
+      i = j;
+      const chord = group.every(n => n.on === group[0].on && n.off === group[0].off);
+      const put = (n, layer) => { n.layer = layer; end[layer] = Math.max(end[layer], n.off); last[layer] = n.p; };
+      if (chord) {
+        group.forEach(n => put(n, chosen(n) || 0));
+        if (group.length > 1 && group.every(n => chosen(n) === null)) chords.push(group);
+        continue;
+      }
+      const fixed = group.filter(n => chosen(n) !== null);
+      fixed.forEach(n => n.layer = chosen(n));
+      for (let a = 0; a < group.length;) {
+        const on = group[a].on, units = new Map();
+        for (; a < group.length && group[a].on === on; a++) {
+          if (chosen(group[a]) !== null) put(group[a], group[a].layer);
+          else units.set(group[a].off, (units.get(group[a].off) || []).concat(group[a]));
+        }
+        if (!units.size) continue;
+        for (const [off, u] of units) // the same rhythm as a chosen note: one chord
+          if (fixed.some(f => !f.layer && f.on === on && f.off === off)) { u.forEach(n => put(n, 0)); units.delete(off); }
+        if (!units.size) continue;
+        const until = Math.max(...units.keys()), taken = k => fixed.some(f => f.layer === k && f.on < until && f.off > on);
+        const mean = u => u.reduce((t, n) => t + n.p, 0) / u.length;
+        const list = [...units.values()].sort((x, y) => mean(y) - mean(x)), free = end.map((e, k) => e <= on && !taken(k));
+        if (list.length > 1) {
+          list.forEach((u, k) => u.forEach(n => put(n, free[0] && free[1] ? Math.min(k, 1) : free[0] || !free[1] && taken(1) ? 0 : 1)));
+          continue;
+        }
+        const unit = list[0], other = group.slice(a).find(n => chosen(n) === null && n.on < unit[0].off);
+        let layer = free[0] || !free[1] && taken(1) ? 0 : 1;
+        if (free[0] && free[1]) layer = other ? +(mean(unit) < other.p)
+          : last[1] !== null && Math.abs(mean(unit) - last[1]) < Math.abs(mean(unit) - last[0]) ? 1 : 0;
+        unit.forEach(n => put(n, layer));
+      }
+    }
+    // In a bar with two voices, chords are shared out between them.
+    const bars = n => { const out = []; for (let m = measureAt(ms, n.on); m < ms.length && ms[m].start < n.off; m++) out.push(m); return out; };
+    const two = new Set(notes.filter(n => n.layer).flatMap(bars));
+    for (const c of chords) if (bars(c[0]).every(m => two.has(m)))
+      c.sort((a, b) => a.p - b.p).slice(0, Math.floor(c.length / 2)).forEach(n => n.layer = 1);
+  }
+
+  // One staff: its ABC per measure for each voice, and everything written on it.
+  // Tracks that share it each have a main voice and perhaps a second one. Main
+  // voices are numbered first: with two tracks, n.layer is 0 and 1 for their main
+  // voices, and 2 and 3 for their second ones. slots lists those in use.
+  function numberVoices(qs, grid, ms, wind) {
+    qs.forEach((q, t) => {
+      if (wind) assignLines(q.notes, grid); else assignLayers(q.notes, grid, ms);
+      for (const n of q.notes) n.layer = t + qs.length * n.layer;
+    });
+  }
+
+  // More than two voices go on several staves, two to each: the higher ones on
+  // the first and the lower ones below. A voice stays on its staff throughout.
+  // before, if given, is how they were spread, which new voices fit around.
+  function spreadVoices(qs, before, wind) {
+    const sums = new Map();
+    for (const n of qs.flatMap(q => q.notes)) {
+      const s = sums.get(n.layer) || sums.set(n.layer, { time: 0, total: 0 }).get(n.layer), d = n.off - n.on;
+      s.time += d; s.total += d * n.p;
+    }
+    if (sums.size < 3) return null;
+    const mean = k => sums.get(k).total / sums.get(k).time;
+    const order = [...sums.keys()].sort((a, b) => mean(b) - mean(a) || a - b);
+    // The voices of a wind track are already in order from the top.
+    if (wind) qs.forEach((q, t) => {
+      const at = order.map((k, i) => i).filter(i => order[i] % qs.length === t), own = at.map(i => order[i]).sort((a, b) => a - b);
+      at.forEach((i, k) => order[i] = own[k]);
+    });
+    if (!before) return order.reduce((out, k, i) => { if (i % 2) out[out.length - 1].push(k); else out.push([k]); return out; }, []);
+    const out = before.map(s => s.filter(k => sums.has(k)));
+    for (const k of order) if (!out.some(s => s.includes(k))) {
+      const room = out.filter(s => s.length < 2).pop();
+      if (room) room.push(k); else out.push([k]);
+    }
+    return out.filter(s => s.length);
+  }
+
+  // slots, if given, says which of the numbered voices this staff has, upper first.
+  function buildStaff(qs, ms, key, grid, dyn, wind, slots) {
+    const count = qs.length;
+    if (!slots) numberVoices(qs, grid, ms, wind);
+    const all = qs.flatMap(q => q.notes).sort((a, b) => a.on - b.on || a.p - b.p);
+    if (!slots) {
+      slots = [0];
+      for (let k = 1; k < LINES * count; k++) if (all.some(n => n.layer === k)) slots.push(k);
+    }
+    const sounds = new Map(slots.map(k => [k, new Set()]));
+    for (const n of all) for (let m = measureAt(ms, n.on); m < ms.length && ms[m].start < n.off; m++) sounds.get(n.layer).add(m);
+
+    // Words, dynamics and hairpins, track by track. What tracks share at the same
+    // moment is written once; otherwise upper tracks have theirs above the staff.
+    const signs = [], hairpins = [], words = new Map(), seen = new Map(), above = new Map(slots.map(k => [k, new Set()]));
+    const write = (layer, on) => { const k = layer + "," + on; return words.get(k) || words.set(k, { text: [], dyn: "" }).get(k); };
+    const found = qs.map((q, t) => {
+      const starts = new Set(q.notes.filter(n => n.layer === t).map(n => n.on));
+      return markings(q.notes, grid, dyn, "staff").signs.map(s => ({ ...s, layer: starts.has(s.on) ? t : t + count, also: [] }));
+    });
+    found.forEach((list, t) => {
+      for (const s of list) {
+        const id = [s.kind, s.label, s.on, s.to].join(), first = seen.get(id);
+        if (first) { first.also.push(s); continue; }
+        seen.set(id, s); signs.push(s);
+      }
+    });
+    for (const s of signs) {
+      const t = s.layer % count, m = measureAt(ms, s.on), upper = s.layer === slots[0];
+      const alone = s.also.length || !slots.some(k => k % count !== t && sounds.get(k).has(m));
+      if (s.kind === "hairpin") hairpins.push({ on: s.on, to: s.to, sign: s.label, mark: s, above: !alone && upper });
+      else if (s.kind === "dynamic") { write(s.layer, s.on).dyn = "!" + s.label + "!"; if (!alone && upper) above.get(s.layer).add(s.on); }
+      else { const w = write(s.layer, s.on); w.text.push(s.label); w.side = alone || upper ? "^" : "_"; }
+    }
+
+    const layers = slots.map((k, place) => {
+      const notes = all.filter(n => n.layer === k), own = markings(notes, grid, dyn, "voice"), pre = new Map();
+      for (const [on, o] of own.pre) {
+        const w = words.get(k + "," + on);
+        pre.set(on, o.slur + (w && w.text.length ? '"' + w.side + w.text.join(", ") + '"' : "") + o.marks + (w ? w.dyn : ""));
+      }
+      // A voice's rests show only while it takes part, and never twice.
+      const lower = slots.slice(0, place), heard = new Map(lower.map(j => [j, all.filter(n => n.layer === j)]));
+      const silent = (a, b, m) => !sounds.get(k).has(m) ? place > 0 || slots.some(j => sounds.get(j).has(m))
+        : lower.some(j => sounds.get(j).has(m) && !heard.get(j).some(n => n.on < b && n.off > a));
+      const out = staffMeasures({ notes, trip: qs[k % count].trip }, ms, key, pre, own.ends, silent);
+      // Stems of voices that sound together point up and down in turn.
+      out.forEach((o, m) => {
+        const now = slots.filter(j => sounds.get(j).has(m));
+        o.stem = now.length < 2 || !now.includes(k) ? "auto" : now.indexOf(k) % 2 ? "down" : "up";
+      });
+      signs.push(...own.signs.map(s => ({ ...s, layer: k, also: [] })));
+      return out;
+    });
+    return { notes: all, layers, slots, signs, hairpins, above };
+  }
+
+  // Returns per-measure ABC and lyric tokens for one voice.
+  function staffMeasures(q, ms, key, pre, ends, silent) {
     const { notes, trip } = q;
-    const { pre, ends, hairpins } = markings(notes, grid, dyn);
     const cuts = new Set();
     for (const n of notes) { cuts.add(n.on); cuts.add(n.off); }
     for (const m of ms) { cuts.add(m.start); cuts.add(m.end); }
@@ -296,7 +563,9 @@
       const m = ms[p.mi], o = out[p.mi];
       if (p.mi !== lastM) { acc = {}; lastM = p.mi; }
       const beatLen = p.trip ? Q : m.beat;
-      if (o.abc && (p.a - m.start) % beatLen === 0) o.abc += " ";
+      // A space ends a beam: at each beat, and on both sides of a rest.
+      const before = pieces[i - 1], rests = !p.notes.length || before && before.mi === p.mi && !before.notes.length;
+      if (o.abc && (rests || (p.a - m.start) % beatLen === 0)) o.abc += " ";
       if (p.trip) {
         if (!tripLeft) {
           const beatEnd = m.start + (Math.floor((p.a - m.start) / Q) + 1) * Q;
@@ -307,14 +576,15 @@
         }
         tripLeft--;
       }
+      const hidden = !p.notes.length && silent(p.a, p.b, p.mi), z = hidden ? "x" : "z";
       const len = fraction(p.trip ? (p.b - p.a) * 1.5 : p.b - p.a);
       o.events++;
       const fresh = p.notes.filter(n => n.on === p.a);
       if (fresh.length && pre.has(p.a)) o.abc += pre.get(p.a);
-      o.marks.push({ at: o.abc.length, a: p.a, b: p.b, notes: p.notes, measure: p.mi });
+      o.marks.push({ at: o.abc.length, a: p.a, b: p.b, notes: p.notes, measure: p.mi, hidden });
       if (!p.notes.length) {
         // abcjs resizes "z8" to the opening meter, so avoid it in mixed-meter scores.
-        o.abc += len === "8" && ms[0].end !== 4 * Q ? "z4z4" : "z" + len;
+        o.abc += len === "8" && ms[0].end !== 4 * Q ? z + "4" + z + "4" : z + len;
         return;
       }
       const heads = p.notes.slice().sort((x, y) => x.p - y.p)
@@ -326,9 +596,12 @@
       const sung = fresh.find(n => cleanLyric(n.lyric));
       o.words.push(sung ? cleanLyric(sung.lyric) : "*");
     });
-    out.hairpins = hairpins;
     return out;
   }
+
+  // Wind players have one note each, so what sounds together is several players.
+  const isWind = name => /flute|piccolo|recorder|whistle|oboe|clarinet|bassoon|sax|\bhorns?\b|cor anglais|trumpet|cornet|fl[uü]gel|trombone|tuba|euphonium|wood ?wind|\bwinds\b|brass/i.test(name);
+  const isHorn = name => /\bhorns?\b/i.test(name) && !/english|anglais|fl[uü]gel|basset/i.test(name);
 
   function splitStaves(name, notes, clef) {
     if (clef === "grand") return [
@@ -348,8 +621,39 @@
     return [{ clef: at(0.5) < 57 ? "bass" : "treble", notes }];
   }
 
-  // parts: [{name, notes}], opts: {meters, bpm, grid, triplets, key, lyrics, title}
+  // What a track's name says it plays, without its number, or "" if it says nothing.
+  const NUMBER = /(?:[\s._#(-]*\d+|[\s._#(-]+[ivx]{1,4})\)?$/i, COPY = /[\s_(-]+copy[\s\d)]*$/i;
+  const ORDINAL = /^(?:1st|2nd|3rd|[4-9]th|first|second|third|fourth)\s+/i;
+  const baseName = name => String(name).trim().replace(COPY, "").replace(NUMBER, "").replace(ORDINAL, "").trim();
+  function instrument(name) {
+    const base = baseName(name).toLowerCase().replace(/([^s])s$/, "$1");
+    return /^(?:(?:new|unnamed|untitled|midi|audio)\s*)*(?:track|group|instrument)?$/.test(base) ? "" : base;
+  }
+
+  // Puts tracks of the same instrument together, up to four: [{ name, notes, clef }]
+  // becomes [[index, ...], ...]. One that needs a grand staff keeps it to itself.
+  function group(tracks) {
+    const out = [], open = new Map();
+    tracks.forEach((t, i) => {
+      const staves = splitStaves(t.name, t.notes, t.clef), what = staves.length > 1 ? "" : instrument(t.name), mates = what && open.get(what);
+      if (mates && mates.length < 4) return mates.push(i);
+      const fresh = [i];
+      out.push(fresh); open.set(what, fresh);
+    });
+    return out;
+  }
+
+  // "Horn 1" and "Horn 2" share the name "Horn 1, 2".
+  function groupName(names) {
+    if (names.length < 2) return names[0];
+    const numbers = names.map(n => (NUMBER.exec(n.trim().replace(COPY, "")) || [""])[0].replace(/[\s._#()-]/g, ""));
+    const base = baseName(names[0]);
+    return !numbers.every(Boolean) ? base : base + " " + (names.length > 2 ? numbers[0] + "–" + numbers[numbers.length - 1] : numbers.join(", "));
+  }
+
+  // parts: [{name, notes}] or, for tracks that share staves, [{name, tracks: [{id, notes}]}]; opts: {meters, bpm, grid, triplets, key, lyrics, title}
   function toABC(parts, opts) {
+    parts = parts.map((p, i) => p.tracks ? { ...p, notes: p.tracks.flatMap(t => t.notes) } : { ...p, tracks: [{ id: i, notes: p.notes }] });
     const all = parts.flatMap(p => p.notes);
     const grid = opts.grid || Q / 4;
     const key = opts.key === undefined || opts.key === null ? detectKey(all) : opts.key;
@@ -357,44 +661,64 @@
     const ms = buildMeasures(opts.meters, Math.max(end - grid / 2, opts.minEnd || 0));
     const voices = [], layout = [];
     parts.forEach((part, pi) => {
-      const staves = splitStaves(part.name, part.notes, part.clef);
+      const fine = opts.triplets !== false, dyn = opts.dynamics ? { levels: opts.levels } : null;
+      const wind = isWind(part.name);
+      let staves, spread = null, played = null;
+      if (wind || part.tracks.length > 1) {
+        played = part.tracks.map(t => quantize(t.notes, ms, grid, fine));
+        numberVoices(played, grid, ms, wind);
+        spread = spreadVoices(played, part.spread, wind);
+      }
+      if (spread) {
+        const clef = splitStaves(part.name, part.notes, part.clef), horns = isHorn(part.name) && (!part.clef || part.clef === "auto");
+        staves = spread.map((slots, i) => {
+          const own = played.flatMap(q => q.notes.filter(n => slots.includes(n.layer)));
+          const low = own.reduce((t, n) => t + n.p, 0) / own.length < 60;
+          return { slots, clef: !i ? clef[0].clef : horns ? low ? "bass" : "treble" : clef[clef.length - 1].clef };
+        });
+      } else staves = splitStaves(part.name, part.notes, part.clef);
       const ids = staves.map((s, si) => {
         const id = "P" + pi + "S" + si;
-        const q = quantize(s.notes, ms, grid, opts.triplets !== false);
+        const here = new Set(s.notes);
+        const qs = s.slots ? played.map(q => ({ trip: q.trip, notes: q.notes.filter(n => s.slots.includes(n.layer)) }))
+          : part.tracks.map(t => quantize(t.notes.filter(n => here.has(n)), ms, grid, fine));
+        const data = buildStaff(qs, ms, key, grid, dyn, wind, s.slots);
         voices.push({ id, part: pi, staff: si, staves: staves.length, clef: s.clef, name: si ? "" : part.name,
-          notes: q.notes, data: staffMeasures(q, ms, key, grid, opts.dynamics ? { levels: opts.levels } : null) });
-        return id;
+          tracks: part.tracks.map(t => t.id), spread, most: wind ? LINES : 2, notes: data.notes, data, ids: data.slots.map((_, k) => k ? id + "L" + k : id) });
+        return data.layers.length > 1 ? "(" + voices[voices.length - 1].ids.join(" ") + ")" : id;
       });
       layout.push(ids.length > 1 ? "{" + ids.join(" ") + "}" : ids[0]);
     });
     const plain = s => String(s).replace(/["\\%\r\n]/g, "");
     const lines = ["X:1", "T:" + plain(opts.title || ""), `M:${ms[0].num}/${ms[0].den}`, "L:1/8"];
     if (opts.bpm) lines.push("Q:1/4=" + Math.round(opts.bpm));
-    if (voices.length > 1) lines.push("%%score " + layout.join(" "));
+    if (voices.length > 1 || voices[0].ids.length > 1) lines.push("%%score " + layout.join(" "));
     lines.push("K:" + KEYS[key]);
-    for (const v of voices) lines.push(`V:${v.id} clef=${v.clef}` + (v.name ? ` name="${plain(v.name)}"` : ""));
+    for (const v of voices) v.ids.forEach((id, k) => lines.push(`V:${id} clef=${v.clef}` + (v.name && !k ? ` name="${plain(v.name)}"` : "")));
     // Break systems by how busy the measures are.
     let text = lines.join("\n") + "\n", system = 0, width = 0;
-    const map = [];
+    const map = [], above = []; // above: the characters of notes with their dynamic over the staff
     let i = 0;
     while (i < ms.length) {
       let j = i, weight = 0;
       while (j < ms.length && (opts.panorama || j - i < 6)) {
-        const w = Math.max(4, ...voices.map(v => v.data[j].events +
-          (opts.lyrics ? v.data[j].words.join("").length / 6 : 0)));
+        const w = Math.max(4, ...voices.flatMap(v => v.data.layers).map(data => data[j].events +
+          (opts.lyrics ? data[j].words.join("").length / 6 : 0)));
         if (!opts.panorama && j > i && weight + w > 30) break;
         weight += w; j++;
       }
-      for (const [vi, v] of voices.entries()) {
-        let s = `[V:${v.id}] `;
+      for (const [vi, v] of voices.entries()) for (const [n, data] of v.data.layers.entries()) {
+        const layer = v.data.slots[n];
+        let s = `[V:${v.ids[n]}] `;
         const words = [];
         for (let k = i; k < j; k++) {
           const m = ms[k], p = ms[k - 1];
           if (p && (p.num !== m.num || p.den !== m.den)) s += `[M:${m.num}/${m.den}] `;
-          for (const e of v.data[k].marks) map.push({ char: text.length + s.length + e.at, a: e.a, b: e.b,
-            notes: e.notes, measure: e.measure, voice: vi, system });
-          s += v.data[k].abc + (k === ms.length - 1 ? " |]" : " | ");
-          words.push(...v.data[k].words);
+          for (const e of data[k].marks) if (v.data.above.get(layer).has(e.a)) above.push(text.length + s.length + e.at);
+          for (const e of data[k].marks) map.push({ char: text.length + s.length + e.at, a: e.a, b: e.b,
+            notes: e.notes, measure: e.measure, hidden: e.hidden, voice: vi, layer, system });
+          s += data[k].abc + (k === ms.length - 1 ? " |]" : " | ");
+          words.push(...data[k].words);
         }
         text += s + "\n";
         if (opts.lyrics && words.some(w => w !== "*")) text += "w: " + words.join(" ") + "\n";
@@ -402,8 +726,40 @@
       width = Math.max(width, weight * 33 + 160);
       i = j; system++;
     }
-    return { abc: text, key, measures: ms, map, voices, width };
+    return { abc: text, key, measures: ms, map, above, voices, width };
   }
 
-  root.Score = { LEVELS, levelOf, toABC, detectKey, splitStaves, spell, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
+  // For abcjs to call between reading and drawing: where only one voice of a
+  // staff sounds, its stems go both ways as usual.
+  function setStems(tune, { voices, above }) {
+    const high = new Set(above);
+    const measure = voices.map(v => v.ids.map(() => 0));
+    for (const line of tune.lines) (line.staff || []).forEach((staff, i) => {
+      if (voices[i] && voices[i].ids.length > 1) staff.voices.forEach((voice, k) => {
+        const out = [];
+        let fresh = true;
+        for (const e of voice) {
+          if (e.el_type === "note") {
+            const stem = voices[i].data.layers[k][measure[i][k]].stem, outside = (e.decoration || []).filter(d => /^(staccato|tenuto|accent)$/.test(d));
+            let over = false;
+            for (let c = e.startChar; above.length && c < e.endChar; c++) over = over || high.has(c);
+            if (over || stem !== "auto") e.positioning = { ornamentPosition: stem === "down" ? "below" : "above", volumePosition: over ? "above" : "below", dynamicPosition: "below" };
+            // Articulations of divided voices go outside the stems. An ornament we
+            // never write keeps room for each until the page moves them there.
+            // Beams can make stems longer, so short notes get a little more.
+            if (stem !== "auto" && outside.length) for (let n = outside.length + (e.duration < 0.25 ? 2 : 0); n; n--) e.decoration.push("wedge");
+          }
+          if (fresh && e.el_type === "note") {
+            out.push({ el_type: "stem", direction: voices[i].data.layers[k][measure[i][k]].stem });
+            fresh = false;
+          }
+          if (e.el_type === "bar") { measure[i][k]++; fresh = true; }
+          out.push(e);
+        }
+        staff.voices[k] = out;
+      });
+    });
+  }
+
+  root.Score = { setStems, group, groupName, instrument, isHorn, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
 })(typeof module === "object" ? module.exports : window);

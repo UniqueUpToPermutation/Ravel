@@ -1,0 +1,19 @@
+yes panorama: finds the bar at both ends
+yes panorama: finds the next bar
+yes pages: finds the bar at both ends
+yes pages: finds the next bar
+yes no menu past the end
+yes dragging opens no menu
+yes a click opens the menu
+yes and starts no editing
+yes clicking away only closes it
+yes Escape closes it
+yes choosing closes it
+yes plays from the start of the bar
+yes jumps back while playing
+yes button says stop
+yes space plays on from the playhead
+yes button says play
+yes even with a note selected
+yes P plays from the selection
+yes nothing went wrong

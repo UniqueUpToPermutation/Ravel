@@ -1,0 +1,116 @@
+// What a piece remembers: its key, rhythm and what is shown, and each track's clefs.
+// The format is our own and the same for every host. The script inside the host
+// keeps it wherever that host can; here it arrives with "meta" and leaves as a
+// "settings" edit. Only settings belong in it, never notes.
+//
+//   piece  { v: 1, id, key: sharps or -flats, shortest: 8 | 16 | 32, triplets, combine, show: { dynamics, lyrics } }
+//   track  { id, staves: ["treble"] or ["treble", "bass"] }
+//
+// A missing field means "decide for me". Fields this version doesn't know are kept.
+// Ids are made when something is first saved, so looking at a score never changes it.
+const Settings = (() => {
+  const VERSION = 1, CLEFS = ["treble", "bass", "alto", "tenor"], STAVES = { grand: ["treble", "bass"] };
+  const shown = name => ({ usual: true, get: d => d.show && d.show[name], put: (d, v) => d.show = { ...d.show, [name]: v } });
+  // By the id of the control that shows each one.
+  const PIECE = {
+    key: { usual: "auto", get: d => Number.isInteger(d.key) && Math.abs(d.key) <= 7 ? String(d.key) : undefined,
+      put: (d, v) => { if (v === "auto") delete d.key; else d.key = +v; } },
+    grid: { usual: "240", get: d => ({ 8: "480", 16: "240", 32: "120" })[d.shortest], put: (d, v) => d.shortest = 3840 / v },
+    triplets: { usual: true, get: d => d.triplets, put: (d, v) => d.triplets = v },
+    dynamics: shown("dynamics"),
+    combine: { usual: true, get: d => d.combine, put: (d, v) => d.combine = v },
+    lyrics: { ...shown("lyrics"), usual: false }
+  };
+
+  let host = null;                                  // the last "meta"
+  let mine = { piece: {}, clefs: {}, ids: {} };     // changes the host hasn't confirmed
+  let waiting = false;                              // some couldn't be sent yet
+
+  const newer = () => !!(host && host.settings && host.settings.v > VERSION);
+  const piece = () => !newer() && host && host.settings || {};
+  const track = i => !newer() && host && host.tracks[i] && host.tracks[i].settings || {};
+  const saved = id => {
+    const { get, usual } = PIECE[id], value = get(piece());
+    return typeof value === typeof usual ? value : usual;
+  };
+  const savedClef = i => {
+    const s = track(i).staves;
+    if (!Array.isArray(s)) return "auto";
+    if (s.join() === STAVES.grand.join()) return "grand";
+    return s.length === 1 && CLEFS.includes(s[0]) ? s[0] : "auto";
+  };
+  const value = id => id in mine.piece ? mine.piece[id] : saved(id);
+  const clef = i => mine.clefs[i] || savedClef(i);
+
+  // The clef of a staff that these tracks share.
+  const clefOf = list => list.map(clef).find(c => c !== "auto") || "auto";
+
+  const field = id => typeof PIECE[id].usual === "boolean" ? "checked" : "value";
+  // Makes the controls say what is in force.
+  function show() {
+    for (const id in PIECE) {
+      const e = document.getElementById(id), v = value(id);
+      if (e[field(id)] !== v) e[field(id)] = v;
+    }
+    const e = document.getElementById("clef"), on = Editor.chosen(), clefs = new Set(on.map(clef));
+    e.value = clefs.size === 1 ? [...clefs][0] : on.length ? "" : "auto";
+    e.title = on.length && host ? "For " + on.map(i => host.tracks[i].name || "Track " + (i + 1)).join(", ") : "Click a bar to choose whose clef to change";
+  }
+
+  function receive(meta) {
+    const before = host ? host.tracks.map((t, i) => clef(i)) : [], names = m => m.tracks.map(t => t.name).join("\n");
+    if (host && host.file !== meta.file) { mine = { piece: {}, clefs: {}, ids: {} }; waiting = false; }
+    else if (host && names(host) !== names(meta)) { mine.clefs = {}; mine.ids = {}; }
+    host = meta;
+    for (const id in mine.piece) if (mine.piece[id] === saved(id)) delete mine.piece[id];
+    for (const i in mine.clefs) if (mine.clefs[i] === savedClef(i)) delete mine.clefs[i];
+    const changed = meta.tracks.map((t, i) => i).filter(i => before[i] !== undefined && before[i] !== clef(i));
+    if (changed.length) Editor.reclef(changed);
+    show();
+  }
+
+  function change(id, v) {
+    if (!host || value(id) === v) return show();
+    mine.piece[id] = v;
+    show(); save();
+  }
+
+  function changeClef(tracks, v) {
+    if (!host) return show();
+    for (const i of tracks) mine.clefs[i] = v;
+    Editor.reclef(tracks);
+    show(); save();
+  }
+
+  const makeId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+  // An id made for a save stays the same until the host confirms it.
+  const idFor = (where, old) => old || (mine.ids[where] = mine.ids[where] || makeId());
+
+  function save() {
+    const why = host.storage === false ? "Instrument X can't keep this setting, so it lasts until you close the window."
+      : newer() ? "This project's settings were saved by a newer Sheet Music, so this change lasts until you close the window. Update Sheet Music to keep it."
+      : Editor.blocked() ? "This change lasts until you close the window. To keep it in the project, tick “Allow editing from page” in the Sheet Music panel in Instrument X." : "";
+    waiting = !!why;
+    if (!Editor.attached()) return;
+    if (why) return Editor.message(why);
+    const doc = { ...piece(), v: VERSION, id: idFor("piece", piece().id) };
+    for (const id in mine.piece) PIECE[id].put(doc, mine.piece[id]);
+    const seen = new Set(), tracks = [];
+    host.tracks.forEach((t, i) => {
+      // Duplicating a track copies its id with it, so the copy gets a new one.
+      const old = track(i), id = idFor(i, seen.has(old.id) ? null : old.id);
+      seen.add(id);
+      if (id === old.id && !(i in mine.clefs)) return;
+      const settings = { ...old, id };
+      if (mine.clefs[i] === "auto") delete settings.staves;
+      else if (mine.clefs[i]) settings.staves = STAVES[mine.clefs[i]] || [mine.clefs[i]];
+      tracks.push({ i, was: old.id || null, settings });
+    });
+    Editor.save([{ k: "settings", was: piece().id || null, piece: doc, tracks }]);
+  }
+
+  // Editing was allowed after all.
+  function retry() { if (waiting && host && !Editor.blocked()) save(); }
+
+  return { receive, show, change, changeClef, clef, clefOf, retry, piece: Object.keys(PIECE), field };
+})();

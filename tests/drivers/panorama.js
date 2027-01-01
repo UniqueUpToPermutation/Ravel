@@ -5,7 +5,7 @@ for(let k=1;k<12;k++)for(const n of N.slice(0,60))N.push([n[0]+k*34560,n[1]+k*34
 const t0=performance.now();tracks[0]=N;render();const ms=Math.round(performance.now()-t0);const main=document.getElementById("desk"),svg=()=>document.querySelector("#paper svg").getBoundingClientRect();
 const info=l=>say(l+" measures="+view.measures.length+" systems="+(1+view.map[view.map.length-1].system)+" svg="+Math.round(svg().width)+"x"+Math.round(svg().height)+" scrollW="+main.scrollWidth);
 info("panorama render "+ms+"ms");document.getElementById("tab-view").click();
-window.__go=()=>{pos={t:"pos",m:60,at:60*3840+1000,bpm:60,playing:true};heard=performance.now();showPosition();
+window.__go=()=>{pos={t:"pos",m:60,at:60*3840+1000,bpm:60,playing:true};keepTime(pos);showPosition();
  const p=document.getElementById("playhead").getBoundingClientRect();say("playhead x="+Math.round(p.left)+" scrollLeft="+Math.round(main.scrollLeft));
  window.__go=()=>{pos.playing=false;printing=true;render();info("print");printing=false;render();info("back");document.getElementById("pages").click();info("pages");document.getElementById("panorama").click();say("done")};say("shot:pan2")};
 say("shot:pan1")})()})()

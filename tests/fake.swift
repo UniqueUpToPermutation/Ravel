@@ -15,8 +15,9 @@ class Delegate: NSObject, NSApplicationDelegate {
     try! node.run()
     Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
       if board.changeCount != seen {
-        seen = board.changeCount
-        try? (board.string(forType: .string) ?? "").write(toFile: dir + "/clip.txt", atomically: true, encoding: .utf8)
+        let count = board.changeCount, text = board.string(forType: .string) ?? ""
+        if !text.isEmpty { seen = count } // empty may mean half written, so look again
+        try? text.write(toFile: dir + "/clip.txt", atomically: true, encoding: .utf8)
       }
       if let out = file("out.txt") {
         try? FileManager.default.removeItem(atPath: dir + "/out.txt")

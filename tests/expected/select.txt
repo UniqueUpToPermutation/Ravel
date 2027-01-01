@@ -1,0 +1,49 @@
+editing=false
+first click, a bar: bar=0,1,1 mark=- notes=3840,4320,4800,5760 caret=3840 boxes=1 picked=0
+editing=true
+bar 1: bar=0,0,0 mark=- notes=0,960,1920,2880 caret=0 boxes=1 picked=0
+extended: bar=0,0,1 mark=- notes=0,960,1920,2880,3840,4320,4800,5760 caret=0 boxes=1 picked=0
+empty bar of the other staff: bar=1,1,1 mark=- notes= caret=3840 boxes=1 picked=0
+note input starts at the bar: bar=- mark=- notes= caret=3840 boxes=0 picked=0
+  bar up an octave: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(staccato+accent) 86@null(pizzicato) 84@null(pizzicato) 83@null(pizzicato) 79@null(tenuto) msg=
+still selected: bar=0,1,1 mark=- notes=3840,4320,4800,5760 caret=3840 boxes=1 picked=0
+  undone: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(staccato+accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
+escape: bar=- mark=- notes= caret=3840 boxes=0 picked=0
+a note: bar=- mark=- notes=960 caret=960 boxes=0 picked=0
+slur : bar=- mark=0,slur,0, notes= caret=0 boxes=0 picked=1
+  deleted: 67@0.3() 69@0.33() 71@0.28() 72@0.9(staccato+accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
+mark .: bar=- mark=0,mark,2880,. notes= caret=2880 boxes=1 picked=1
+  deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
+mark !accent!: bar=- mark=0,mark,2880,!accent! notes= caret=2880 boxes=1 picked=1
+  deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(staccato) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
+text pizz.: bar=- mark=0,text,3840,pizz. notes= caret=3840 boxes=1 picked=0
+  deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(staccato+accent) 74@null() 72@null() 71@null() 67@null(tenuto) msg=
+text arco: bar=- mark=0,text,5760,arco notes= caret=5760 boxes=1 picked=0
+  deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(staccato+accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto+pizzicato) msg=
+dynamic ff: bar=- mark=0,dynamic,2880,ff notes= caret=2880 boxes=1 picked=1
+  deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.28(staccato+accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
+  all undone: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(staccato+accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
+  ff changed to mp: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.45(staccato+accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
+  Staccato lit: true
+  staccato switched off: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
+  hairpins: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.429(pizzicato) 71@0.5(pizzicato) 67@0.643(tenuto) msg=
+its dynamic: bar=- mark=0,dynamic,3840,p notes= caret=3840 boxes=1 picked=1
+  kept: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.429(pizzicato) 71@0.5(pizzicato) 67@0.643(tenuto) msg=This dynamic starts or ends a hairpin. Delete the hairpin first, or choose another dynamic.
+hairpin: bar=- mark=0,hairpin,3840,< notes= caret=3840 boxes=0 picked=1
+  deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.357(pizzicato) 71@0.357(pizzicato) 67@0.643(tenuto) msg=
+one note's hairpin: bar=- mark=0,shape,2880, notes= caret=2880 boxes=0 picked=1
+  deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(staccato+accent) 74@0.357(pizzicato) 72@0.357(pizzicato) 71@0.357(pizzicato) 67@0.643(tenuto) msg=
+  flute notes added: 0/67@0.3(slur) 960/69@0.33(slur) 1920/71@0.28() 2880/72@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/72@null() 960/74@null() 1920/76@null() 2880/78@null() msg=
+two staves, two bars: bar=0,1,0,1 notes=8,4 heads=12 boxes=1
+back to one bar: bar=0,1,0,0 notes=4,4 heads=8 boxes=1
+  octave up: 0/79@0.3(slur) 960/81@0.33(slur) 1920/83@0.28() 2880/84@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/84@null() 960/86@null() 1920/88@null() 2880/90@null() msg=
+still selected: bar=0,1,0,0 notes=4,4 heads=8 boxes=1
+  tenuto: 0/79@0.3(slur+tenuto) 960/81@0.33(slur+tenuto) 1920/83@0.28(tenuto) 2880/84@0.9(staccato+accent+tenuto) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/84@null(tenuto) 960/86@null(tenuto) 1920/88@null(tenuto) 2880/90@null(tenuto) msg=
+  p: 0/79@0.3(slur+tenuto) 960/81@0.3(slur+tenuto) 1920/83@0.3(tenuto) 2880/84@0.3(staccato+accent+tenuto) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/84@0.3(tenuto) 960/86@0.3(tenuto) 1920/88@0.3(tenuto) 2880/90@0.3(tenuto) msg=
+  undone twice: 0/79@0.3(slur) 960/81@0.33(slur) 1920/83@0.28() 2880/84@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/84@null() 960/86@null() 1920/88@null() 2880/90@null() msg=
+  octave undone: 0/67@0.3(slur) 960/69@0.33(slur) 1920/71@0.28() 2880/72@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/72@null() 960/74@null() 1920/76@null() 2880/78@null() msg=
+upward: bar=0,1,0,0 notes=4,4 heads=8 boxes=1
+  deleted: 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) ||  msg=
+  restored: 0/67@0.3(slur) 960/69@0.33(slur) 1920/71@0.28() 2880/72@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/72@null() 960/74@null() 1920/76@null() 2880/78@null() msg=
+pages: signs=209 drawn=209 missed=
+pages: wrong bars=0

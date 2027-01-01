@@ -37,6 +37,7 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
     let (kind, body): (&str, &'static [u8]) = match path {
         "/" => ("text/html; charset=utf-8", include_bytes!("../web/index.html")),
         "/score.js" => ("text/javascript", include_bytes!("../web/score.js")),
+        "/settings.js" => ("text/javascript", include_bytes!("../web/settings.js")),
         "/editor.js" => ("text/javascript", include_bytes!("../web/editor.js")),
         "/transport.js" => ("text/javascript", include_bytes!("../web/transport.js")),
         "/abcjs-basic-min.js" => ("text/javascript", include_bytes!("../web/abcjs-basic-min.js")),

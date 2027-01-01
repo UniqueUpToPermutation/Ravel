@@ -1,6 +1,6 @@
 #!/bin/bash
 # tests/run.sh            run every check against a simulated Instrument X
-# tests/run.sh NAME...    run some of tests/drivers (live also runs reconnect)
+# tests/run.sh NAME...    run some of tests/drivers (live also runs reconnect, and settings runs reopened)
 # tests/run.sh --open     open the app with the simulator, to try it by hand
 # UPDATE=1 tests/run.sh   save the results as the new expected ones
 # tests/run.sh --picture  save what the app looks like to target/simulator/picture.png
@@ -37,9 +37,11 @@ app() { # NAME [DRIVER]: the app, pointed at the simulator
 }
 
 close_fake() { # NAME
-  local pid child
+  local pid child i
   pid=$(pgrep -f "^$out/$1/Fake.app/") || return 0
   child=$(pgrep -P "$pid"); kill $pid $child 2>/dev/null
+  # Its holder leaves a moment later; the next run must not find it.
+  for i in $(seq 50); do [ -S "${TMPDIR:-/tmp/}sm-$1.sock" ] || break; sleep 0.1; done
 }
 
 drive() { # NAME DRIVER: one run of the app with a test script inside its page
@@ -79,6 +81,7 @@ scenario() { # NAME
   "$out/testboard" "$1" "kept $1"
   [ "$1" = clipboard ] && { open -g -a "$out/$1/Fake.app"; sleep 2; }
   drive "$1" "$1"; check "$1" "$1" || bad=1
+  if [ "$1" = settings ]; then drive settings reopened; check settings reopened || bad=1; fi
   if [ "$1" = live ]; then drive live reconnect; check live reconnect || bad=1; fi
   [ "$("$out/testboard" "$1")" = "kept $1" ] || { echo "FAIL $1: the clipboard was not restored"; bad=1; }
   close_fake "$1"
@@ -102,7 +105,7 @@ failed=0
 if [ $# -eq 0 ]; then
   cargo test --quiet > "$out/cargo.out" 2>&1 && echo "ok   cargo test" || { echo "FAIL cargo test (see $out/cargo.out)"; failed=1; }
   for f in fuzz marks-fuzz; do node "tests/$f.js" > "$out/$f.out" 2>&1 && echo "ok   $f" || { echo "FAIL $f (see $out/$f.out)"; failed=1; }; done
-  set -- live clipboard entry markings dynamics hairpins accidentals panorama playback navigate
+  set -- live clipboard entry markings dynamics hairpins accidentals panorama playback navigate menu select voices settings combine spacing
 fi
 # Three at a time: macOS slows hidden windows down when many run together.
 while [ $# -gt 0 ]; do

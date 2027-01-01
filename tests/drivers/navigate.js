@@ -3,7 +3,8 @@ addEventListener("load", async () => {
   const N = []; for (let i = 0; i < 400; i++) N.push([i * 960, i * 960 + 960, 60 + i % 12, "", [], 1, null, null, null]);
   tracks[0] = N; render(); await sleep(150);
   const stage = $("stage"), near = (a, b, d = 1.5) => Math.abs(a - b) <= d, cx = 700, cy = 300;
-  const wheel = d => desk.dispatchEvent(new WheelEvent("wheel", { deltaY: d, clientX: cx, clientY: cy, bubbles: true, cancelable: true }));
+  // Positive zooms out. Here the wheel is unaffected by natural scrolling.
+  const wheel = d => desk.dispatchEvent(new WheelEvent("wheel", { deltaY: -d, clientX: cx, clientY: cy, bubbles: true, cancelable: true }));
   const mouse = (type, x, y, button, buttons) => desk.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button, buttons, bubbles: true, cancelable: true }));
   const bars = () => [desk, document.documentElement, document.body, document.querySelector("main")].every(e => getComputedStyle(e).overflowY !== "scroll" && (e.offsetWidth === e.clientWidth) && (getComputedStyle(e).overflowX !== "auto"));
   const check = (name, ok) => log((ok ? "yes " : "NO  ") + name);
@@ -28,10 +29,10 @@ addEventListener("load", async () => {
   const room = desk.scrollHeight - desk.clientHeight; desk.scrollTop = 0; await drag(0, -50);
   check("pans up and down", room > 20 && near(desk.scrollTop, Math.min(50, room)));
   $("zoom").value = "1"; $("zoom").dispatchEvent(new Event("change")); await sleep(200);
-  desk.scrollLeft = 0; $("b-edit").click(); await sleep(150); wheel(-60); await sleep(250); desk.scrollLeft = 0;
+  desk.scrollLeft = 0; $("b-edit").click(); await sleep(150); wheel(-60); await sleep(250); await until(() => !stage.classList.contains("zooming")); desk.scrollLeft = 0;
   pick(1920);
   check("clicking a note works when zoomed", JSON.stringify(Editor._state.sel.map(n => n[0])) === "[1920]");
-  $("pages").click(); await sleep(200); was = $("stage").offsetWidth; wheel(-100); await sleep(250);
+  $("pages").click(); await sleep(200); was = $("stage").offsetWidth; wheel(-100); await sleep(250); await until(() => !stage.classList.contains("zooming"));
   check("pages zoom too", $("stage").offsetWidth > was * 1.1);
   check("pages have no scroll bars", bars());
   pick(1920);

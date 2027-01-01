@@ -65,6 +65,9 @@
   .dyn { font: italic 700 18px/1 var(--serif); }
   [popover] { position: fixed; inset: 142px 16px auto auto; margin: 0; padding: 16px; color: var(--ink);
     background: var(--bar); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 36px #0003; }
+  #menu { inset: auto; padding: 5px; border-radius: 9px; }
+  #menu button { height: 28px; }
+  #b-play { min-width: 64px; }
   #help { width: 400px; max-height: calc(100vh - 165px); overflow: auto; }
   #help h2 { margin: 0 0 10px; font-size: 14px; }
   #help dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; }
@@ -94,15 +97,22 @@
   .playing ~ #playhead { opacity: 1; }
   #stage { user-select: none; -webkit-user-select: none; }
   #overlay .box { border: 1px solid #2557d6; background: #2557d61a; border-radius: 2px; }
+  #overlay .bar { border-width: 2px; }
+  #paper .picked { fill: #2557d6; } #paper .shape.picked { fill: none; stroke: #2557d6; stroke-width: 1.6; }
+  #paper .chosen { fill: #2557d6 !important; } #paper .chosen.second { fill: #1f8f4e !important; } #paper .chosen.third { fill: #b8620f !important; } #paper .chosen.fourth { fill: #a8328c !important; }
   #overlay .caret { width: 2px; border-radius: 1px; background: #2557d6; }
-  #overlay .head { width: 18px; height: 14px; margin: -7px 0 0 -9px; transform: scale(var(--size, 1)); border-radius: 50%; background: #2557d666; }
+  #overlay .caret.second { background: #1f8f4e; }
+  .big .sign { height: 26px; line-height: 26px; font-weight: 600; } .sign.second { color: light-dark(#1f8f4e, #5fd08f); }
+  #overlay .caret.third { background: #b8620f; } .sign.third { color: light-dark(#b8620f, #f0a35a); }
+  #overlay .caret.fourth { background: #a8328c; } .sign.fourth { color: light-dark(#a8328c, #e88bd2); }
+  [aria-pressed=true] .sign { color: inherit; }
   #message { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw);
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
   #message:empty { display: none; }
   @media (max-width: 800px) { main { margin-top: 12px; } }
   @media print { #top, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
     #desk { overflow: visible; }
-    main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now { fill: #000 !important; } }
+    main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>
 </head>
 <body>
@@ -134,6 +144,7 @@
     <div class="group"><div class="items grid">
       <label>Key <select id="key"><option value="auto">Auto</option></select></label>
       <label>Clef <select id="clef"><option value="auto">Auto</option><option value="treble">Treble</option><option value="bass">Bass</option><option value="alto">Alto</option><option value="tenor">Tenor</option><option value="grand">Grand staff</option></select></label>
+      <label style="justify-content:flex-start" title="Tracks named alike, such as Violin and Violin 2, become voices on one staff"><input type="checkbox" id="combine" checked> Combine same instruments</label>
     </div><div class="title">Staff</div></div>
     <div class="group"><div class="items grid">
       <label>Shortest note <select id="grid"><option value="480">8th</option><option value="240" selected>16th</option><option value="120">32nd</option></select></label>
@@ -156,27 +167,32 @@
     <dt>2–7</dt><dd>32nd, 16th, 8th, quarter, half, whole</dd>
     <dt>. &nbsp;T</dt><dd>Dotted, triplet</dd>
     <dt>+ &nbsp;-</dt><dd>Sharp or flat: a semitone up or down</dd>
+    <dt>Option+1 &nbsp;to 4</dt><dd>Write in that voice, or move the selected notes to it</dd>
     <dt>=</dt><dd>Natural</dd>
     <dt>↑ ↓</dt><dd>Move by step</dd>
     <dt>Shift+↑ ↓</dt><dd>Move by semitone</dd>
     <dt>Cmd+↑ ↓</dt><dd>Move by octave</dd>
     <dt>← →</dt><dd>Previous or next note</dd>
+    <dt>Click</dt><dd>Select a note, a marking, or the bar around an empty spot</dd>
     <dt>Drag</dt><dd>Select the notes in a box</dd>
-    <dt>Shift+click</dt><dd>Select a range</dd>
+    <dt>Shift+click</dt><dd>Select a range of notes, or bars on one or more staves</dd>
     <dt>Cmd+A</dt><dd>Select the whole track</dd>
-    <dt>Delete</dt><dd>Remove the selected notes</dd>
+    <dt>Delete</dt><dd>Remove the selected notes or marking</dd>
     <dt>Cmd+Z</dt><dd>Undo; add Shift to redo</dd>
-    <dt>Space</dt><dd>Play or stop</dd>
+    <dt>Space</dt><dd>Play from the playhead, or stop</dd>
+    <dt>P</dt><dd>Play from the selection</dd>
+    <dt>Right-click</dt><dd>Play from that bar</dd>
     <dt>Right-drag</dt><dd>Move around the score</dd>
     <dt>Scroll wheel</dt><dd>Zoom in or out at the pointer</dd>
     <dt>Esc</dt><dd>Stop input or clear the selection</dd>
   </dl>
 </div>
+<div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button></div>
 <div id="desk">
 <main>
   <div id="empty">
     <h2>Waiting for a score</h2>
-    <p>In Instrument X, open a project and show the <b>Sheet Music</b> panel in the script side panel.</p>
+    <p>In Instrument X, open a project and click the scripts tab in the side panel. Instrument X starts Sheet Music only once that tab has been shown.</p>
     <p>If nothing appears, check that <b>Live updates</b> is ticked there, or choose <b>Rescan</b> in the script menu.</p>
   </div>
   <div id="stage"><div id="paper"></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
@@ -186,6 +202,7 @@
 <script src="abcjs-basic-min.js"></script>
 <script src="transport.js"></script>
 <script src="score.js"></script>
+<script src="settings.js"></script>
 <script src="editor.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -195,8 +212,13 @@ for (let k = -7; k <= 7; k++) $("key").add(new Option(
   Score.KEYS[k] + " major" + (k ? ` (${Math.abs(k)}${k > 0 ? "♯" : "♭"})` : ""), k));
 
 function receive(msg) {
-  if (msg.t === "pos") { pos = msg; heard = performance.now(); return showPosition(); }
-  if (msg.t === "meta") { meta = msg; updateParts(); $("name").textContent = $("name").title = scoreTitle(); }
+  if (msg.t === "pos") { pos = msg; keepTime(msg); return showPosition(); }
+  if (msg.t === "meta") {
+    const old = meta && Editor.outdated();
+    meta = msg; Settings.receive(msg); updateParts();
+    if (Editor.outdated()) Editor.message(Editor.RESCAN); else if (old) Editor.message("");
+    $("name").textContent = $("name").title = scoreTitle();
+  }
   if (msg.t === "link") return Editor.linked(msg);
   if (msg.t === "diag") return console.log("Instrument X reports", msg);
   if (msg.t === "track" && !Editor.received(msg)) return;
@@ -221,8 +243,12 @@ function render() {
   const choice = $("part").value, editing = Editor.on;
   const ids = (choice === "all" ? order() : [choice === "current" ? meta.current : +choice])
     .filter(i => tracks[i]);
-  const parts = ids.map(i => ({ name: meta.tracks[i].name || "Track " + (i + 1), notes: tracks[i],
-    clef: $("clef").value !== "auto" ? $("clef").value : Editor.clefFor(i, tracks[i], meta.tracks[i].name) }));
+  const named = ids.map(i => ({ name: meta.tracks[i].name || "Track " + (i + 1), notes: tracks[i], clef: Settings.clef(i), id: i }));
+  const parts = ($("combine").checked ? Editor.groupsFor(named) : named.map((t, k) => [k])).map(list => {
+    const on = list.map(k => ids[k]), notes = list.flatMap(k => named[k].notes), name = Score.groupName(list.map(k => named[k].name));
+    const clef = Settings.clefOf(on);
+    return { name, notes, spread: Editor.spreadFor(on[0]), tracks: on.map(i => ({ id: i, notes: tracks[i] })), clef: clef !== "auto" ? clef : Editor.clefFor(on[0], notes, name) };
+  });
   if (!parts.length || !editing && !parts.some(p => p.notes.length)) {
     $("paper").innerHTML = ""; lastAbc = ""; view = null; $("empty").hidden = false; Editor.draw(); return;
   }
@@ -236,19 +262,21 @@ function render() {
     minEnd: editing ? Math.max(8 * 3840, end + 4 * 3840) : 0, // room to write
     title: panorama ? "" : scoreTitle() });
   view.ids = ids;
+  Editor.keepSpread();
   $("empty").hidden = true;
   const main = document.querySelector("main");
   main.classList.toggle("panorama", panorama);
   showZoom();
   const key = [panorama, view.abc].join();
   if (key !== lastAbc) {
-    lastAbc = key;
-    visual = ABCJS.renderAbc("paper", view.abc, { add_classes: true, staffwidth: panorama ? Math.round(view.width) : 1000,
+    lastAbc = key; lit = "";
+    visual = ABCJS.renderAbc("paper", view.abc, { add_classes: true, afterParsing: tune => Score.setStems(tune, view), staffwidth: panorama ? Math.round(view.width) : 1000,
       ...(panorama ? {} : { responsive: "resize" }),
       format: { stretchlast: panorama, measurenb: 0, titlefont: "Palatino 24", voicefont: "Palatino 14",
         annotationfont: "Palatino 14 italic", vocalfont: "Palatino 14", tempofont: "Palatino 14",
         ...(panorama ? { sysstaffsep: 12, topmargin: 0, bottommargin: 0 } : {}) } })[0];
     const svg = $("paper").querySelector("svg");
+    spreadMarks();
     natural = null;
     if (panorama) {
       natural = { w: parseFloat(svg.getAttribute("width")), h: parseFloat(svg.getAttribute("height")) };
@@ -260,6 +288,40 @@ function render() {
   view.visual = visual;
   Editor.draw();
   showPosition();
+}
+
+// abcjs writes articulations beside the notehead, which for two voices is between
+// them. Here they go outside instead: over the upper stems and under the lower ones,
+// where Score.setStems had room kept for them. Accents never lie on the staff lines.
+function spreadMarks() {
+  const moves = [], room = $("paper").querySelectorAll('[data-name="scripts.wedge"]'); // measure first: changes make measuring slow
+  const staves = [...$("paper").querySelectorAll(".abcjs-staff")].map(s => s.getBBox()).filter(b => b.width);
+  const staffOf = b => staves.reduce((a, s) => Math.abs(s.y + s.height / 2 - b.y) < Math.abs(a.y + a.height / 2 - b.y) ? s : a);
+  const handled = new Set([...room].map(r => r.closest(".abcjs-note")));
+  for (const part of $("paper").querySelectorAll('[data-name="scripts.sforzato"]')) {
+    const g = part.closest(".abcjs-note"), head = g && !handled.has(g) && g.querySelector(".abcjs-notehead");
+    if (!head) continue;
+    const b = part.getBBox(), h = head.getBBox(), staff = staffOf(h), gap = h.height * 0.35;
+    if (b.y < h.y) { if (b.y + b.height > staff.y - gap) moves.push([part, staff.y - gap - b.height - b.y]); }
+    else if (b.y < staff.y + staff.height + gap) moves.push([part, staff.y + staff.height + gap - b.y]);
+  }
+  for (const g of new Set([...room].map(r => r.closest(".abcjs-note")))) {
+    const marks = [...g.querySelectorAll('[data-name="scripts.staccato"], [data-name="scripts.tenuto"], [data-name="scripts.sforzato"]')];
+    const heads = [...g.querySelectorAll(".abcjs-notehead")].map(p => p.getBBox()), stem = [...g.querySelectorAll(".abcjs-stem")].map(p => p.getBBox());
+    const body = heads.concat(stem), keep = g.querySelector('[data-name="scripts.wedge"]').getBBox();
+    const up = keep.y < heads[0].y, gap = heads[0].height * 0.35;
+    const first = stem.length ? gap * 2 : gap; // clear of a slanted beam
+    let y = up ? Math.min(...body.map(b => b.y)) - first : Math.max(...body.map(b => b.y + b.height)) + first;
+    const staff = staffOf(heads[0]);
+    for (const part of marks) {
+      if (part.dataset.name === "scripts.sforzato") y = up ? Math.min(y, staff.y - gap) : Math.max(y, staff.y + staff.height + gap);
+      const b = part.getBBox(), top = up ? y - b.height : y;
+      moves.push([part, top - b.y]);
+      y = up ? top - gap : top + b.height + gap;
+    }
+  }
+  room.forEach(r => r.remove());
+  for (const [part, dy] of moves) part.setAttribute("transform", `translate(0 ${dy})`);
 }
 
 // Zooming only resizes the finished drawing, so it stays quick for big scores.
@@ -282,8 +344,6 @@ function resizePaper() {
     main.style.width = printing ? "" : 1120 * scale + "px";
     Object.assign($("paper").style, { width: "100%", height: "" });
   }
-  const line = $("paper").querySelector(".abcjs-staff");
-  $("stage").style.setProperty("--size", Math.max(0.45, Math.min(3, (line ? line.getBoundingClientRect().height : 31) / 31)));
   Editor.moved();
 }
 
@@ -320,7 +380,7 @@ let turned = 1;
 desk.addEventListener("wheel", e => {
   e.preventDefault();
   let d = e.deltaY * (e.deltaMode ? 16 : 1);
-  if (e.webkitDirectionInvertedFromDevice) d = -d; // forward zooms in, whatever the scrolling setting
+  if (!e.webkitDirectionInvertedFromDevice) d = -d; // back zooms in, by request, whatever the scrolling setting
   const first = turned === 1;
   turned *= Math.exp(-Math.max(-120, Math.min(120, d)) * 0.002);
   if (first) setTimeout(() => { const f = turned; turned = 1; if (f !== 1) zoomBy(f, e.clientX, e.clientY); }, 12);
@@ -329,24 +389,56 @@ let pinch = 1;
 desk.addEventListener("gesturestart", e => { e.preventDefault(); pinch = scale; });
 desk.addEventListener("gesturechange", e => { e.preventDefault(); zoomBy(pinch * e.scale / scale, e.clientX, e.clientY); });
 
-// Dragging with the right button moves the paper.
+// Dragging with the right button moves the paper; a click with it opens a menu.
 let grip = null, strayed = false;
 desk.addEventListener("mousedown", e => {
   if (e.button !== 2) return;
-  grip = { x: e.clientX, y: e.clientY };
-  desk.classList.add("panning");
+  grip = { x: e.clientX, y: e.clientY, moved: false };
 });
 addEventListener("mousemove", e => {
   if (!grip) return;
   if (!(e.buttons & 2)) return letGo(); // released outside the window
+  if (!grip.moved && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 5) return;
+  desk.classList.add("panning");
   desk.scrollLeft -= e.clientX - grip.x;
   desk.scrollTop -= e.clientY - grip.y;
-  grip = { x: e.clientX, y: e.clientY };
+  grip = { x: e.clientX, y: e.clientY, moved: true };
   strayed = true; // stop following the playhead until playback next starts
 });
 const letGo = () => { grip = null; desk.classList.remove("panning"); };
-addEventListener("mouseup", e => { if (e.button === 2) letGo(); });
-addEventListener("blur", letGo);
+addEventListener("mouseup", e => {
+  if (e.button !== 2) return;
+  const clicked = grip && !grip.moved;
+  letGo();
+  if (clicked) openMenu(e.clientX, e.clientY);
+});
+addEventListener("blur", () => { letGo(); closeMenu(); });
+
+const menu = $("menu");
+let from = null, dismissing = false;
+function openMenu(x, y) {
+  from = view && Editor.measureAt(x, y);
+  if (!from) return;
+  menu.showPopover();
+  menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + "px";
+  menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + "px";
+  $("playhere").focus({ preventScroll: true });
+}
+const closeMenu = () => { if (menu.matches(":popover-open")) menu.hidePopover(); };
+$("playhere").onclick = () => { closeMenu(); strayed = false; Editor.playFrom(from.start); };
+menu.addEventListener("keydown", e => {
+  e.stopPropagation(); // not an editing shortcut
+  if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); closeMenu(); }
+});
+// A click elsewhere only closes the menu; it doesn't also edit the score.
+addEventListener("mousedown", e => {
+  const outside = menu.matches(":popover-open") && !menu.contains(e.target);
+  dismissing = outside && e.button === 0;
+  if (outside) closeMenu();
+  if (dismissing) e.stopPropagation();
+}, true);
+addEventListener("click", e => { if (dismissing) { dismissing = false; e.stopPropagation(); } }, true);
+desk.addEventListener("wheel", closeMenu, { passive: true });
 addEventListener("contextmenu", e => e.preventDefault());
 
 let visual = null, printing = false;
@@ -376,38 +468,71 @@ $("pages").checked = !$("panorama").checked;
   $(id).blur(); render();
 }));
 
-// Instrument X reports the position a few times a second; between reports the
-// playhead glides on at the current tempo.
-let heard = 0, gliding = false;
+// Instrument X reports the position a few times a second, unevenly. Between
+// reports a clock runs at the tempo, and each report only nudges its speed, so
+// the playhead glides. A difference of over a beat is a jump, and taken at once.
+let clock = null, gliding = false, lit = "", drift = 0, frame = 0;
+const clockAt = now => clock.at + clock.speed * Math.min(1500, now - clock.when);
+function keepTime(msg) {
+  const now = performance.now(), speed = msg.bpm / 60 * 960 / 1000; // ticks per ms
+  if (!msg.playing || !clock) { clock = msg.playing ? { at: msg.at, when: now, speed } : null; return; }
+  const at = clockAt(now), off = msg.at - at;
+  clock = Math.abs(off) > 960 ? { at: msg.at, when: now, speed }
+    : { at, when: now, speed: speed * Math.max(0.5, Math.min(1.5, 1 + off / (speed * 600))) };
+}
+
 function showPosition() {
-  const line = $("playhead"), paper = $("paper");
-  const ahead = pos && pos.playing ? Math.min(600, performance.now() - heard) / 1000 * pos.bpm / 60 * 960 : 0;
-  const spot = pos && view && Editor.place(pos.at + ahead);
+  const line = $("playhead"), paper = $("paper"), playing = !!(pos && pos.playing), now = performance.now();
+  const spot = pos && view && Editor.place(playing && clock ? clockAt(now) : pos.at);
   line.hidden = !spot;
-  paper.classList.toggle("playing", !!(pos && pos.playing));
+  Editor.showPlaying(playing);
+  paper.classList.toggle("playing", playing);
   if (spot) Object.assign(line.style, { transform: `translateX(${spot.x}px)`, top: spot.top + "px", height: spot.bottom - spot.top + "px" });
-  paper.querySelectorAll(".now").forEach(e => e.classList.remove("now"));
-  if (!pos || !pos.playing) { strayed = false; return; }
-  paper.querySelectorAll(".abcjs-mm" + pos.m).forEach(e => e.classList.add("now"));
-  const follow = spot && $("follow").checked && !strayed;
-  if (follow && $("panorama").checked) {
-    // Hold the playhead about a third of the way across while the music moves.
-    desk.scrollLeft += line.getBoundingClientRect().left - innerWidth * 0.35;
-  }
-  if (follow) {
+  light(playing ? pos.m : null);
+  if (!playing) { strayed = false; frame = 0; return; }
+  const since = frame ? Math.min(100, now - frame) : 0;
+  frame = now;
+  if (spot && $("follow").checked && !strayed) {
     const r = line.getBoundingClientRect(), bar = $("top").offsetHeight;
+    if ($("panorama").checked) {
+      // Keep the playhead about a third of the way across. The paper eases after
+      // it, because the spacing of the notes, and so its speed, keeps changing.
+      const ahead = r.left - innerWidth * 0.35;
+      const step = Math.abs(ahead) > innerWidth * 0.3 ? ahead : ahead * (1 - Math.exp(-since / 350));
+      const want = desk.scrollLeft + step + drift;
+      desk.scrollLeft = Math.round(want);
+      drift = Math.max(-1, Math.min(1, want - desk.scrollLeft)); // scrolling is in whole pixels
+    }
     const far = r.top < bar + 10 || r.bottom > innerHeight - 40;
-    if (far && performance.now() - scrolled > 900) {
-      scrolled = performance.now();
+    if (far && now - scrolled > 900) {
+      scrolled = now;
       desk.scrollTo({ top: desk.scrollTop + r.top - bar - 60, behavior: "smooth" });
     }
   }
   if (!gliding) { gliding = true; requestAnimationFrame(() => { gliding = false; showPosition(); }); }
 }
+
+// Colors the bar being played; only touches the page when the bar changes.
+function light(m) {
+  const key = m === null ? "" : m + lastAbc;
+  if (key === lit) return;
+  lit = key;
+  $("paper").querySelectorAll(".now").forEach(e => e.classList.remove("now"));
+  if (m !== null) $("paper").querySelectorAll(".abcjs-mm" + m).forEach(e => e.classList.add("now"));
+}
 let scrolled = 0;
 
-["part", "key", "grid", "triplets", "lyrics", "clef", "dynamics"].forEach(id => $(id).addEventListener("change", () => {
-  $(id).blur(); Editor.reset(); render(); }));
+$("part").addEventListener("change", () => { $("part").blur(); Editor.reset(); render(); });
+Settings.piece.forEach(id => $(id).addEventListener("change", () => {
+  const e = $(id);
+  e.blur(); Editor.message(""); Editor.reset(); Settings.change(id, e[Settings.field(id)]); render(); }));
+$("clef").addEventListener("change", () => {
+  const value = $("clef").value, on = Editor.chosen();
+  $("clef").blur(); Editor.message("");
+  if (on.length) Settings.changeClef(on, value);
+  else { Settings.show(); Editor.message("Click a bar first, then choose the clef for its track."); }
+  render();
+});
 addEventListener("paste", e => {
   const found = [...e.clipboardData.getData("text").matchAll(/@@IXS([\s\S]*?)IXS@@/g)];
   if (!found.length) return;
@@ -419,11 +544,17 @@ addEventListener("paste", e => {
 const MODES = {
   opening: ["Opening Instrument X…", "wait"],
   live: ["Live", "live"],
+  silent: ["Open the scripts tab in Instrument X to start", "wait"],
   clipboard: ["Connected by clipboard", "wait", [["Refresh", "refresh"], ["Relaunch for live updates", "relaunch"]]],
   closed: ["Instrument X is closed", "off", [["Open Instrument X", "open"]]]
 };
+// Instrument X doesn't run the panel until its tab is shown, so being connected
+// isn't enough to be live: something must have been heard from it.
+let connection = null, heard = false;
 function showMode(mode) {
-  const [text, look, actions = []] = MODES[mode];
+  connection = mode;
+  if (mode === "opening" || mode === "closed") heard = false;
+  const [text, look, actions = []] = MODES[mode === "live" && !heard ? "silent" : mode];
   setStatus(text, look);
   $("actions").replaceChildren(...actions.map(([name, what]) => {
     const b = document.createElement("button");
@@ -435,6 +566,7 @@ function showMode(mode) {
 Transport.start(msg => {
   if (msg.t === "status") return showMode(msg.mode);
   if (msg.t === "notice") return Editor.message(msg.text);
+  if (!heard) { heard = true; if (connection === "live") showMode("live"); }
   receive(msg);
 });
 </script>

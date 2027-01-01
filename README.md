@@ -15,6 +15,19 @@ Score data is never written to disk by the app.
 Right-drag moves the score and the scroll wheel zooms at the pointer. **View > Zoom > Fit**
 goes back to the whole height.
 
+Click a note, a marking (a slur, *pizz.*, a dynamic, a hairpin) or an empty spot in a bar
+to select it; Shift+click extends over more bars and staves, and Delete removes what is selected.
+Right-click a bar for **Play from here**.
+
+The key, shortest note, triplets, clefs and what is shown are kept inside the Instrument X
+project, so save the project to keep them. To change a clef, click a bar of that track first.
+
+Tracks with the same name apart from a number, such as Violin and Violin 2, share a staff as
+Voice 1 and Voice 2; their second voices come after those. More than two voices
+go on further staves, two to each, with the higher ones on top. On woodwind
+and brass tracks every simultaneous note is a voice, as each player has one note. **View > Combine same instruments**
+turns this off.
+
 ## Running (VS Code: Run and Debug)
 
 - **Sheet Music + Instrument X** installs the panel script, then starts the app,

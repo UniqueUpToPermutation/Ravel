@@ -10,7 +10,7 @@ function getClientInfo() {
     "name": SCRIPT_TITLE,
     "category": "Utilities",
     "author": "Local",
-    "versionNumber": 3,
+    "versionNumber": 4,
     "minEditorVersion": 65537,
     "type": "SidePanelSection"
   };
@@ -54,13 +54,34 @@ function toBlicks(ticks) {
   return ticks * (SV.QUARTER / TICKS);
 }
 
+// Sheet Music's names for articulations, which are the same for every host, and
+// what Instrument X calls them. Any others pass through under their own name.
+var ARTICULATIONS = {
+  "staccato": "Staccato", "tenuto": "Tenuto", "accent": "Accent", "slur": "Slur",
+  "trill": "Trill", "trill-major": "Trill Major", "trill-minor": "Trill Minor",
+  "tremolo": "Tremolo", "portamento": "Portamento", "harmonic": "Harmonics",
+  "breath": "Breath", "scoop": "Scoop", "doit": "Doit", "fall": "Fall",
+  "stopped": "Stopped", "open": "Open", "pizzicato": "Pizz.", "arco": "Arco",
+  "col-legno": "C. Legno", "sul-ponticello": "Bridge", "sul-tasto": "Fingerb.",
+  "ordinario": "Center", "con-sordino": "Con Sordino", "senza-sordino": "Senza Sordino",
+  "cup-mute": "Cup", "stem-mute": "Stem", "straight-mute": "Straight"
+};
+var NEUTRAL = {};
+for(var neutralName in ARTICULATIONS) NEUTRAL[ARTICULATIONS[neutralName]] = neutralName;
+
+function translate(list, table) {
+  var names = [];
+  for(var i = 0; i < list.length; i ++) {
+    var name = String(list[i]);
+    names.push(table.hasOwnProperty(name) ? table[name] : name);
+  }
+  return names;
+}
+
 // The articulation functions exist in Instrument X but are not in the public docs.
 function readArticulations(note) {
   if(typeof note.getArticulations != "function") return [];
-  var list = note.getArticulations() || [];
-  var names = [];
-  for(var i = 0; i < list.length; i ++) names.push(String(list[i]));
-  return names;
+  return translate(note.getArticulations() || [], NEUTRAL);
 }
 
 // Each note may have a dynamic from 0 to 1, or none.
@@ -153,10 +174,51 @@ function writeSpelling(note, value) {
   else if(readSpelling(note) !== null) note.removeScriptData("sheetMusicSpelling");
 }
 
+// The voice of its track a note was written in, from 1 to 4; null lets the page decide.
+function readVoice(note) {
+  if(typeof note.getScriptData != "function") return null;
+  var value = note.getScriptData("sheetMusicVoice");
+  return value >= 1 && value <= 4 ? value : null;
+}
+
+function writeVoice(note, value) {
+  if(typeof note.setScriptData != "function") return;
+  if(value >= 1 && value <= 4) note.setScriptData("sheetMusicVoice", value);
+  else if(readVoice(note) !== null) note.removeScriptData("sheetMusicVoice");
+}
+
+// The settings of the piece are kept on the project, and those of a track on the
+// track, so they follow it when it is moved or copied. web/settings.js has the format.
+var SETTINGS = "sheetMusicSettings";
+
+function readSettings(owner) {
+  try {
+    var value = JSON.parse(owner.getScriptData(SETTINGS));
+    return value && typeof value == "object" ? value : null;
+  } catch(e) {
+    return null; // none yet
+  }
+}
+
+function checkSettings(owner, was, next) {
+  var now = owner && readSettings(owner), id = now && now.id || null;
+  if(!owner || id !== was && id !== next.id)
+    throw new Error("the project changed in the meantime, so try again");
+}
+
+function writeSettings(op) {
+  var project = SV.getProject(), i;
+  checkSettings(project, op.was, op.piece);
+  for(i = 0; i < op.tracks.length; i ++)
+    checkSettings(project.getTrack(op.tracks[i].i), op.tracks[i].was, op.tracks[i].settings);
+  project.setScriptData(SETTINGS, JSON.stringify(op.piece));
+  for(i = 0; i < op.tracks.length; i ++)
+    project.getTrack(op.tracks[i].i).setScriptData(SETTINGS, JSON.stringify(op.tracks[i].settings));
+}
+
 function readSupported() {
   try {
-    var list = SV.getMainEditor().getSupportedArticulations(), names = [];
-    for(var i = 0; i < list.length; i ++) names.push(String(list[i]));
+    var names = translate(SV.getMainEditor().getSupportedArticulations(), NEUTRAL);
     return names.length ? names : null;
   } catch(e) {
     return null;
@@ -169,7 +231,8 @@ function readMeta() {
   var tracks = [];
   for(var i = 0; i < project.getNumTracks(); i ++) {
     var track = project.getTrack(i);
-    tracks.push({ "name": track.getName(), "order": track.getDisplayOrder() });
+    tracks.push({ "name": track.getName(), "order": track.getDisplayOrder(),
+      "settings": readSettings(track) });
   }
   var marks = axis.getAllMeasureMarks();
   var meters = [];
@@ -178,6 +241,9 @@ function readMeta() {
   var current = SV.getMainEditor().getCurrentTrack();
   return {
     "t": "meta",
+    "protocol": 2, // 2: our own articulation names, and settings
+    "storage": typeof project.setScriptData == "function",
+    "settings": readSettings(project),
     "file": String(project.getFileName() || "").split(/[\/\\]/).pop(),
     "tracks": tracks,
     "meters": meters,
@@ -214,7 +280,7 @@ function readTrack(index) {
       notes.push([toTicks(on), toTicks(note.getEnd() + offset),
         Math.round(note.getPitch() + shift), note.getLyrics() || "",
         readArticulations(note), g, readDynamic(note),
-        lane ? readShape(lane, note) : null, readSpelling(note)]);
+        lane ? readShape(lane, note) : null, readSpelling(note), readVoice(note)]);
     }
   }
   return { "t": "track", "i": index, "notes": notes };
@@ -300,7 +366,7 @@ function hasNoteAt(group, onset) {
 function setArticulations(note, names) {
   if(typeof note.setArticulations != "function")
     throw new Error("this version can't set articulations");
-  note.setArticulations(names);
+  note.setArticulations(translate(names, ARTICULATIONS));
 }
 
 // Finds the group to hold a note at the given time, lengthening the nearest
@@ -338,9 +404,12 @@ function groupFor(track, on, off) {
 
 function applyOp(op) {
   if(op.k == "read") return;
+  if(op.k == "settings") return writeSettings(op);
   if(op.k == "play") {
-    var axis = SV.getProject().getTimeAxis();
-    SV.getPlayback().seek(axis.getSecondsFromBlick(toBlicks(op.at)));
+    if(typeof op.at == "number") {
+      var axis = SV.getProject().getTimeAxis();
+      SV.getPlayback().seek(axis.getSecondsFromBlick(toBlicks(op.at)));
+    }
     SV.getPlayback().play();
     return;
   }
@@ -363,6 +432,7 @@ function applyOp(op) {
     if(to[4].join() != readArticulations(note).join()) setArticulations(note, to[4]);
     if(typeof to[6] == "number" && to[6] !== readDynamic(note)) note.setDynamic(to[6]);
     writeSpelling(note, to[8]);
+    writeVoice(note, to[9]);
     if(to[7]) writeShape(ref.getTarget(), note.getOnset(), note.getEnd(), to[7]);
     return;
   }
@@ -388,6 +458,7 @@ function applyOp(op) {
     if(to[4].join() != from[4].join()) setArticulations(note, to[4]);
     if(to[6] !== from[6]) note.setDynamic(to[6]);
     if(to[8] !== from[8]) writeSpelling(note, to[8]);
+    if(to[9] !== from[9]) writeVoice(note, to[9]);
     if(reshape && to[7]) writeShape(hit.group, note.getOnset(), note.getEnd(), to[7]);
   }
 }
@@ -414,15 +485,16 @@ function checkForEdits() {
       var batch = match ? JSON.parse(match[1]) : null;
       if(batch && batch.id !== lastEdit) {
         lastEdit = batch.id;
-        var errors = [], touched = {}, undo = false;
+        var errors = [], touched = {}, undo = false, settings = false;
         for(var i = 0; i < batch.ops.length; i ++) {
           var op = batch.ops[i];
           try {
-            if(op.i !== undefined) {
+            if(op.k == "settings") settings = true;
+            if(op.i !== undefined || op.k == "settings") {
               if(!undo) SV.getProject().newUndoRecord();
               undo = true;
-              touched[op.i] = true;
             }
+            if(op.i !== undefined) touched[op.i] = true;
             applyOp(op);
           } catch(e) {
             errors.push(op.k + ": " + (e && e.message || e));
@@ -433,6 +505,7 @@ function checkForEdits() {
           // Nothing is listening to our output, so the answer goes back the same way.
           SV.setHostClipboard(answer(touched, batch.ops) + ack);
         } else {
+          if(settings) sendIfChanged("meta", readMeta());
           for(var t in touched) sendIfChanged("track" + t, readTrack(Number(t)));
           SV.print(ack);
         }
