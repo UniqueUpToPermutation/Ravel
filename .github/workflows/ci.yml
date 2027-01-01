@@ -41,13 +41,18 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-      - run: tests/run.sh
+      - name: Run the tests
+        run: mkdir -p target/simulator && tests/run.sh 2>&1 | tee target/simulator/all.txt
+      - name: Show what failed
+        if: failure()
+        run: node tests/explain.js
       - name: Keep the results if something failed
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ runner.os }}
           path: |
+            target/simulator/all.txt
             target/simulator/**/*.out
             target/simulator/**/*.diff
             target/simulator/**/*.clean
