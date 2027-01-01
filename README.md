@@ -7,6 +7,8 @@
 
 See your project as a score while it plays, and edit it as one.
 
+[![CI](https://github.com/UniqueUpToPermutation/Ravel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/UniqueUpToPermutation/Ravel/actions/workflows/ci.yml)
+
 </div>
 
 ![An orchestral score in Ravel during playback, with a line marking the current position](docs/score.png)
