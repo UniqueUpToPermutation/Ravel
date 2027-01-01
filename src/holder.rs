@@ -95,7 +95,11 @@ pub fn run() -> std::io::Result<()> {
         }
     });
 
-    Command::new("open").args(["-a", &config::app_path(), "--stdout", &name, "--stderr", &name]).status()?;
+    let mut open = Command::new("open");
+    if config::hidden() {
+        open.arg("-g"); // stay in the background
+    }
+    open.args(["-a", &config::app_path(), "--stdout", &name, "--stderr", &name]).status()?;
     for _ in 0..120 {
         if process::instrument_x().is_some() {
             break;

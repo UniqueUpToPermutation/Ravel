@@ -1,6 +1,6 @@
 panorama render … measures=108 systems=1 svg=25534x219 scrollW=25614
-playhead x=463 scrollLeft=14055
-print measures=108 systems=31 svg=1040x5621 scrollW=1120
+playhead x=462 scrollLeft=14055
+print measures=108 systems=31 svg=1040x5621 scrollW=1320
 back measures=108 systems=1 svg=25534x219 scrollW=25614
-pages measures=108 systems=31 svg=1040x5621 scrollW=1120
+pages measures=108 systems=31 svg=1040x5621 scrollW=1320
 done

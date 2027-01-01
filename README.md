@@ -10,6 +10,11 @@ Live, editable sheet music for Dreamtonics Instrument X on macOS.
 
 Score data is never written to disk by the app.
 
+## Getting around
+
+Right-drag moves the score and the scroll wheel zooms at the pointer. **View > Zoom > Fit**
+goes back to the whole height.
+
 ## Running (VS Code: Run and Debug)
 
 - **Sheet Music + Instrument X** installs the panel script, then starts the app,

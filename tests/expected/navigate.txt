@@ -1,0 +1,15 @@
+yes no scroll bars
+yes right-drag pans
+yes letting go stops
+yes right-drag selects nothing
+yes wheel zooms in
+yes the music under the pointer stays
+yes zoom shown
+yes wheel zooms out
+yes zoom has a limit
+yes pans up and down
+yes clicking a note works when zoomed
+yes pages zoom too
+yes pages have no scroll bars
+yes clicking works in zoomed pages
+yes prints at normal size

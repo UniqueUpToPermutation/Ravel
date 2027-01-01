@@ -2,7 +2,7 @@
 (async()=>{window.__go=()=>say("done");const N=[];for(let i=0;i<56;i++)N.push([i*480,i*480+480,[60,64,67,72,76,72,67,64][i%8],"",[],1,i<20?.2+i*.6/19:i<40?.8-(i-20)*.6/19:null,null]);
 for(let i=0;i<4;i++)N.push([26880+i*1920,28800+i*1920,[57,67,79,65][i],"",[],1,i==1?.2:null,[[-12,-6,0],[0,-6,-12],[-12,0,-12],[-12,-6,0]][i]]);
 for(let k=1;k<12;k++)for(const n of N.slice(0,60))N.push([n[0]+k*34560,n[1]+k*34560,...n.slice(2)]);
-const t0=performance.now();tracks[0]=N;render();const ms=Math.round(performance.now()-t0);const main=document.querySelector("main"),svg=()=>document.querySelector("#paper svg").getBoundingClientRect();
+const t0=performance.now();tracks[0]=N;render();const ms=Math.round(performance.now()-t0);const main=document.getElementById("desk"),svg=()=>document.querySelector("#paper svg").getBoundingClientRect();
 const info=l=>say(l+" measures="+view.measures.length+" systems="+(1+view.map[view.map.length-1].system)+" svg="+Math.round(svg().width)+"x"+Math.round(svg().height)+" scrollW="+main.scrollWidth);
 info("panorama render "+ms+"ms");document.getElementById("tab-view").click();
 window.__go=()=>{pos={t:"pos",m:60,at:60*3840+1000,bpm:60,playing:true};heard=performance.now();showPosition();

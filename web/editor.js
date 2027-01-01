@@ -429,7 +429,7 @@ const Editor = (() => {
     const o = el("stage").getBoundingClientRect(), x = event.clientX - o.left, y = event.clientY - o.top;
     if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
     drag.moved = true;
-    const page = document.querySelector("main"); // keep going past the window's edge
+    const page = el("desk"); // keep going past the window's edge
     if (event.clientX > innerWidth - 40) page.scrollLeft += 24;
     else if (event.clientX < 40) page.scrollLeft -= 24;
     event.preventDefault();
@@ -594,8 +594,8 @@ const Editor = (() => {
 
   // Scrolls just enough to bring something into view, in either layout.
   function reveal(node) {
-    const r = node.getBoundingClientRect(), page = document.querySelector("main");
-    if (r.bottom > innerHeight - 20 || r.top < el("top").offsetHeight + 8) scrollTo({ top: scrollY + r.top - innerHeight / 2 });
+    const r = node.getBoundingClientRect(), page = el("desk");
+    if (r.bottom > innerHeight - 20 || r.top < el("top").offsetHeight + 8) page.scrollTop += r.top - innerHeight / 2;
     if (r.left < 30 || r.right > innerWidth - 60) page.scrollLeft += r.left - innerWidth * 0.3;
   }
 

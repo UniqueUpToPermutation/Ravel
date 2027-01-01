@@ -8,7 +8,9 @@ script that runs inside Instrument X.
 
 - `cargo run`: start the app. It opens Instrument X, and **installs the panel script
   into the real scripts folder**.
-- `tests/run.sh --open`: the same app with a simulated Instrument X. Prefer this.
+- `tests/run.sh --picture`: save what the app looks like, without showing a window. Edit
+  `tests/drivers/picture.js` to set up the scene, then read `target/simulator/picture.png`.
+- `tests/run.sh --open`: the same app in a visible window, with a simulated Instrument X.
 - `tests/run.sh [NAME...]`: all checks, or some of `tests/drivers`. `UPDATE=1` re-records
   `tests/expected`; read the diff before committing it.
 - `scripts/install-panel.sh`: copy the panel script into Instrument X.
@@ -35,8 +37,13 @@ Instrument X ── panel/SheetMusicPanel.js ── prints frames ──> holder
 - `clipboard.rs` saves the clipboard, lends it, and restores it unless the user copied
   something meanwhile. It refuses to send if it can't save the contents.
 - `web/`: `transport.js` (IPC), `score.js` (notes to ABC notation, pure, also loads in
-  Node), `editor.js` (selection, input, undo), `index.html` (ribbon, layout, playhead).
+  Node), `editor.js` (selection, input, undo), `index.html` (ribbon, layout, playhead,
+  navigation).
   There is no web server; files are compiled in, so rebuild after changing them.
+
+- Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
+  the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
+  (`resizePaper`), and markers are measured again once it settles.
 
 ## Protocol
 
@@ -69,6 +76,9 @@ Staccato is `.`, not `!staccato!`. Write long rests as separate full-measure res
 
 ## Rules
 
+- **Don't open windows on the user's screen.** They interrupt the user's other work. Tests
+  and `--picture` run hidden and take no focus. Leave `cargo run`, `--open`, `SHOW=1` and
+  the VS Code launch setups to the user unless they ask.
 - **Never write score data to disk.** The user asked for this explicitly.
 - Never test against the user's open project, scripts folder or clipboard. Debug builds
   read `SHEET_MUSIC_*` overrides (`src/config.rs`); `tests/run.sh` sets them all.

@@ -11,11 +11,15 @@ mod process;
 
 use link::Link;
 use muda::{AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu};
+use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+use objc2_foundation::{NSDictionary, NSError};
 use serde_json::{Value, json};
+use wry::WebViewExtMacOS;
 use std::borrow::Cow;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
 use tao::window::WindowBuilder;
 use wry::{WebViewBuilder, http::Response};
 
@@ -25,6 +29,7 @@ enum Task {
     Tell(Value),
     Reply(Value, Value),
     Print,
+    Picture(String),
     Quit,
 }
 
@@ -59,6 +64,34 @@ fn install_panel() -> Option<&'static str> {
     }
 }
 
+/// WebKit slows timers in hidden pages to one a second, which would stall tests.
+/// The switch is private, so release builds leave it out.
+#[cfg(debug_assertions)]
+fn keep_awake(webview: &wry::WebView) {
+    use objc2::{msg_send, sel};
+    let settings = unsafe { webview.webview().configuration().preferences() };
+    let can: bool = unsafe { msg_send![&settings, respondsToSelector: sel!(_setHiddenPageDOMTimerThrottlingEnabled:)] };
+    if can {
+        let _: () = unsafe { msg_send![&settings, _setHiddenPageDOMTimerThrottlingEnabled: false] };
+    }
+}
+
+/// Saves what the page looks like, even with its window hidden. For tests only.
+fn picture(webview: &wry::WebView, file: String) {
+    let page = webview.webview();
+    let done = block2::RcBlock::new(move |image: *mut NSImage, _: *mut NSError| {
+        let png = unsafe { image.as_ref() }
+            .and_then(|i| i.TIFFRepresentation())
+            .and_then(|t| NSBitmapImageRep::imageRepWithData(&t))
+            .and_then(|r| unsafe { r.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) });
+        match png {
+            Some(png) => drop(std::fs::write(&file, png.to_vec())),
+            None => println!("no picture"),
+        }
+    });
+    unsafe { page.takeSnapshotWithConfiguration_completionHandler(None, &done) };
+}
+
 fn main() {
     if std::env::args().any(|a| a == "--holder") {
         if let Err(e) = holder::run() {
@@ -68,7 +101,11 @@ fn main() {
     }
 
     let notice = install_panel();
-    let events = EventLoopBuilder::<Task>::with_user_event().build();
+    #[allow(unused_mut)]
+    let mut events = EventLoopBuilder::<Task>::with_user_event().build();
+    if config::hidden() {
+        events.set_activation_policy(ActivationPolicy::Prohibited);
+    }
     let about = AboutMetadata { version: Some(env!("CARGO_PKG_VERSION").into()), ..Default::default() };
     // No Undo or Select All here: the page handles those keys itself.
     let menu = Menu::with_items(&[
@@ -86,7 +123,8 @@ fn main() {
         .with_title("Sheet Music")
         .with_inner_size(LogicalSize::new(1320.0, 900.0))
         .with_min_inner_size(LogicalSize::new(640.0, 420.0))
-        .with_focused(test.is_none())
+        .with_visible(!config::hidden())
+        .with_focused(!config::hidden())
         .build(&events)
         .expect("could not open a window");
 
@@ -94,6 +132,7 @@ fn main() {
     let link = Link::start(move |message| drop(teller.send_event(Task::Tell(message))));
     let proxy = events.create_proxy();
     let webview = WebViewBuilder::new()
+        .with_incognito(test.is_some()) // tests start without saved settings
         .with_custom_protocol("sheetmusic".into(), |_, request| page(request.uri().path()))
         .with_navigation_handler(|url| url.starts_with("sheetmusic:"))
         .with_ipc_handler(move |request| {
@@ -120,6 +159,9 @@ fn main() {
                 Some("relaunch") => link.relaunch(),
                 Some("print") => drop(proxy.send_event(Task::Print)),
                 Some("log") if cfg!(debug_assertions) => println!("{}", message["text"].as_str().unwrap_or("")),
+                Some("picture") if cfg!(debug_assertions) => {
+                    drop(proxy.send_event(Task::Picture(message["file"].as_str().unwrap_or("").into())))
+                }
                 Some("quit") if cfg!(debug_assertions) => drop(proxy.send_event(Task::Quit)),
                 _ => {}
             }
@@ -128,6 +170,10 @@ fn main() {
         .with_url("sheetmusic://localhost/")
         .build(&window)
         .expect("could not show the page");
+    #[cfg(debug_assertions)]
+    if config::hidden() {
+        keep_awake(&webview);
+    }
 
     events.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
@@ -138,6 +184,7 @@ fn main() {
             Event::UserEvent(Task::Reply(id, result)) => {
                 let _ = webview.evaluate_script(&format!("Transport.reply({id},{result})"));
             }
+            Event::UserEvent(Task::Picture(file)) => picture(&webview, file),
             Event::UserEvent(Task::Print) => drop(webview.print()),
             Event::UserEvent(Task::Quit) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 *flow = ControlFlow::Exit;

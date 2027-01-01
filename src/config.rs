@@ -30,6 +30,11 @@ pub fn scripts_folder() -> PathBuf {
     ))
 }
 
+/// Run without showing a window or taking focus (debug builds only).
+pub fn hidden() -> bool {
+    !setting("SHEET_MUSIC_HIDDEN", "").is_empty()
+}
+
 /// Empty means the normal clipboard.
 pub fn clipboard_name() -> String {
     setting("SHEET_MUSIC_CLIPBOARD", "")

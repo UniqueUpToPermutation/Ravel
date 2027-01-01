@@ -3,7 +3,8 @@
 # tests/run.sh NAME...    run some of tests/drivers (live also runs reconnect)
 # tests/run.sh --open     open the app with the simulator, to try it by hand
 # UPDATE=1 tests/run.sh   save the results as the new expected ones
-# Small app windows appear while it runs. They open unfocused; leave them alone.
+# tests/run.sh --picture  save what the app looks like to target/simulator/picture.png
+# No window appears and nothing takes focus, except with --open or SHOW=1.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD out=$PWD/target/simulator
@@ -30,6 +31,7 @@ app() { # NAME [DRIVER]: the app, pointed at the simulator
   export SHEET_MUSIC_APP=$dir/Fake.app SHEET_MUSIC_BINARY=$dir/Fake.app/Contents/MacOS/Fake
   export SHEET_MUSIC_SCRIPTS=$dir/scripts SHEET_MUSIC_CLIPBOARD=local.sheetmusic.$1
   export SHEET_MUSIC_SOCKET=${TMPDIR:-/tmp/}sm-$1.sock
+  if [ "$1" = open ] || [ -n "${SHOW:-}" ]; then unset SHEET_MUSIC_HIDDEN; else export SHEET_MUSIC_HIDDEN=1; fi
   if [ $# -gt 1 ]; then export SHEET_MUSIC_TEST=$dir/$2.js; else unset SHEET_MUSIC_TEST; fi
   exec "$root/target/debug/sheet-music"
 }
@@ -50,7 +52,7 @@ JS
       echo 'addEventListener("load",()=>setTimeout(()=>{'
       sed 's/webkit\.messageHandlers\.t\.postMessage(/window.__t(/g' "tests/drivers/$2.js"
       echo; echo '},3500));'
-    else cat tests/drivers/_common.js "tests/drivers/$2.js"; fi
+    else echo "const PICTURE=\"$dir/picture.png\";"; cat tests/drivers/_common.js "tests/drivers/$2.js"; fi
   } > "$dir/$2.js"
   (app "$1" "$2") > "$dir/$2.out" 2>&1 & pid=$!
   for i in $(seq 70); do sleep 0.5; kill -0 $pid 2>/dev/null || break; done
@@ -89,11 +91,18 @@ if [ "${1:-}" = --open ]; then
   exit
 fi
 
+if [ "${1:-}" = --picture ]; then
+  prepare picture 60
+  drive picture picture; close_fake picture
+  cat "$out/picture/picture.out"; mv "$out/picture/picture.png" "$out/picture.png" && echo "$out/picture.png"
+  exit
+fi
+
 failed=0
 if [ $# -eq 0 ]; then
   cargo test --quiet > "$out/cargo.out" 2>&1 && echo "ok   cargo test" || { echo "FAIL cargo test (see $out/cargo.out)"; failed=1; }
   for f in fuzz marks-fuzz; do node "tests/$f.js" > "$out/$f.out" 2>&1 && echo "ok   $f" || { echo "FAIL $f (see $out/$f.out)"; failed=1; }; done
-  set -- live clipboard entry markings dynamics hairpins accidentals panorama playback
+  set -- live clipboard entry markings dynamics hairpins accidentals panorama playback navigate
 fi
 # Three at a time: macOS slows hidden windows down when many run together.
 while [ $# -gt 0 ]; do
