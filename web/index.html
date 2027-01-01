@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet Music</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --desk: light-dark(#eceef1, #141518); --bar: light-dark(#ffffff, #1e2024);
+    --strip: light-dark(#e1e5ea, #16181b); --line: light-dark(#dfe2e7, #32353c); --ink: light-dark(#1d2026, #eceef2);
+    --soft: light-dark(#626976, #9ba2b0); --hover: light-dark(#eff1f4, #2b2e35);
+    --accent: light-dark(#2557d6, #7ba0ff); --on-accent: light-dark(#ffffff, #10131a);
+    --serif: "Iowan Old Style", "Palatino", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; background: var(--desk); color: var(--ink);
+    font: 13px/1.4 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+  #top { position: sticky; top: 0; z-index: 2; background: var(--bar); border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; align-items: center; gap: 2px; padding: 0 12px; background: var(--strip); }
+  .tabs [role=tablist] { display: flex; align-self: flex-end; gap: 2px; margin-left: 14px; }
+  [role=tab] { height: 34px; padding: 0 15px; border-radius: 8px 8px 0 0; color: var(--soft); font-weight: 500; }
+  [role=tab][aria-selected=true] { background: var(--bar); color: var(--accent); }
+  .push { margin-left: auto; }
+  #name { font-size: 14px; font-weight: 600; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status { display: flex; align-items: center; gap: 6px; color: var(--soft); margin-right: 8px; }
+  #actions { display: flex; gap: 6px; } #actions button { height: 26px; background: var(--bar); }
+  #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #c98a1b; }
+  #status[data-state=live]::before { background: #2f9e62; }
+  #status[data-state=off]::before { background: #d14343; }
+
+  button, select { font: inherit; color: inherit; height: 32px; border: 1px solid transparent; border-radius: 7px; background: none; }
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; cursor: pointer; }
+  button:hover, select:hover { background-color: var(--hover); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button:disabled { opacity: .35; cursor: default; background: none; }
+  button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+  .outlined { border-color: var(--line); font-weight: 500; }
+  select { appearance: none; padding: 0 28px 0 11px; max-width: 200px; border-color: var(--line); cursor: pointer;
+    background: no-repeat right 10px center / 9px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23808796' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  svg.i .f { fill: currentColor; }
+
+  .ribbon { display: flex; overflow-x: auto; padding: 0 6px; height: 98px; }
+  .group { display: flex; flex-direction: column; padding: 8px 7px 5px; border-right: 1px solid var(--line); flex: none; }
+  .group:last-child { border: 0; }
+  .group .items { flex: 1; display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .group .title { text-align: center; font-size: 11px; color: var(--soft); }
+  .big { flex-direction: column; gap: 3px; height: 60px; min-width: 56px; padding: 0 8px; font-size: 12px; }
+  .big svg.i { width: 26px; height: 26px; }
+  .big .dyn { font-size: 21px; line-height: 26px; }
+  .group .grid { display: grid; align-content: center; grid-auto-flow: column; grid-template-rows: repeat(2, 29px); gap: 2px; }
+  .group .grid.three { grid-template-rows: repeat(3, 20px); gap: 0 10px; }
+  .grid button { height: 29px; min-width: 32px; padding: 0 8px; justify-content: flex-start; }
+  .grid .only { justify-content: center; padding: 0 6px; }
+  .grid label { display: flex; align-items: center; justify-content: space-between; gap: 10px; white-space: nowrap; }
+  .grid select { height: 27px; width: 136px; }
+  .grid input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+  .grid.three button { height: 20px; padding: 0 7px; border-radius: 5px; font-size: 12px; }
+  .grid.three label { justify-content: flex-start; gap: 7px; }
+  .sign { font-size: 19px; line-height: 1; }
+  .dyn { font: italic 700 18px/1 var(--serif); }
+  [popover] { position: fixed; inset: 142px 16px auto auto; margin: 0; padding: 16px; color: var(--ink);
+    background: var(--bar); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 36px #0003; }
+  #help { width: 400px; max-height: calc(100vh - 165px); overflow: auto; }
+  #help h2 { margin: 0 0 10px; font-size: 14px; }
+  #help dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; }
+  #help dt { font-weight: 600; white-space: nowrap; } #help dd { margin: 0; color: var(--soft); }
+
+  main { max-width: 1120px; margin: 28px auto 80px; padding: 36px 40px 48px; background: #fff; color: #16181d;
+    border-radius: 4px; box-shadow: 0 1px 2px #0000001f, 0 10px 34px #00000014; }
+  main.panorama { max-width: none; margin: 28px 0; border-radius: 0; overflow-x: auto; }
+  main.panorama { padding: 10px 40px 16px; margin: 14px 0; }
+  #names { display: none; }
+  main.panorama.scrolled #names { display: block; position: absolute; top: 0; left: 0; }
+  #names div { position: absolute; transform: translateY(-50%); padding: 1px 8px; border-radius: 4px; white-space: nowrap;
+    background: #ffffffe6; font: 13px/1.3 var(--serif); box-shadow: 0 0 0 1px #0000000f; pointer-events: none; }
+  main.panorama #stage { width: max-content; min-width: 100%; }
+  #empty { max-width: 46ch; margin: 90px auto; font-size: 15px; line-height: 1.6; color: #565d69; }
+  #empty h2 { margin: 0 0 8px; font: 600 24px/1.2 var(--serif); color: #16181d; }
+  #stage { position: relative; } #stage.input { cursor: crosshair; }
+  #paper.playing .now { fill: #c2410c; }
+  #paper .shape { fill: none; stroke: #16181d; stroke-width: 1; stroke-linecap: round; }
+  .grid.three svg.i { width: 17px; height: 17px; }
+  #overlay div { position: absolute; pointer-events: none; }
+  #playhead { position: absolute; left: -1px; width: 2px; border-radius: 1px; background: #c2410c; opacity: .45; pointer-events: none; }
+  .playing ~ #playhead { opacity: 1; }
+  #stage { user-select: none; -webkit-user-select: none; }
+  #overlay .box { border: 1px solid #2557d6; background: #2557d61a; border-radius: 2px; }
+  #overlay .caret { width: 2px; border-radius: 1px; background: #2557d6; }
+  #overlay .head { width: 18px; height: 14px; margin: -7px 0 0 -9px; transform: scale(var(--size, 1)); border-radius: 50%; background: #2557d666; }
+  #message { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw);
+    padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
+  #message:empty { display: none; }
+  @media (max-width: 800px) { main { padding: 20px 14px; margin-top: 12px; } }
+  @media print { #top, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { background: #fff; }
+    main { margin: 0; padding: 0; max-width: none; box-shadow: none; } #paper .now { fill: #000 !important; } }
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="tabs">
+    <span id="name">Sheet Music</span>
+    <div role="tablist" aria-label="Ribbon">
+      <button role="tab" id="tab-home" aria-controls="rib-home" aria-selected="true">Home</button>
+      <button role="tab" id="tab-input" aria-controls="rib-input" aria-selected="false" tabindex="-1">Note Input</button>
+      <button role="tab" id="tab-notate" aria-controls="rib-notate" aria-selected="false" tabindex="-1">Notations</button>
+      <button role="tab" id="tab-play" aria-controls="rib-play" aria-selected="false" tabindex="-1">Play</button>
+      <button role="tab" id="tab-view" aria-controls="rib-view" aria-selected="false" tabindex="-1">View</button>
+    </div>
+    <span id="status" class="push" role="status">Connecting…</span>
+    <span id="actions"></span>
+  </div>
+  <div id="rib-home" class="ribbon" role="tabpanel" aria-labelledby="tab-home">
+    <div class="group"><div class="items"><select id="part" aria-label="Track to show"><option value="all">All tracks</option><option value="current">Open track</option></select></div><div class="title">Track</div></div>
+  </div>
+  <div id="rib-input" class="ribbon" role="tabpanel" aria-labelledby="tab-input" hidden></div>
+  <div id="rib-notate" class="ribbon" role="tabpanel" aria-labelledby="tab-notate" hidden></div>
+  <div id="rib-play" class="ribbon" role="tabpanel" aria-labelledby="tab-play" hidden></div>
+  <div id="rib-view" class="ribbon" role="tabpanel" aria-labelledby="tab-view" hidden>
+    <div class="group"><div class="items grid">
+      <label style="justify-content:flex-start"><input type="radio" name="layout" id="panorama" checked> Panorama</label>
+      <label style="justify-content:flex-start"><input type="radio" name="layout" id="pages"> Pages</label>
+      <label>Zoom <select id="zoom" style="width:104px"><option value="fit">Fit height</option><option value="0.4">40%</option><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="1">100%</option><option value="1.3">130%</option></select></label>
+    </div><div class="title">Layout</div></div>
+    <div class="group"><div class="items grid">
+      <label>Key <select id="key"><option value="auto">Auto</option></select></label>
+      <label>Clef <select id="clef"><option value="auto">Auto</option><option value="treble">Treble</option><option value="bass">Bass</option><option value="alto">Alto</option><option value="tenor">Tenor</option><option value="grand">Grand staff</option></select></label>
+    </div><div class="title">Staff</div></div>
+    <div class="group"><div class="items grid">
+      <label>Shortest note <select id="grid"><option value="480">8th</option><option value="240" selected>16th</option><option value="120">32nd</option></select></label>
+      <label style="justify-content:flex-start"><input type="checkbox" id="triplets" checked> Recognize triplets</label>
+    </div><div class="title">Rhythm</div></div>
+    <div class="group"><div class="items grid three">
+      <label><input type="checkbox" id="dynamics" checked> Dynamics</label>
+      <label><input type="checkbox" id="lyrics"> Lyrics</label>
+      <label><input type="checkbox" id="follow" checked> Follow playback</label>
+    </div><div class="title">Show</div></div>
+  </div>
+</div>
+<div id="help" popover>
+  <h2>Editing shortcuts</h2>
+  <dl>
+    <dt>N</dt><dd>Note input on or off</dd>
+    <dt>A–G</dt><dd>Enter a note</dd>
+    <dt>Shift+A–G</dt><dd>Add to the chord</dd>
+    <dt>0</dt><dd>Enter a rest</dd>
+    <dt>2–7</dt><dd>32nd, 16th, 8th, quarter, half, whole</dd>
+    <dt>. &nbsp;T</dt><dd>Dotted, triplet</dd>
+    <dt>+ &nbsp;-</dt><dd>Sharp or flat: a semitone up or down</dd>
+    <dt>=</dt><dd>Natural</dd>
+    <dt>↑ ↓</dt><dd>Move by step</dd>
+    <dt>Shift+↑ ↓</dt><dd>Move by semitone</dd>
+    <dt>Cmd+↑ ↓</dt><dd>Move by octave</dd>
+    <dt>← →</dt><dd>Previous or next note</dd>
+    <dt>Drag</dt><dd>Select the notes in a box</dd>
+    <dt>Shift+click</dt><dd>Select a range</dd>
+    <dt>Cmd+A</dt><dd>Select the whole track</dd>
+    <dt>Delete</dt><dd>Remove the selected notes</dd>
+    <dt>Cmd+Z</dt><dd>Undo; add Shift to redo</dd>
+    <dt>Space</dt><dd>Play or stop</dd>
+    <dt>Esc</dt><dd>Stop input or clear the selection</dd>
+  </dl>
+</div>
+<main>
+  <div id="empty">
+    <h2>Waiting for a score</h2>
+    <p>In Instrument X, open a project and show the <b>Sheet Music</b> panel in the script side panel.</p>
+    <p>If nothing appears, check that <b>Live updates</b> is ticked there, or choose <b>Rescan</b> in the script menu.</p>
+  </div>
+  <div id="stage"><div id="paper"></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
+</main>
+<div id="message" role="alert"></div>
+<script src="abcjs-basic-min.js"></script>
+<script src="transport.js"></script>
+<script src="score.js"></script>
+<script src="editor.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const setStatus = (text, mode) => { $("status").textContent = text; $("status").dataset.state = mode; };
+let meta = null, tracks = {}, pos = null, timer = null, lastAbc = "", view = null;
+for (let k = -7; k <= 7; k++) $("key").add(new Option(
+  Score.KEYS[k] + " major" + (k ? ` (${Math.abs(k)}${k > 0 ? "♯" : "♭"})` : ""), k));
+
+function receive(msg) {
+  if (msg.t === "pos") { pos = msg; heard = performance.now(); return showPosition(); }
+  if (msg.t === "meta") { meta = msg; updateParts(); $("name").textContent = $("name").title = scoreTitle(); }
+  if (msg.t === "link") return Editor.linked(msg);
+  if (msg.t === "diag") return console.log("Instrument X reports", msg);
+  if (msg.t === "track" && !Editor.received(msg)) return;
+  clearTimeout(timer);
+  timer = setTimeout(render, 80);
+}
+
+const scoreTitle = () => meta.file.replace(/\.[^.]+$/, "") || "Untitled";
+
+function updateParts() {
+  const sel = $("part"), old = sel.value;
+  while (sel.options.length > 2) sel.remove(2);
+  order().forEach(i => sel.add(new Option(meta.tracks[i].name || "Track " + (i + 1), i)));
+  sel.value = old;
+  if (sel.selectedIndex < 0) sel.value = "all";
+}
+
+const order = () => meta.tracks.map((t, i) => i).sort((a, b) => meta.tracks[a].order - meta.tracks[b].order);
+
+function render() {
+  if (!meta) return;
+  const choice = $("part").value, editing = Editor.on;
+  const ids = (choice === "all" ? order() : [choice === "current" ? meta.current : +choice])
+    .filter(i => tracks[i]);
+  const parts = ids.map(i => ({ name: meta.tracks[i].name || "Track " + (i + 1), notes: tracks[i],
+    clef: $("clef").value !== "auto" ? $("clef").value : Editor.clefFor(i, tracks[i], meta.tracks[i].name) }));
+  if (!parts.length || !editing && !parts.some(p => p.notes.length)) {
+    $("paper").innerHTML = ""; lastAbc = ""; view = null; $("empty").hidden = false; Editor.draw(); return;
+  }
+  const end = parts.reduce((m, p) => p.notes.reduce((x, n) => Math.max(x, n[1]), m), 0);
+  const panorama = $("panorama").checked && !printing;
+  view = Score.toABC(parts, {
+    panorama,
+    meters: meta.meters, bpm: meta.bpm, grid: +$("grid").value, triplets: $("triplets").checked,
+    key: $("key").value !== "auto" ? +$("key").value : Editor.keyFor(parts), lyrics: $("lyrics").checked,
+    dynamics: $("dynamics").checked, levels: meta.levels,
+    minEnd: editing ? Math.max(8 * 3840, end + 4 * 3840) : 0, // room to write
+    title: panorama ? "" : scoreTitle() });
+  view.ids = ids;
+  $("empty").hidden = true;
+  const main = document.querySelector("main");
+  main.classList.toggle("panorama", panorama);
+  $("zoom").disabled = !panorama;
+  const room = innerHeight - $("top").offsetHeight - 70;
+  const key = [panorama, $("zoom").value, $("zoom").value === "fit" && room, view.abc].join();
+  if (key !== lastAbc) {
+    lastAbc = key;
+    const y = scrollY, x = main.scrollLeft;
+    const engrave = scale => ABCJS.renderAbc("paper", view.abc, { add_classes: true, scale, staffwidth: panorama ? Math.round(view.width * scale) : 1000,
+      ...(panorama ? {} : { responsive: "resize" }),
+      format: { stretchlast: panorama, measurenb: 0, titlefont: "Palatino 24", voicefont: "Palatino 14",
+        annotationfont: "Palatino 14 italic", vocalfont: "Palatino 14", tempofont: "Palatino 14",
+        ...(panorama ? { sysstaffsep: 12, topmargin: 0, bottommargin: 0 } : {}) } })[0];
+    const zoom = panorama ? $("zoom").value : 1;
+    visual = engrave(zoom === "fit" ? 1 : +zoom);
+    if (zoom === "fit") {
+      // Shrink until every staff fits, but not past the point of being readable.
+      const fit = Math.max(0.3, Math.min(1, room / paperHeight()));
+      if (fit < 0.99) visual = engrave(fit);
+    }
+    const line = $("paper").querySelector(".abcjs-staff");
+    $("stage").style.setProperty("--size", Math.max(0.45, Math.min(1.4, (line ? line.getBoundingClientRect().height : 31) / 31)));
+    Editor.moved();
+    scrollTo(0, y);
+    main.scrollLeft = x;
+  }
+  view.visual = visual;
+  Editor.draw();
+  showPosition();
+}
+const paperHeight = () => $("paper").querySelector("svg").getBoundingClientRect().height;
+let visual = null, printing = false;
+// Paper always gets the page layout. The print dialog reads the page while it
+// is open, so the normal view comes back at the next click or key press.
+function printPaper(after) {
+  printing = true; render();
+  Transport.print();
+  const back = () => {
+    removeEventListener("pointerdown", back, true); removeEventListener("keydown", back, true);
+    printing = false; render(); after();
+  };
+  addEventListener("pointerdown", back, true); addEventListener("keydown", back, true);
+}
+$("zoom").value = localStorage.zoom || "fit";
+$("zoom").addEventListener("change", () => { localStorage.zoom = $("zoom").value; $("zoom").blur(); render(); });
+document.querySelector("main").addEventListener("scroll", e => {
+  e.target.classList.toggle("scrolled", e.target.scrollLeft > 90);
+  $("names").style.left = e.target.scrollLeft - 32 + "px";
+});
+$("panorama").checked = localStorage.layout !== "pages";
+$("pages").checked = !$("panorama").checked;
+["panorama", "pages"].forEach(id => $(id).addEventListener("change", () => {
+  localStorage.layout = $("pages").checked ? "pages" : "panorama";
+  $(id).blur(); render();
+}));
+
+// Instrument X reports the position a few times a second; between reports the
+// playhead glides on at the current tempo.
+let heard = 0, gliding = false;
+function showPosition() {
+  const line = $("playhead"), paper = $("paper");
+  const ahead = pos && pos.playing ? Math.min(600, performance.now() - heard) / 1000 * pos.bpm / 60 * 960 : 0;
+  const spot = pos && view && Editor.place(pos.at + ahead);
+  line.hidden = !spot;
+  paper.classList.toggle("playing", !!(pos && pos.playing));
+  if (spot) Object.assign(line.style, { transform: `translateX(${spot.x}px)`, top: spot.top + "px", height: spot.bottom - spot.top + "px" });
+  paper.querySelectorAll(".now").forEach(e => e.classList.remove("now"));
+  if (!pos || !pos.playing) return;
+  paper.querySelectorAll(".abcjs-mm" + pos.m).forEach(e => e.classList.add("now"));
+  if (spot && $("follow").checked && $("panorama").checked) {
+    // Hold the playhead about a third of the way across while the music moves.
+    const main = document.querySelector("main");
+    main.scrollLeft += line.getBoundingClientRect().left - innerWidth * 0.35;
+  }
+  if (spot && $("follow").checked) {
+    const r = line.getBoundingClientRect(), bar = $("top").offsetHeight;
+    const far = r.top < bar + 10 || r.bottom > innerHeight - 40;
+    if (far && performance.now() - scrolled > 900) {
+      scrolled = performance.now();
+      scrollTo({ top: scrollY + r.top - bar - 60, behavior: "smooth" });
+    }
+  }
+  if (!gliding) { gliding = true; requestAnimationFrame(() => { gliding = false; showPosition(); }); }
+}
+let scrolled = 0;
+
+["part", "key", "grid", "triplets", "lyrics", "clef", "dynamics"].forEach(id => $(id).addEventListener("change", () => {
+  $(id).blur(); Editor.reset(); render(); }));
+addEventListener("paste", e => {
+  const found = [...e.clipboardData.getData("text").matchAll(/@@IXS([\s\S]*?)IXS@@/g)];
+  if (!found.length) return;
+  tracks = {}; Editor.detach();
+  found.forEach(m => receive(JSON.parse(m[1])));
+  setStatus("Pasted score", "live");
+});
+// How we're connected decides what the corner of the window offers.
+const MODES = {
+  opening: ["Opening Instrument X…", "wait"],
+  live: ["Live", "live"],
+  clipboard: ["Connected by clipboard", "wait", [["Refresh", "refresh"], ["Relaunch for live updates", "relaunch"]]],
+  closed: ["Instrument X is closed", "off", [["Open Instrument X", "open"]]]
+};
+function showMode(mode) {
+  const [text, look, actions = []] = MODES[mode];
+  setStatus(text, look);
+  $("actions").replaceChildren(...actions.map(([name, what]) => {
+    const b = document.createElement("button");
+    b.textContent = name; b.className = "outlined";
+    b.onclick = () => { b.blur(); Transport.ask(what); };
+    return b;
+  }));
+}
+Transport.start(msg => {
+  if (msg.t === "status") return showMode(msg.mode);
+  if (msg.t === "notice") return Editor.message(msg.text);
+  receive(msg);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+addEventListener("load",async()=>{await until(()=>view&&tracks[0]);log("reconnected mode="+mode()+" notes="+first());document.getElementById("b-edit").click();await sleep(100);pick(0);key("ArrowDown",{shiftKey:true});await settle();log("edited "+first()+" msg="+msg());post({do:"quit"})});

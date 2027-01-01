@@ -1,0 +1,10 @@
+start: 0/960/67(Slur) 960/1920/69(Slur) 1920/2880/71 2880/3840/72(Staccato+Accent) 3840/4320/74(Pizz.) 4320/4800/72(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+layout 14 of 14
+sel [[0,960,67,"",["Slur"],1,0.3,null,null]]
+up step: 0/960/69(Slur) 960/1920/69(Slur) 1920/2880/71 2880/3840/72(Staccato+Accent) 3840/4320/74(Pizz.) 4320/4800/72(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+semitone: 0/960/68(Slur) 960/1920/69(Slur) 1920/2880/71 2880/3840/72(Staccato+Accent) 3840/4320/74(Pizz.) 4320/4800/72(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+undone x3: 0/960/67(Slur) 960/1920/69(Slur) 1920/2880/71 2880/3840/72(Staccato+Accent) 3840/4320/74(Pizz.) 4320/4800/72(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+accent: 0/960/67(Slur) 960/1920/69(Slur+Accent) 1920/2880/71 2880/3840/72(Staccato+Accent) 3840/4320/74(Pizz.) 4320/4800/72(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+deleted: 0/960/67(Slur) 1920/2880/71 2880/3840/72(Staccato+Accent) 3840/4320/74(Pizz.) 4320/4800/72(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+restored: 0/960/67(Slur) 960/1920/69(Slur+Accent) 1920/2880/71 2880/3840/72(Staccato+Accent) 3840/4320/74(Pizz.) 4320/4800/72(Pizz.) 4800/5760/71(Pizz.) 5760/7680/67(Tenuto) | msg=
+done

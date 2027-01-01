@@ -1,0 +1,2 @@
+addEventListener("load",async()=>{await until(()=>view&&tracks[0]);log("mode="+mode()+" notes="+first()+" buttons="+document.getElementById("actions").textContent);document.getElementById("b-edit").click();await sleep(100);pick(0);key("ArrowUp",{shiftKey:true});await settle();log("edited "+first()+" msg="+msg());
+[...document.querySelectorAll("#actions button")][1].click();await until(()=>mode()==="Live",20000);await until(()=>tracks[0]&&first()==="[67,69]");log("relaunched mode="+mode()+" notes="+first());post({do:"quit"})});

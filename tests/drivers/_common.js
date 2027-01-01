@@ -1,0 +1,5 @@
+const post=m=>window.ipc.postMessage(JSON.stringify(m)),log=t=>post({do:"log",text:t});onerror=(m,s,l)=>log("JSERR "+m+" "+s+":"+l);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),until=async(f,ms=15000)=>{const t=Date.now();while(!f()){if(Date.now()-t>ms){log("GAVE UP "+f);return false}await sleep(50)}return true};
+const key=(k,o={})=>document.body.dispatchEvent(new KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true,...o}));
+const pick=t=>{const e=Editor._layout().find(e=>e.a===t&&e.notes.length),r=document.getElementById("stage").getBoundingClientRect(),n=e.notes[0];const s=Score.spell(n.p,view.key,n.raw[8]);const y=e.staff.bottom-(s.octave*7+"CDEFGAB".indexOf(s.letter)-30)*(e.staff.bottom-e.staff.top)/8;document.getElementById("stage").dispatchEvent(new MouseEvent("click",{clientX:r.left+(e.left+e.right)/2,clientY:r.top+y,bubbles:true}))};
+const settle=async()=>{await sleep(60);await until(()=>!Editor._busy())},first=()=>JSON.stringify(tracks[0].slice(0,2).map(n=>n[2])),mode=()=>document.getElementById("status").textContent,msg=()=>document.getElementById("message").textContent;

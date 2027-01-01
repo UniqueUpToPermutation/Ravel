@@ -1,0 +1,19 @@
+[package]
+name = "sheet-music"
+version = "0.1.0"
+edition = "2024"
+description = "Live, editable sheet music for Dreamtonics Instrument X"
+
+[dependencies]
+libc = "0.2"
+muda = { version = "0.22", default-features = false }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSPasteboard", "NSPasteboardItem", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSData", "NSString"] }
+serde_json = "1"
+tao = "0.38"
+wry = "0.58"
+
+[profile.release]
+strip = true
+lto = "thin"

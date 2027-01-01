@@ -1,0 +1,2 @@
+addEventListener("load",async()=>{await until(()=>view&&tracks[0]);log("mode="+mode()+" notes="+first()+" staves="+view.voices.length);document.getElementById("b-edit").click();await sleep(100);pick(0);key("ArrowUp",{shiftKey:true});await settle();log("edited "+first()+" msg="+msg());
+document.getElementById("b-play").click();await until(()=>pos&&pos.playing);log("playing at "+pos.at);key(" ");await until(()=>!pos.playing);post({do:"quit"})});

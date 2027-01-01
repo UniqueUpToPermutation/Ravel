@@ -1,0 +1,3 @@
+mode=Connected by clipboard notes=[67,69] buttons=RefreshRelaunch for live updates
+edited [68,69] msg=
+relaunched mode=Live notes=[67,69]

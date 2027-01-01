@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Installs the panel script, then starts the app, which opens Instrument X.
+      // Quit Instrument X first to get live updates.
+      "name": "Sheet Music + Instrument X",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "cargo run",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Install script in Instrument X"
+    },
+    {
+      // Never touches the real Instrument X, its project or the clipboard.
+      "name": "Sheet Music + simulated Instrument X",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "tests/run.sh --open",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      // Breakpoints in the Rust code. Needs the CodeLLDB extension.
+      "name": "Debug Rust (CodeLLDB) + Instrument X",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/target/debug/sheet-music",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Install script and build"
+    }
+  ]
+}

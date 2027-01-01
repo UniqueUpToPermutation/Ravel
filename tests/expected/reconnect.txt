@@ -1,0 +1,2 @@
+reconnected mode=Live notes=[68,69]
+edited [67,69] msg=

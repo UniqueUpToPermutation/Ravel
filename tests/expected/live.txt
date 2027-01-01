@@ -1,0 +1,3 @@
+mode=Live notes=[67,69]
+edited [68,69] msg=
+playing at …
