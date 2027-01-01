@@ -6,6 +6,9 @@
 // by what Instrument X actually holds.
 const Editor = (() => {
   const el = id => document.getElementById(id);
+  // On Windows, Ctrl and Alt do what Cmd and Option do on a Mac.
+  const windows = /^Win/.test(navigator.platform), adds = event => event.metaKey || (windows && event.ctrlKey);
+  const keyName = text => windows ? text.replace("Cmd", "Ctrl").replace("Option", "Alt") : text;
   const LETTERS = "CDEFGAB", NATURAL = [0, 2, 4, 5, 7, 9, 11];
   const BOTTOM = { treble: 30, bass: 18, alto: 24, tenor: 22 }; // bottom line, diatonic steps from C0
   const LENGTHS = [["Whole", 3840, "7"], ["Half", 1920, "6"], ["Quarter", 960, "5"], ["8th", 480, "4"], ["16th", 240, "3"], ["32nd", 120, "2"]];
@@ -25,7 +28,7 @@ const Editor = (() => {
     bar: null,    // selected bars: { voice, last, from, to, anchor }, first and last staff and measure
     mark: null }; // id of a selected marking, such as a slur or "pizz."
   let server = {}, queue = [], busy = false, undo = [], redo = [], frozen = { clef: {}, key: null, spread: {}, groups: null }, attached = true;
-  let timeline = [], layout = [], marks = [], pressed = null, link = null, drag = null, stale = true;
+  let timeline = [], layout = [], marks = [], beams = [], pressed = null, link = null, drag = null, stale = true;
 
   const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
   const length = () => S.base * (S.dot ? 1.5 : 1) * (S.trip ? 2 / 3 : 1);
@@ -74,7 +77,7 @@ const Editor = (() => {
   const linked = msg => { link = msg; Settings.retry(); };
   const outdated = () => !!meta && meta.protocol !== 2;
   const blocked = () => outdated() || !!link && !link.allow;
-  const RESCAN = "The Sheet Music panel in Instrument X is out of date. Choose Rescan in the script menu there, then try again.";
+  const RESCAN = "The Ravel panel in Instrument X is out of date. Choose Rescan in the script menu there, then try again.";
 
   // Goes out together with any edit made in the same breath, as one step.
   function save(ops) { queue.push(...ops); Promise.resolve().then(flush); }
@@ -93,10 +96,10 @@ const Editor = (() => {
     result.tracks.forEach(t => server[t.i] = t.notes);
     if (!result.ok) {
       queue = []; undo = []; redo = [];
-      message(result.reason ? result.reason : result.lost ? "Sheet Music lost its connection, so the change was not saved."
-        : outdated() ? RESCAN : stopped ? "Editing is switched off. Tick “Allow editing from page” in the Sheet Music panel in Instrument X."
+      message(result.reason ? result.reason : result.lost ? "Ravel lost its connection, so the change was not saved."
+        : outdated() ? RESCAN : stopped ? "Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X."
         : !link ? RESCAN
-        : link.clipboard === "empty" ? "macOS isn't letting Instrument X read the clipboard, which edits travel through. Allow it in System Settings > Privacy & Security > Paste from Other Apps."
+        : link.clipboard === "empty" ? windows ? "Instrument X couldn't read the clipboard, which edits travel through. Close other programs that use the clipboard, then try again." : "macOS isn't letting Instrument X read the clipboard, which edits travel through. Allow it in System Settings > Privacy & Security > Paste from Other Apps."
         : "Instrument X didn't answer, so the change was not saved. (" + link.clipboard + ")");
     } else message(result.errors.length ? "Instrument X refused a change: " + result.errors[0] : "");
     if (queue.length) return flush();
@@ -526,7 +529,7 @@ const Editor = (() => {
   function measure() {
     if (!stale) return;
     stale = false;
-    layout = []; marks = []; timeline = [];
+    layout = []; marks = []; timeline = []; beams = [];
     if (!view || !view.visual) return;
     const origin = el("stage").getBoundingClientRect();
     const staves = [...el("paper").querySelectorAll(".abcjs-staff")].map(s => s.getBoundingClientRect())
@@ -577,6 +580,17 @@ const Editor = (() => {
       }
       return known.get(layer);
     };
+    const stems = new Map();
+    for (const part of el("paper").querySelectorAll(".abcjs-beam-elem")) {
+      const at = k => +(new RegExp("abcjs-" + k + "(\\d+)").exec(part.getAttribute("class")) || [])[1];
+      if (!drawn[at("v")]) continue;
+      const { voice, layer } = drawn[at("v")], staff = staves[at("l") * view.voices.length + voice];
+      if (!staff) continue;
+      const { row } = rowOf(staff, voice, layer), r = inStage(part.getBoundingClientRect());
+      if (!stems.has(row)) stems.set(row, row.map(e => ({ e, stem: e.svg.querySelector(".abcjs-stem") })).filter(s => s.stem)
+        .map(({ e, stem }) => { const b = inStage(stem.getBoundingClientRect()); return { e, x: (b.left + b.right) / 2 }; }));
+      beams.push({ part, joins: stems.get(row).filter(s => s.x > r.left - 2 && s.x < r.right + 2).map(s => s.e) });
+    }
     for (const part of el("paper").querySelectorAll(".abcjs-bar, .abcjs-dynamics, .abcjs-slur")) {
       const at = k => +(new RegExp("abcjs-" + k + "(\\d+)").exec(part.getAttribute("class")) || [])[1];
       if (!drawn[at("v")]) continue;
@@ -716,7 +730,7 @@ const Editor = (() => {
     if (!S.on) toggle();
     if (!S.on) return;
     const o = el("stage").getBoundingClientRect();
-    drag = { x: event.clientX - o.left, y: event.clientY - o.top, moved: false, add: event.shiftKey || event.metaKey, kept: event.shiftKey || event.metaKey ? parts() : [] };
+    drag = { x: event.clientX - o.left, y: event.clientY - o.top, moved: false, add: event.shiftKey || adds(event), kept: event.shiftKey || adds(event) ? parts() : [] };
   }
 
   function dragged(event) {
@@ -771,7 +785,7 @@ const Editor = (() => {
     fitLayer(v);
     const i = trackOf(v, at.hit ? at.e.layer : S.layer);
     if (at.hit) {
-      if (event.metaKey && before.length) {
+      if (adds(event) && before.length) {
         const own = before.find(p => p.track === i), on = own && own.sel.some(n => same(n, at.hit));
         if (on) own.sel = own.sel.filter(n => !same(n, at.hit));
         choose(on ? [] : [{ track: i, raw: at.hit }], before.filter(p => p.sel.length));
@@ -828,8 +842,9 @@ const Editor = (() => {
     if (!heads.length) return;
     const parts = notes.map(n => { const y = yOf(e, stepOf(n.p, n.raw[8])); return heads.reduce((a, b) => Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a).part; });
     if (notes.length === e.notes.length) parts.push(...e.svg.querySelectorAll('.abcjs-stem, [data-name^="flags."], [data-name^="accidentals."], [data-name="dots.dot"]'));
-    for (const part of parts) part.classList.add("chosen", ...COLORS[Math.min(e.layer, 3)].split(" ").filter(Boolean));
+    for (const part of parts) tint(part, e.layer);
   }
+  const tint = (part, layer) => part.classList.add("chosen", ...COLORS[Math.min(layer, 3)].split(" ").filter(Boolean));
 
   function draw() {
     fitCaret();
@@ -858,10 +873,14 @@ const Editor = (() => {
       const edge = (side, pick) => pick(...pieces.map(m => m.box[side])), left = edge("left", Math.min) - 3, top = edge("top", Math.min) - 3;
       put("box", { left: left + "px", top: top + "px", width: edge("right", Math.max) + 3 - left + "px", height: edge("bottom", Math.max) + 3 - top + "px" });
     }
+    const whole = new Set();
     for (const e of layout) {
       const on = e.notes.filter(n => chosen.some(p => p.track === trackOf(view.voices[e.voice], e.layer) && p.sel.some(s => same(s, n.raw))));
       if (on.length) color(e, on);
+      if (on.length && on.length === e.notes.length) whole.add(e);
     }
+    // A beam follows the notes it joins, once all of them are selected.
+    for (const b of beams) if (b.joins.length && b.joins.every(e => whole.has(e))) tint(b.part, b.joins[0].layer);
     if (S.input && S.caret) {
       const row = line(S.caret.voice);
       const e = row.find(x => x.a <= S.caret.t && S.caret.t < x.b) || row[row.length - 1];
@@ -993,7 +1012,7 @@ const Editor = (() => {
   function button(id, name, key, run, { label = "", style = "only", edits = true } = {}) {
     const b = document.createElement("button");
     b.type = "button"; b.id = "b-" + id; b.className = style;
-    b.title = key ? `${name} (${key})` : name;
+    b.title = key ? `${name} (${keyName(key)})` : name;
     b.setAttribute("aria-label", name);
     b.innerHTML = (ICONS[id] || "") + label + (style === "only" ? "" : `<span>${name}</span>`);
     b.onclick = () => {
@@ -1260,5 +1279,5 @@ const Editor = (() => {
   }
 
   build();
-  return { get on() { return S.on; }, draw, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _busy: () => busy || queue.length > 0 };
+  return { get on() { return S.on; }, keyName, draw, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
 })();

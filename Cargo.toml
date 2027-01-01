@@ -1,17 +1,11 @@
 [package]
-name = "sheet-music"
+name = "ravel"
 version = "0.1.0"
 edition = "2024"
+autotests = false # tests/ holds scripts, run by tests/run.sh
 description = "Live, editable sheet music for Dreamtonics Instrument X"
 
 [dependencies]
-libc = "0.2"
-muda = { version = "0.22", default-features = false }
-block2 = "0.6"
-objc2 = "0.6"
-objc2-app-kit = { version = "0.3", features = ["NSBitmapImageRep", "NSImage", "NSImageRep", "NSPasteboard", "NSPasteboardItem", "NSRunningApplication"] }
-objc2-foundation = { version = "0.3", features = ["NSArray", "NSData", "NSDictionary", "NSError", "NSString"] }
-objc2-web-kit = { version = "0.3", features = ["WKPreferences", "WKSnapshotConfiguration", "WKWebView", "WKWebViewConfiguration", "block2", "objc2-app-kit"] }
 serde_json = "1"
 tao = "0.38"
 wry = "0.58"
@@ -19,3 +13,21 @@ wry = "0.58"
 [profile.release]
 strip = true
 lto = "thin"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+muda = { version = "0.22", default-features = false }
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSBitmapImageRep", "NSImage", "NSImageRep", "NSPasteboard", "NSPasteboardItem", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSData", "NSDictionary", "NSError", "NSString", "NSValue"] }
+objc2-web-kit = { version = "0.3", features = ["WKPreferences", "WKSnapshotConfiguration", "WKWebView", "WKWebViewConfiguration", "block2", "objc2-app-kit"] }
+
+[target.'cfg(windows)'.dependencies]
+uds_windows = "1"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
+# The stand-in Instrument X for tests on Windows.
+[[example]]
+name = "fake"
+path = "tests/fake_windows.rs"

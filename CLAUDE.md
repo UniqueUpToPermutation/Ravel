@@ -1,6 +1,6 @@
-# Sheet Music
+# Ravel
 
-A macOS app that shows an open Dreamtonics Instrument X project as live sheet music
+An app for macOS, and untried on Windows, that shows an open Dreamtonics Instrument X project as live sheet music
 and edits it, in the style of Sibelius. Rust shell, web page for notation, and a
 script that runs inside Instrument X.
 
@@ -10,17 +10,19 @@ script that runs inside Instrument X.
   into the real scripts folder**.
 - `tests/run.sh --picture`: save what the app looks like, without showing a window. Edit
   `tests/drivers/picture.js` to set up the scene, then read `target/simulator/picture.png`.
+- `tests/run.sh --readme`: take the README pictures again, from `tests/drivers/readme.js`.
 - `tests/run.sh --open`: the same app in a visible window, with a simulated Instrument X.
 - `tests/run.sh [NAME...]`: all checks, or some of `tests/drivers`. `UPDATE=1` re-records
   `tests/expected`; read the diff before committing it.
 - `scripts/install-panel.sh`: copy the panel script into Instrument X.
-- `scripts/bundle.sh`: build `dist/Sheet Music.app` and a zip.
+- `scripts/bundle.sh`: build `dist/Ravel.app` and a zip, or on Windows a zip with `Ravel.exe`.
+- `cargo check --target x86_64-pc-windows-msvc --bins --examples`: type-check the Windows code on a Mac.
 - `scripts/icon.swift <folder.iconset>` then `iconutil -c icns <folder> -o assets/icon.icns`.
 
 ## How it fits together
 
 ```
-Instrument X ── panel/SheetMusicPanel.js ── prints frames ──> holder (src/holder.rs)
+Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src/holder.rs)
      ^                                                            │ Unix socket
      └── polls the clipboard for edits <── src/clipboard.rs <── src/link.rs ── IPC ── web/
 ```
@@ -28,7 +30,7 @@ Instrument X ── panel/SheetMusicPanel.js ── prints frames ──> holder
 - Scripts in Instrument X have no files, sockets or canvas, only print and the clipboard.
   Hence output by stdout and input by clipboard.
 - stdout is fixed when an app launches, and Instrument X's hardened runtime rules out
-  attaching later. So `holder.rs` (`sheet-music --holder`, detached) opens it on a
+  attaching later. So `holder.rs` (`ravel --holder`, detached) opens it on a
   pseudo-terminal, keeps the latest frames in memory and outlives the window. It exits
   when Instrument X quits.
 - `link.rs` picks the mode. `Live`: the holder is there. `Clipboard`: Instrument X was
@@ -74,6 +76,19 @@ Instrument X ── panel/SheetMusicPanel.js ── prints frames ──> holder
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.
 
+## Windows and CI
+
+- `clipboard_windows.rs` and `process_windows.rs` replace their macOS namesakes; `holder.rs`
+  has both. Windows uses a pipe where macOS uses a pseudo-terminal, and `uds_windows` for the socket.
+- `tests/fake_windows.rs` is both `fake.swift` and `testboard.swift`. Windows has no private
+  clipboards and its web view stalls in hidden windows, so there `tests/run.sh` runs only with `CI` set.
+- `.github/workflows/ci.yml` tests pull requests on both systems and, after a merge, tests
+  `main` again and builds both apps as artifacts. `main` requires the check "All tests passed";
+  that rule is in `.github/protect-main.json`, which is imported by hand in the repository's settings.
+- Not confirmed on Windows: where Instrument X and its scripts folder are (`config.rs` searches
+  likely places), and whether its output reaches a pipe promptly. If it doesn't, opening
+  Instrument X before Ravel uses clipboard mode, which doesn't need it.
+
 ## Protocol
 
 - Out: `@@IXS{json}IXS@@`, ASCII only. `t` is `meta`, `track`, `pos`, `link`, `diag` or `ack`.
@@ -109,6 +124,9 @@ Instrument X ── panel/SheetMusicPanel.js ── prints frames ──> holder
 Staccato is `.`, not `!staccato!`. Write long rests as separate full-measure rests:
 `Z` and `z8` resize to the opening meter. `staffwidth` applies after scaling.
 
+- The app was called Sheet Music at first. Data saved in projects still has keys that start
+  with `sheetMusic`; keep them. Installing removes the old `SheetMusicPanel.js`.
+
 ## Rules
 
 - **Stay open to other DAWs**, such as Logic. What only Instrument X has belongs in the
@@ -118,7 +136,7 @@ Staccato is `.`, not `!staccato!`. Write long rests as separate full-measure res
   the VS Code launch setups to the user unless they ask.
 - **Never write score data to disk.** The user asked for this explicitly.
 - Never test against the user's open project, scripts folder or clipboard. Debug builds
-  read `SHEET_MUSIC_*` overrides (`src/config.rs`); `tests/run.sh` sets them all.
+  read `RAVEL_*` overrides (`src/config.rs`); `tests/run.sh` sets them all.
 - Never quit Instrument X except when the user clicks Relaunch; use the polite quit so
   it can offer to save.
 - Release builds must not contain local paths; `bundle.sh` remaps them.
@@ -146,7 +164,7 @@ meter or tempo.
 1. Confirm the list above in the real app, with a copy of a project.
 2. Signing and notarizing (needs an Apple Developer account), and an Intel build
    (`rustup target add x86_64-apple-darwin`). The bundle id is a placeholder.
-3. Windows: `holder`, `clipboard` and `process` are macOS only.
+3. Try the Windows build with the real Instrument X. It has no icon yet.
 
 The older Python version is in `~/Instrument X Sheet Music` and can go once this app is
 confirmed. It uses the same panel script.

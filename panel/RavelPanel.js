@@ -1,16 +1,16 @@
-// Sheet Music side panel: streams the open project's notes to the
-// Sheet Music app, which shows them as notation.
+// Ravel side panel: streams the open project's notes to the
+// Ravel app, which shows them as notation.
 // Untick "Allow editing from page" to make it read-only and leave the clipboard
 // alone. Each
 // batch of edits is one undo step in Instrument X.
-var SCRIPT_TITLE = "Sheet Music";
+var SCRIPT_TITLE = "Ravel";
 
 function getClientInfo() {
   return {
     "name": SCRIPT_TITLE,
     "category": "Utilities",
     "author": "Local",
-    "versionNumber": 4,
+    "versionNumber": 5,
     "minEditorVersion": 65537,
     "type": "SidePanelSection"
   };
@@ -54,7 +54,7 @@ function toBlicks(ticks) {
   return ticks * (SV.QUARTER / TICKS);
 }
 
-// Sheet Music's names for articulations, which are the same for every host, and
+// Ravel's names for articulations, which are the same for every host, and
 // what Instrument X calls them. Any others pass through under their own name.
 var ARTICULATIONS = {
   "staccato": "Staccato", "tenuto": "Tenuto", "accent": "Accent", "slur": "Slur",
@@ -162,6 +162,8 @@ function sendIfChanged(key, msg) {
 
 // How a note was spelled on the page (-1 flat, 0 natural, 1 sharp), kept with the
 // note in the project so that G sharp doesn't turn into A flat.
+// The "sheetMusic" in these names is from before the app was called Ravel. It must
+// stay, or projects would lose what was saved in them.
 function readSpelling(note) {
   if(typeof note.getScriptData != "function") return null;
   var value = note.getScriptData("sheetMusicSpelling");
@@ -565,7 +567,7 @@ copyValue.setValueChangeCallback(function() {
       out += frame(readTrack(i));
     SV.setHostClipboard(out);
     SV.showMessageBoxAsync(SCRIPT_TITLE,
-      "Score copied. Click the Sheet Music window and press Cmd+V.");
+      "Score copied. Click the Ravel window and press Cmd+V.");
   } catch(e) {
     setStatus("Error: " + e);
   }

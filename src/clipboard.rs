@@ -43,7 +43,7 @@ impl Loan {
                 }
             }
             if !any {
-                return Err("macOS isn't letting Sheet Music keep your clipboard safe while it sends the change. Allow it in System Settings > Privacy & Security > Paste from Other Apps.");
+                return Err("macOS isn't letting Ravel keep your clipboard safe while it sends the change. Allow it in System Settings > Privacy & Security > Paste from Other Apps.");
             }
             saved.push(copy);
         }

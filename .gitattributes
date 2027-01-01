@@ -1,0 +1,4 @@
+# Git on Windows would otherwise change line endings, which breaks the test scripts.
+* text=auto eol=lf
+*.icns binary
+*.png binary

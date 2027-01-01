@@ -71,5 +71,18 @@ addEventListener("load", async () => {
   for (const e of Editor._layout().filter(e => e.voice === 1)) { click((e.left + e.right) / 2, e.staff.bottom - 2); if (!S.bar || S.bar.from !== e.measure || S.bar.voice !== 1) wrong++; }
   log("pages: wrong bars=" + wrong);
   tracks[0] = real; $("panorama").click(); render();
+  // Beams take the color of the notes they join, once all of those are selected.
+  key("Escape"); $("b-edit").click(); await sleep(150);
+  const eighth = (t, p, d = 480, voice = null) => [t, t + d, p, "", [], 1, null, null, null, voice];
+  tracks[0] = [0, 1, 2, 3].flatMap(i => [eighth(i * 480, 76 + i % 2, 480, 1), eighth(i * 480, 64 + i % 2, 480, 2)])
+    .concat([0, 1, 2, 3].map(i => eighth(1920 + i * 240, 72, 240)), [0, 1].map(i => eighth(2880 + i * 480, 72)));
+  render(); await sleep(200); $("b-edit").click(); await sleep(150);
+  const beams = l => log(l + ": beams " + Editor._beams().map(b => b.joins.length + (b.part.classList.contains("chosen") ? b.part.classList.contains("second") ? " green" : " blue" : " black")).join(", "));
+  const choose = f => { S.bar = S.mark = null; S.others = []; S.sel = tracks[0].filter(f); Editor.draw(); };
+  choose(() => false); beams("nothing selected");
+  clickBar(0, 0); beams("bar");
+  choose(n => n[2] >= 72 && n[0] < 1920); beams("upper voice");
+  choose(n => n[2] < 70); beams("lower voice");
+  choose(n => n[0] >= 1920 && n[0] < 2400); beams("half a group");
   post({ do: "quit" });
 });

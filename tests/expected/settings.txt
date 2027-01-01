@@ -16,11 +16,11 @@ tracks swapped: treble,alto
 yes the copy gets an id
 yes and keeps its clef
 no storage: key 4 sent 0 msg=Instrument X can't keep this setting, so it lasts until you close the window.
-newer: key 5 sent 0 msg=This project's settings were saved by a newer Sheet Music, so this change lasts until you close the window. Update Sheet Music to keep it.
+newer: key 5 sent 0 msg=This project's settings were saved by a newer Ravel, so this change lasts until you close the window. Update Ravel to keep it.
 odd values: auto true treble,treble sent {"k":"settings","was":"x","piece":{"v":1,"id":"x","key":99,"shortest":8,"triplets":"no","show":3,"later":{"a":1}},"tracks":[]}
-read-only: key 6 sent 0 msg=This change lasts until you close the window. To keep it in the project, tick “Allow editing from page” in the Sheet Music panel in Instrument X.
+read-only: key 6 sent 0 msg=This change lasts until you close the window. To keep it in the project, tick “Allow editing from page” in the Ravel panel in Instrument X.
 yes sent once allowed
-old panel: msg=The Sheet Music panel in Instrument X is out of date. Choose Rescan in the script menu there, then try again.
+old panel: msg=The Ravel panel in Instrument X is out of date. Choose Rescan in the script menu there, then try again.
 yes and no edits reach it
 yes 32nd note entered
 saved [{"id":"…","key":-3,"shortest":32,"show":{"lyrics":true},"triplets":false,"v":1},[{"id":"…","staves":["alto"]},{"id":"…"}]] msg=

@@ -4,7 +4,7 @@ import AppKit
 let dir = URL(fileURLWithPath: Bundle.main.bundlePath).deletingLastPathComponent().path
 func file(_ name: String) -> String? { try? String(contentsOfFile: dir + "/" + name, encoding: .utf8) }
 let settings = (file("settings.txt") ?? "").split(separator: "\n").map(String.init) // node, fake.js, lifetime
-let board = NSPasteboard(name: .init("local.sheetmusic." + (dir as NSString).lastPathComponent))
+let board = NSPasteboard(name: .init("local.ravel." + (dir as NSString).lastPathComponent))
 var seen = -1
 let node = Process()
 node.executableURL = URL(fileURLWithPath: settings[0])

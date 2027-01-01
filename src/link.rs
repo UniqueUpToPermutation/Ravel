@@ -3,7 +3,10 @@ use crate::{clipboard::Loan, config, frames, holder, process};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
+#[cfg(windows)]
+use uds_windows::UnixStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -120,7 +123,7 @@ impl Link {
                 if holder::spawn().is_ok() {
                     for _ in 0..25 {
                         pause();
-                        if config::socket_path().exists() {
+                        if config::socket_path().symlink_metadata().is_ok() {
                             break;
                         }
                     }
@@ -183,7 +186,7 @@ impl Link {
         drop(loan);
         let Some(reply) = reply else {
             return if by_clipboard {
-                failed("Instrument X didn't answer. In its script menu choose Rescan, make sure the Sheet Music panel is showing with “Allow editing from page” ticked, then try again.")
+                failed("Instrument X didn't answer. In its script menu choose Rescan, make sure the Ravel panel is showing with “Allow editing from page” ticked, then try again.")
             } else {
                 json!({ "ok": false, "errors": [], "tracks": [] })
             };

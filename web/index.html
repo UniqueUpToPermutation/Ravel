@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sheet Music</title>
+<title>Ravel</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -118,7 +118,7 @@
 <body>
 <div id="top">
   <div class="tabs">
-    <span id="name">Sheet Music</span>
+    <span id="name">Ravel</span>
     <div role="tablist" aria-label="Ribbon">
       <button role="tab" id="tab-home" aria-controls="rib-home" aria-selected="true">Home</button>
       <button role="tab" id="tab-input" aria-controls="rib-input" aria-selected="false" tabindex="-1">Note Input</button>
@@ -192,7 +192,7 @@
 <main>
   <div id="empty">
     <h2>Waiting for a score</h2>
-    <p>In Instrument X, open a project and click the scripts tab in the side panel. Instrument X starts Sheet Music only once that tab has been shown.</p>
+    <p>In Instrument X, open a project and click the scripts tab in the side panel. Instrument X starts Ravel only once that tab has been shown.</p>
     <p>If nothing appears, check that <b>Live updates</b> is ticked there, or choose <b>Rescan</b> in the script menu.</p>
   </div>
   <div id="stage"><div id="paper"></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
@@ -205,6 +205,7 @@
 <script src="settings.js"></script>
 <script src="editor.js"></script>
 <script>
+document.querySelectorAll("#help dt").forEach(d => d.textContent = Editor.keyName(d.textContent));
 const $ = id => document.getElementById(id);
 const setStatus = (text, mode) => { $("status").textContent = text; $("status").dataset.state = mode; };
 let meta = null, tracks = {}, pos = null, timer = null, lastAbc = "", view = null;

@@ -47,3 +47,8 @@ upward: bar=0,1,0,0 notes=4,4 heads=8 boxes=1
   restored: 0/67@0.3(slur) 960/69@0.33(slur) 1920/71@0.28() 2880/72@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/72@null() 960/74@null() 1920/76@null() 2880/78@null() msg=
 pages: signs=209 drawn=209 missed=
 pages: wrong bars=0
+nothing selected: beams 2 black, 2 black, 4 black, 2 black, 2 black, 2 black
+bar: beams 2 blue, 2 blue, 4 blue, 2 blue, 2 green, 2 green
+upper voice: beams 2 blue, 2 blue, 4 black, 2 black, 2 black, 2 black
+lower voice: beams 2 black, 2 black, 4 black, 2 black, 2 green, 2 green
+half a group: beams 2 black, 2 black, 4 black, 2 black, 2 black, 2 black

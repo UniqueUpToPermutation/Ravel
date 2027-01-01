@@ -1,29 +1,27 @@
 //! Live, editable sheet music for Dreamtonics Instrument X.
-#[cfg(not(target_os = "macos"))]
-compile_error!("Only macOS is supported so far.");
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+#[cfg(not(any(target_os = "macos", windows)))]
+compile_error!("Only macOS and Windows are supported so far.");
 
+#[cfg_attr(windows, path = "clipboard_windows.rs")]
 mod clipboard;
 mod config;
 mod frames;
 mod holder;
 mod link;
+#[cfg_attr(windows, path = "process_windows.rs")]
 mod process;
 
 use link::Link;
-use muda::{AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu};
-use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
-use objc2_foundation::{NSDictionary, NSError};
 use serde_json::{Value, json};
-use wry::WebViewExtMacOS;
 use std::borrow::Cow;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
 use tao::window::WindowBuilder;
-use wry::{WebViewBuilder, http::Response};
+use wry::{WebContext, WebViewBuilder, http::Response};
 
-const PANEL: &str = include_str!("../panel/SheetMusicPanel.js");
+const PANEL: &str = include_str!("../panel/RavelPanel.js");
 
 enum Task {
     Tell(Value),
@@ -50,16 +48,22 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
 fn install_panel() -> Option<&'static str> {
     let folder = config::scripts_folder();
     if !folder.is_dir() {
-        return Some("Instrument X's scripts folder wasn't found. Open Instrument X once, then reopen Sheet Music.");
+        return Some("Instrument X's scripts folder wasn't found. Open Instrument X once, then reopen Ravel.");
     }
-    let file = folder.join("SheetMusicPanel.js");
+    // The panel's name before the app was called Ravel. With both in place, every
+    // edit would be made twice.
+    let old = folder.join("SheetMusicPanel.js");
+    if std::fs::read(&old).is_ok_and(|text| text.starts_with(b"// Sheet Music side panel")) && std::fs::remove_file(&old).is_err() {
+        return Some("The old Sheet Music panel couldn't be removed. Delete SheetMusicPanel.js from Instrument X's scripts folder, then reopen Ravel.");
+    }
+    let file = folder.join("RavelPanel.js");
     if std::fs::read(&file).is_ok_and(|old| old == PANEL.as_bytes()) {
         return None;
     }
     match std::fs::write(&file, PANEL) {
-        Err(_) => Some("The Sheet Music panel couldn't be added to Instrument X's scripts folder."),
+        Err(_) => Some("The Ravel panel couldn't be added to Instrument X's scripts folder."),
         Ok(()) if process::instrument_x().is_some() => {
-            Some("The Sheet Music panel was updated. In Instrument X's script menu choose Rescan to use it.")
+            Some("The Ravel panel was updated. In Instrument X's script menu choose Rescan to use it.")
         }
         Ok(()) => None,
     }
@@ -67,9 +71,10 @@ fn install_panel() -> Option<&'static str> {
 
 /// WebKit slows timers in hidden pages to one a second, which would stall tests.
 /// The switch is private, so release builds leave it out.
-#[cfg(debug_assertions)]
+#[cfg(all(target_os = "macos", debug_assertions))]
 fn keep_awake(webview: &wry::WebView) {
     use objc2::{msg_send, sel};
+    use wry::WebViewExtMacOS;
     let settings = unsafe { webview.webview().configuration().preferences() };
     let can: bool = unsafe { msg_send![&settings, respondsToSelector: sel!(_setHiddenPageDOMTimerThrottlingEnabled:)] };
     if can {
@@ -78,7 +83,12 @@ fn keep_awake(webview: &wry::WebView) {
 }
 
 /// Saves what the page looks like, even with its window hidden. For tests only.
+#[cfg(target_os = "macos")]
 fn picture(webview: &wry::WebView, file: String) {
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+    use objc2_foundation::{MainThreadMarker, NSDictionary, NSError, NSNumber};
+    use objc2_web_kit::WKSnapshotConfiguration;
+    use wry::WebViewExtMacOS;
     let page = webview.webview();
     let done = block2::RcBlock::new(move |image: *mut NSImage, _: *mut NSError| {
         let png = unsafe { image.as_ref() }
@@ -90,7 +100,33 @@ fn picture(webview: &wry::WebView, file: String) {
             None => println!("no picture"),
         }
     });
-    unsafe { page.takeSnapshotWithConfiguration_completionHandler(None, &done) };
+    // Twice as many dots as points, so pictures are sharp on any screen.
+    let size = unsafe { WKSnapshotConfiguration::new(MainThreadMarker::new().unwrap()) };
+    unsafe { size.setSnapshotWidth(Some(&NSNumber::new_f64(page.frame().size.width * 2.0))) };
+    unsafe { page.takeSnapshotWithConfiguration_completionHandler(Some(&size), &done) };
+}
+
+#[cfg(windows)]
+fn picture(_: &wry::WebView, _: String) {
+    println!("Pictures only work on macOS so far.");
+}
+
+/// The menu must be kept, as its items stop working once it is dropped.
+#[cfg(target_os = "macos")]
+fn add_menu() -> muda::Menu {
+    use muda::{AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu};
+    let about = AboutMetadata { version: Some(env!("CARGO_PKG_VERSION").into()), ..Default::default() };
+    // No Undo or Select All here: the page handles those keys itself.
+    let menu = Menu::with_items(&[
+        &Submenu::with_items("Ravel", true, &[
+            &Item::about(None, Some(about)), &Item::separator(), &Item::hide(None), &Item::hide_others(None),
+            &Item::separator(), &Item::quit(None),
+        ]).unwrap(),
+        &Submenu::with_items("Edit", true, &[&Item::copy(None), &Item::paste(None)]).unwrap(),
+        &Submenu::with_items("Window", true, &[&Item::minimize(None), &Item::fullscreen(None), &Item::close_window(None)]).unwrap(),
+    ]).unwrap();
+    menu.init_for_nsapp();
+    menu
 }
 
 fn main() {
@@ -102,26 +138,24 @@ fn main() {
     }
 
     let notice = install_panel();
+    #[cfg(windows)]
+    let notice = notice.or_else(|| {
+        (process::instrument_x().is_none() && config::app_file().is_none())
+            .then_some("Ravel couldn't find Instrument X on this computer. Open Instrument X yourself and Ravel will connect to it.")
+    });
     #[allow(unused_mut)]
     let mut events = EventLoopBuilder::<Task>::with_user_event().build();
+    #[cfg(target_os = "macos")]
     if config::hidden() {
+        use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
         events.set_activation_policy(ActivationPolicy::Prohibited);
     }
-    let about = AboutMetadata { version: Some(env!("CARGO_PKG_VERSION").into()), ..Default::default() };
-    // No Undo or Select All here: the page handles those keys itself.
-    let menu = Menu::with_items(&[
-        &Submenu::with_items("Sheet Music", true, &[
-            &Item::about(None, Some(about)), &Item::separator(), &Item::hide(None), &Item::hide_others(None),
-            &Item::separator(), &Item::quit(None),
-        ]).unwrap(),
-        &Submenu::with_items("Edit", true, &[&Item::copy(None), &Item::paste(None)]).unwrap(),
-        &Submenu::with_items("Window", true, &[&Item::minimize(None), &Item::fullscreen(None), &Item::close_window(None)]).unwrap(),
-    ]).unwrap();
-    menu.init_for_nsapp();
+    #[cfg(target_os = "macos")]
+    let _menu = add_menu();
 
-    let test = cfg!(debug_assertions).then(|| std::env::var("SHEET_MUSIC_TEST").ok()).flatten();
+    let test = cfg!(debug_assertions).then(|| std::env::var("RAVEL_TEST").ok()).flatten();
     let window = WindowBuilder::new()
-        .with_title("Sheet Music")
+        .with_title("Ravel")
         .with_inner_size(LogicalSize::new(1320.0, 900.0))
         .with_min_inner_size(LogicalSize::new(640.0, 420.0))
         .with_visible(!config::hidden())
@@ -132,10 +166,18 @@ fn main() {
     let teller = events.create_proxy();
     let link = Link::start(move |message| drop(teller.send_event(Task::Tell(message))));
     let proxy = events.create_proxy();
-    let webview = WebViewBuilder::new()
+    // Windows would otherwise put the page's own files next to the program.
+    let mut context = WebContext::new(if cfg!(windows) { std::env::var_os("LOCALAPPDATA").map(|f| std::path::Path::new(&f).join("Ravel")) } else { None });
+    let builder = WebViewBuilder::new_with_web_context(&mut context);
+    #[cfg(windows)]
+    let builder = {
+        use wry::WebViewBuilderExtWindows;
+        builder.with_browser_accelerator_keys(false) // such as F5, which would reload the page
+    };
+    let webview = builder
         .with_incognito(test.is_some()) // tests start without saved settings
-        .with_custom_protocol("sheetmusic".into(), |_, request| page(request.uri().path()))
-        .with_navigation_handler(|url| url.starts_with("sheetmusic:"))
+        .with_custom_protocol("ravel".into(), |_, request| page(request.uri().path()))
+        .with_navigation_handler(|url| url.starts_with("ravel:") || (cfg!(windows) && url.starts_with("http://ravel.localhost/")))
         .with_ipc_handler(move |request| {
             let Ok(message) = serde_json::from_str::<Value>(request.body()) else { return };
             match message["do"].as_str() {
@@ -168,10 +210,10 @@ fn main() {
             }
         })
         .with_initialization_script(test.and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default())
-        .with_url("sheetmusic://localhost/")
+        .with_url("ravel://localhost/")
         .build(&window)
         .expect("could not show the page");
-    #[cfg(debug_assertions)]
+    #[cfg(all(target_os = "macos", debug_assertions))]
     if config::hidden() {
         keep_awake(&webview);
     }

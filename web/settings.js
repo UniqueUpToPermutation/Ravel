@@ -88,8 +88,8 @@ const Settings = (() => {
 
   function save() {
     const why = host.storage === false ? "Instrument X can't keep this setting, so it lasts until you close the window."
-      : newer() ? "This project's settings were saved by a newer Sheet Music, so this change lasts until you close the window. Update Sheet Music to keep it."
-      : Editor.blocked() ? "This change lasts until you close the window. To keep it in the project, tick “Allow editing from page” in the Sheet Music panel in Instrument X." : "";
+      : newer() ? "This project's settings were saved by a newer Ravel, so this change lasts until you close the window. Update Ravel to keep it."
+      : Editor.blocked() ? "This change lasts until you close the window. To keep it in the project, tick “Allow editing from page” in the Ravel panel in Instrument X." : "";
     waiting = !!why;
     if (!Editor.attached()) return;
     if (why) return Editor.message(why);

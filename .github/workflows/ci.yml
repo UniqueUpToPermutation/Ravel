@@ -1,0 +1,84 @@
+# Every pull request is tested on macOS and Windows. After a merge, main is tested
+# again and then the apps are built; find them under the run's Artifacts.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+env:
+  RUST: 1.101.0
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target/debug
+          key: test-${{ runner.os }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
+      - name: Use a screen large enough for the window
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - run: tests/run.sh
+      - name: Keep the results if something failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ runner.os }}
+          path: |
+            target/simulator/**/*.out
+            target/simulator/**/*.diff
+            target/simulator/**/*.clean
+
+  # The one check that main requires, so the list above can change freely.
+  passed:
+    name: All tests passed
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - run: '[ "${{ needs.test.result }}" = success ]'
+
+  build:
+    name: Build (${{ matrix.name }})
+    if: github.event_name == 'push'
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: macos, targets: aarch64-apple-darwin x86_64-apple-darwin }
+          - { os: windows-latest, name: windows, targets: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUST" --profile minimal && rustup default "$RUST" && rustup target add ${{ matrix.targets }}
+      - run: scripts/bundle.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Ravel-${{ matrix.name }}
+          path: dist/Ravel-*-${{ matrix.name }}.zip
+          if-no-files-found: error

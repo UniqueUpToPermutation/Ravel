@@ -4,7 +4,7 @@
     {
       // Installs the panel script, then starts the app, which opens Instrument X.
       // Quit Instrument X first to get live updates.
-      "name": "Sheet Music + Instrument X",
+      "name": "Ravel + Instrument X",
       "type": "node-terminal",
       "request": "launch",
       "command": "cargo run",
@@ -13,7 +13,7 @@
     },
     {
       // Never touches the real Instrument X, its project or the clipboard.
-      "name": "Sheet Music + simulated Instrument X",
+      "name": "Ravel + simulated Instrument X",
       "type": "node-terminal",
       "request": "launch",
       "command": "tests/run.sh --open",
@@ -24,7 +24,7 @@
       "name": "Debug Rust (CodeLLDB) + Instrument X",
       "type": "lldb",
       "request": "launch",
-      "program": "${workspaceFolder}/target/debug/sheet-music",
+      "program": "${workspaceFolder}/target/debug/ravel",
       "cwd": "${workspaceFolder}",
       "preLaunchTask": "Install script and build"
     }

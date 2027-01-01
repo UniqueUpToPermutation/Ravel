@@ -1,9 +1,21 @@
 #!/bin/bash
-# Builds dist/Sheet Music.app and a zip to share.
+# Builds dist/Ravel.app and a zip to share. On Windows (in Git Bash), a zip with Ravel.exe.
 # Set SIGN_ID="Developer ID Application: …" to sign for distribution.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+case $(uname) in MINGW*|MSYS*)
+  # The last flag puts Microsoft's C library inside, so nothing else needs installing.
+  export RUSTFLAGS="--remap-path-prefix=$(cygpath -w "$PWD")=. --remap-path-prefix=$(cygpath -w "$HOME")=~ -C target-feature=+crt-static"
+  cargo build --release --locked --target x86_64-pc-windows-msvc
+  folder=dist/Ravel
+  rm -rf "$folder" dist/Ravel-*-windows.zip; mkdir -p "$folder"
+  cp target/x86_64-pc-windows-msvc/release/ravel.exe "$folder/Ravel.exe"
+  cp web/abcjs-LICENSE.md "$folder/"
+  /c/Windows/System32/tar.exe -a -c -f "dist/Ravel-$version-windows.zip" -C dist Ravel
+  echo "Built dist/Ravel-$version-windows.zip"
+  exit;;
+esac
 export MACOSX_DEPLOYMENT_TARGET=11.0
 # Keep this computer's folder names out of the finished app.
 export RUSTFLAGS="--remap-path-prefix=$PWD=. --remap-path-prefix=$HOME=~"
@@ -13,22 +25,22 @@ if [ -d "$(rustc --print sysroot)/lib/rustlib/x86_64-apple-darwin" ]; then targe
 binaries=()
 for target in "${targets[@]}"; do
   cargo build --release --locked --target "$target"
-  binaries+=("target/$target/release/sheet-music")
+  binaries+=("target/$target/release/ravel")
 done
-app="dist/Sheet Music.app"
-rm -rf "$app" dist/Sheet-Music-*.zip
+app="dist/Ravel.app"
+rm -rf "$app" dist/Ravel-*-macos.zip
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/sheet-music"
+lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/ravel"
 cp assets/icon.icns "$app/Contents/Resources/"
 cp web/abcjs-LICENSE.md "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Sheet Music</string>
-<key>CFBundleDisplayName</key><string>Sheet Music</string>
-<key>CFBundleIdentifier</key><string>local.sheet-music-app</string>
-<key>CFBundleExecutable</key><string>sheet-music</string>
+<key>CFBundleName</key><string>Ravel</string>
+<key>CFBundleDisplayName</key><string>Ravel</string>
+<key>CFBundleIdentifier</key><string>local.ravel</string>
+<key>CFBundleExecutable</key><string>ravel</string>
 <key>CFBundleIconFile</key><string>icon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
@@ -43,5 +55,5 @@ if [ -n "${SIGN_ID:-}" ]; then
 else
   codesign --force --sign - "$app"
 fi
-ditto -c -k --keepParent "$app" "dist/Sheet-Music-$version.zip"
+ditto -c -k --keepParent "$app" "dist/Ravel-$version-macos.zip"
 echo "Built $app for: ${targets[*]}"

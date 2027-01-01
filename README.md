@@ -1,51 +1,119 @@
-# Sheet Music
+<div align="center">
+<img src="docs/icon.png" width="128" alt="">
 
-Live, editable sheet music for Dreamtonics Instrument X on macOS.
+# Ravel
 
-- `panel/SheetMusicPanel.js`: the script that runs inside Instrument X.
-- `web/`: the notation page and editor shown in the app's window.
-- `src/`: the app. `holder.rs` is the background process that opens Instrument X
-  and keeps the latest score in memory; `link.rs` manages the connection;
-  `clipboard.rs` borrows the clipboard to pass edits in, then restores it.
+**Live, editable sheet music for [Dreamtonics Instrument X](https://dreamtonics.com/instrument-x/).**
 
-Score data is never written to disk by the app.
+See your project as a score while it plays, and edit it as one.
 
-## Getting around
+</div>
 
-Right-drag moves the score and the scroll wheel zooms at the pointer. **View > Zoom > Fit**
-goes back to the whole height.
+![An orchestral score in Ravel during playback, with a line marking the current position](docs/score.png)
 
-Click a note, a marking (a slur, *pizz.*, a dynamic, a hairpin) or an empty spot in a bar
-to select it; Shift+click extends over more bars and staves, and Delete removes what is selected.
-Right-click a bar for **Play from here**.
+Ravel opens next to Instrument X and writes out every track as notation. Change a note in
+either one and the other follows.
 
-The key, shortest note, triplets, clefs and what is shown are kept inside the Instrument X
-project, so save the project to keep them. To change a clef, click a bar of that track first.
+> [!NOTE]
+> Ravel is young. It is tested against a simulated Instrument X, and editing in the real one
+> is still being confirmed, so **try it on a copy of your project**. The Windows version has
+> never been run with the real Instrument X.
 
-Tracks with the same name apart from a number, such as Violin and Violin 2, share a staff as
-Voice 1 and Voice 2; their second voices come after those. More than two voices
-go on further staves, two to each, with the higher ones on top. On woodwind
-and brass tracks every simultaneous note is a voice, as each player has one note. **View > Combine same instruments**
-turns this off.
+## What it does
 
-## Running (VS Code: Run and Debug)
+### Edit like a score
 
-- **Sheet Music + Instrument X** installs the panel script, then starts the app,
-  which opens Instrument X. Quit Instrument X first to get live updates.
-- **Sheet Music + simulated Instrument X** is safe to experiment with.
-- **Debug Rust (CodeLLDB)** adds breakpoints; it needs the CodeLLDB extension.
+Click a note, a marking or a bar. Shift+click extends the selection over more bars and staves.
+Then transpose it, change its rhythm, or add articulations, dynamics and hairpins. Undo takes it all back.
 
-## Tasks (VS Code: Terminal > Run Task)
+![Two bars of horns and violins selected, each voice in its own color, under the Notations buttons](docs/select.png)
 
+### Voices where they belong
 
-- **Install script in Instrument X** runs `scripts/install-panel.sh`. If
-  Instrument X is open, choose Rescan in its script menu afterwards.
-- **Build app** runs `scripts/bundle.sh`, which makes `dist/Sheet Music.app` and a
-  zip. Set `SIGN_ID` to a Developer ID to sign it for other people.
+Overlapping lines become separate voices, and tracks of the same instrument, such as Violin and
+Violin 2, share a staff. Woodwind and brass get one voice per player, so four horns are
+written on two staves, the higher pair on top.
 
-- **Run tests** runs `tests/run.sh` against a simulated Instrument X (needs Node.js
-  and the Xcode command line tools).
+![Four horn voices on a treble and a bass staff](docs/horns.png)
 
-The app also installs or updates the panel script each time it opens.
+### Play from any bar
 
-Notation is drawn by [abcjs](https://www.abcjs.net) (MIT; see `web/abcjs-LICENSE.md`).
+Right-click a bar and choose **Play from here**. The playhead glides along with Instrument X.
+
+![The Play from here menu, open on a bar](docs/menu.png)
+
+### Pages or panorama
+
+Work on one endless staff, or switch to pages and print them.
+
+![The same score laid out as a printed page with its title](docs/pages.png)
+
+## Getting started
+
+1. Save your work and quit Instrument X.
+2. Open Ravel. It adds its panel script to Instrument X, then opens Instrument X for you.
+3. In Instrument X, open the **scripts tab**. The score appears.
+
+If Instrument X was already open, Ravel still connects, but the score updates only when you
+edit or click **Refresh**, and the playhead doesn't move. Click **Relaunch for live updates** to fix that.
+
+### Useful keys
+
+On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them all.
+
+| Key | What it does |
+|---|---|
+| Space | Play from the playhead, or stop |
+| P | Play from the selection |
+| N | Turn note input on or off |
+| A–G | Write a note; add Shift to add it to the chord |
+| 2–7 | Note length, from a 32nd to a whole note |
+| Option+1 to 4 | Choose a voice |
+| ↑ ↓ | Move by step; add Shift for a semitone, or Cmd for an octave |
+| Cmd+Z | Undo |
+
+The scroll wheel zooms, and dragging with the right button moves the score.
+
+### Good to know
+
+- The key, clefs and other view settings are kept inside the Instrument X project, so save
+  the project to keep them.
+- To change a clef, click a bar of that track first.
+- To give every track its own staff, turn off **View > Combine same instruments**.
+- Ravel never writes your music to disk. Edits travel through the clipboard, which is put back afterwards.
+
+## Building it
+
+You need [Rust](https://rustup.rs). The tests also need [Node.js](https://nodejs.org) and, on a
+Mac, the Xcode command line tools.
+
+| Command | What it does |
+|---|---|
+| `cargo run` | Start the app and install its panel script in Instrument X |
+| `tests/run.sh --open` | Try it with a simulated Instrument X, which is safe to experiment with |
+| `tests/run.sh` | Run every check, without opening a window (on Windows, only on a CI machine) |
+| `tests/run.sh --readme` | Take the pictures on this page again (Mac only) |
+| `scripts/bundle.sh` | Build the app into `dist/` |
+
+In VS Code, the same things are under **Run and Debug** and **Terminal > Run Task**.
+
+| Folder | What's in it |
+|---|---|
+| `web/` | The notation page and the editor |
+| `src/` | The app: its window, and the connection to Instrument X |
+| `panel/` | The script that runs inside Instrument X |
+| `tests/` | The checks and the simulated Instrument X |
+
+### Pull requests
+
+GitHub tests every pull request on macOS and Windows. After a merge to `main` it builds both
+apps: open the run under **Actions** and download them from **Artifacts**. They aren't signed
+yet, so macOS and Windows warn before opening them.
+
+To block merging when a test fails, import `.github/protect-main.json` once under
+**Settings > Rules > Rulesets > New ruleset > Import a ruleset**.
+
+## Credits
+
+Notation is drawn by [abcjs](https://www.abcjs.net) (MIT; see [its license](web/abcjs-LICENSE.md)).
+Ravel is an independent project, not made by Dreamtonics.
