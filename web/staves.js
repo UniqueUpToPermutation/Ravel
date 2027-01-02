@@ -1,6 +1,6 @@
 // The harmony staves: every track on one grand staff, lined up with the score. Each chord is
-// written once; dissonances are in color, with arrows to where they resolve. What to show comes
-// from Reduction. In panorama they stay under the harmony bar; in pages each line has its own.
+// written once, in the colors of the instruments that play it. Dissonances are ringed in orange or
+// red, with arrows to where they resolve. What to show comes from Reduction. In panorama they stay under the harmony bar; in pages each line has its own.
 const Staves = (() => {
   const GAP = 7.75, NS = "http://www.w3.org/2000/svg"; // GAP: between staff lines, as abcjs draws them at 100%
   const MIN = 0.55, MAX = 1.25, BETWEEN = 5.5, MIDDLE = 60;
@@ -8,8 +8,11 @@ const Staves = (() => {
   const KINDS = { passing: "Passing tone", neighbor: "Neighbor tone", suspension: "Suspension", retardation: "Retardation", appoggiatura: "Appoggiatura",
     anticipation: "Anticipation", pedal: "Pedal tone", escape: "Escape tone", free: "Outside the chord", seventh: "Seventh of the chord", ninth: "Ninth of the chord",
     tritone: "Tritone", augmented: "Augmented fifth" };
+  // One for each staff of the score, in order. None is near the orange and red of dissonances, and any two
+  // can be told apart, also by the color-blind. A ninth starts over, which puts it far from its double.
+  const COLORS = ["#0050b0", "#b09000", "#900080", "#0090b0", "#307000", "#f040b0", "#8020f0", "#a080f0"], MOST = 4;
   const el = id => document.getElementById(id), box = el("staves"), stage = el("stage"), card = el("dissonance"), list = el("harmonytracks");
-  let reduced = null, from = null, who = "", shapes = null, heads = [];
+  let colors = new Map(), reduced = null, from = null, who = "", shapes = null, heads = [];
 
   const included = () => meta.tracks.map((t, i) => i).filter(i => Harmony.pitched(meta.tracks[i]) && !Settings.apart(i));
   const on = () => el("staveson").checked;
@@ -24,6 +27,39 @@ const Staves = (() => {
     if (parent) parent.append(e);
     return e;
   };
+
+  // Instruments that share a staff share a color, whichever tracks are shown.
+  function choose() {
+    const all = order().filter(i => tracks[i] && Harmony.pitched(meta.tracks[i])), named = all.map(i => ({ name: meta.tracks[i].name || "", notes: tracks[i], clef: Settings.clef(i), id: i }));
+    const groups = el("combine").checked ? Score.group(named) : named.map((t, k) => [k]);
+    colors = new Map(groups.flatMap((list, n) => list.map(k => [all[k], n % COLORS.length])));
+  }
+  const colorOf = i => on() && colors.has(i) && !Settings.apart(i) ? COLORS[colors.get(i)] : null;
+  // A note of several instruments is striped. With more than four the stripes would be too thin, so it is black.
+  function paint(of) {
+    const mix = [...new Set(of.map(o => colors.get(o.track)))].filter(n => n !== undefined).sort((a, b) => a - b);
+    if (!mix.length || mix.length > MOST) return "";
+    if (mix.length === 1) return COLORS[mix[0]];
+    const id = "mix-" + mix.join("-");
+    if (!el(id)) {
+      const g = make("linearGradient", { id }, shapes.defs);
+      mix.forEach((n, k) => [k, k + 1].forEach(x => make("stop", { offset: x / mix.length, "stop-color": COLORS[n] }, g)));
+    }
+    return `url(#${id})`;
+  }
+  // A swatch at the start of each staff, and on the names that stay while the score scrolls.
+  function swatches() {
+    stage.querySelectorAll(".swatch").forEach(e => e.remove());
+    if (!on() || !view) return;
+    for (const { voice, staff } of Editor.staffs()) {
+      const color = colorOf(view.voices[voice].tracks[0]);
+      if (!color) continue;
+      const e = document.createElement("div"), h = staff.bottom - staff.top, w = h * 0.17, brace = view.voices[voice].staves > 1 ? h * 0.36 : 0;
+      e.className = "swatch";
+      Object.assign(e.style, { left: staff.left - w * 1.6 - brace + "px", top: staff.top + "px", width: w + "px", height: h + "px", background: color });
+      stage.append(e);
+    }
+  }
 
   // How far the music goes above and below the staves, in gaps.
   function reach() {
@@ -58,7 +94,7 @@ const Staves = (() => {
     ABCJS.renderAbc(div, "X:1\nL:1/4\n%%score {A B}\nK:C\nV:A clef=treble\nV:B clef=bass\n[V:A] ^B _B =B ^^B | __B x3 | B4 |\n[V:B] x4 | x4 | x4 |", { add_classes: true, staffwidth: 800 });
     const staves = [...div.querySelectorAll(".abcjs-staff")].map(s => s.getBBox()).filter(b => b.width).sort((a, b) => a.y - b.y), gap = staves[0].height / 4;
     shapes = { width: {} };
-    const defs = make("defs", {}, make("svg", { width: 0, height: 0, style: "position:absolute", "aria-hidden": "true" }, document.body));
+    const defs = shapes.defs = make("defs", {}, make("svg", { width: 0, height: 0, style: "position:absolute", "aria-hidden": "true" }, document.body));
     const take = (id, part, staff, side) => {
       const b = part.getBBox(), paths = part.tagName === "path" ? [part] : [...part.querySelectorAll("path")];
       const g = make("g", { id: "shape-" + id }, defs), x = b.x + b.width * side;
@@ -74,8 +110,9 @@ const Staves = (() => {
 
   function draw() {
     box.replaceChildren(); stage.querySelectorAll(".staves").forEach(e => e.remove());
-    heads = [];
-    if (!on() || !view) { reduced = from = null; return; }
+    heads = []; if (on() && view) choose();
+    swatches();
+    if (!on() || !view) { mark(); reduced = from = null; return; }
     if (!shapes) learn();
     const found = Numerals.found, now = included().join();
     if (!found || !found.chords.length) reduced = from = null;
@@ -139,7 +176,7 @@ const Staves = (() => {
     for (const d of odd) for (const w of d.arrows) if (inside(w.t) && !has(spot(w.t), w.p)) spot(w.t).moving.push(known.get(w.t + "/" + w.p) || { t: w.t, p: w.p, alter: null, of: [] });
     if (every) for (const h of shown ? reduced.rest : [...reduced.rest, ...reduced.dissonances.map(plain)]) if (inside(h.t) && !has(spot(h.t), h.p)) spot(h.t).moving.push({ ...h, plain: true });
 
-    const places = new Map(), under = make("g", { class: "arrows" }, svg); // the notes come over them
+    const marks = make("g", {}, svg), places = new Map(), under = make("g", { class: "arrows" }, svg); // the notes come over them
     let bar = null, signs = {};
     for (const [t, s] of [...spots].sort((a, b) => a[0] - b[0])) {
       const m = view.measures.find(m => t < m.end);
@@ -171,8 +208,9 @@ const Staves = (() => {
           for (let l = q.upper ? 40 : 28; l <= q.step; l += 2) ledger(at, yOf(l, q.upper), wide);
           for (let l = q.upper ? 28 : 16; l >= q.step; l -= 2) ledger(at, yOf(l, q.upper), wide);
           const e = make("g", { class: "head" + (d.kind ? d.resolved ? " odd" : " odd open" : d.plain ? " plain" : "") }, svg);
-          if (d.kind && !d.resolved) make("ellipse", { cx: at, cy: y, rx: wide / 2 + 0.55 * g, ry: 1.1 * g, "stroke-width": 0.19 * g, "stroke-dasharray": `${0.4 * g} ${0.27 * g}` }, e);
-          put(shape, at, y, e);
+          if (d.kind) make("ellipse", { class: d.resolved ? "odd" : "open", cx: at, cy: y, rx: wide / 2 + 0.42 * g, ry: 0.86 * g, "stroke-width": 0.17 * g, ...(d.resolved ? {} : { "stroke-dasharray": `${0.4 * g} ${0.27 * g}` }) }, marks);
+          const note = put(shape, at, y, e), color = paint(d.of);
+          if (color) note.setAttribute("fill", color);
           make("rect", { class: "touch", x: at - wide / 2 - 2, y: y - g / 2, width: wide + 4, height: g }, e);
           let start = at - wide / 2;
           if (q.sign) {
@@ -180,11 +218,12 @@ const Staves = (() => {
             put("sign" + q.s.alter, ax, y, e);
             start = ax - shapes.width["sign" + q.s.alter] * g;
           }
-          make("title", {}, e).textContent = nameOf(d.p, d.alter) + (d.kind ? ", " + KINDS[d.kind].toLowerCase() : "");
+          make("title", {}, e).textContent = nameOf(d.p, d.alter) + (d.kind ? ", " + KINDS[d.kind].toLowerCase() : "") + (d.of.length ? "\n" + players(d.of) : "");
           e.dataset.head = heads.length;
           heads.push({ h: d, e, keys: d.of.map(o => keyOf(o.track, o.raw)) });
-          places.set(t + "/" + d.p, { x: at, y, start, end: at + wide / 2 });
-          edge = Math.max(edge, at + wide / 2);
+          const ring = d.kind ? 0.42 * g : 0;
+          places.set(t + "/" + d.p, { x: at, y, start: Math.min(start, at - wide / 2 - ring), end: at + wide / 2 + ring });
+          edge = Math.max(edge, at + wide / 2 + ring);
         });
         return edge;
       }
@@ -250,6 +289,7 @@ const Staves = (() => {
   function mark() {
     const chosen = new Set(Editor.selected().flatMap(p => p.sel.map(n => keyOf(p.track, n))));
     for (const { e, keys } of heads) e.classList.toggle("chosen", chosen.size > 0 && keys.some(k => chosen.has(k)));
+    for (const e of el("names").children) { const color = view && colorOf(+e.dataset.track); e.style.borderLeft = color ? "5px solid " + color : ""; }
   }
 
   function press(event) {
@@ -264,6 +304,8 @@ const Staves = (() => {
     where.addEventListener(type, event => { if (event.target.closest && event.target.closest(".staves") && !event.button) type === "click" ? press(event) : event.stopPropagation(); }, true);
 
   const plural = list => list.length < 3 ? list.join(" and ") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+  const players = of => plural([...new Set(of.map(o => trackName(o.track)))]);
+  const swatch = i => { const e = document.createElement("span"); e.className = "chip"; e.style.background = colorOf(i) || "transparent"; return e; };
   // Says what a dissonance is and how it goes on.
   function open(h) {
     // Selecting may have drawn everything again.
@@ -271,7 +313,8 @@ const Staves = (() => {
     if (!place) return;
     const add = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; card.append(e); };
     card.replaceChildren();
-    add("h3", "", nameOf(h.p, h.alter) + " · " + plural([...new Set(h.of.map(o => trackName(o.track)))]));
+    add("h3", "", nameOf(h.p, h.alter) + " · " + players(h.of));
+    card.firstChild.prepend(...[...new Map(h.of.map(o => [colors.get(o.track), swatch(o.track)])).values()]);
     const way = h.ways[0];
     add("p", h.resolved ? "odd" : "open", KINDS[h.kind] + (h.kind === "tritone" || h.kind === "augmented" ? " with " + nameOf(h.against) : "") + (h.resolved ? way.other !== null ? ", resolved by " + trackName(way.other) : "" : ", not resolved"));
     add("p", "", tell(h, way));
@@ -301,8 +344,8 @@ const Staves = (() => {
     list.replaceChildren(...(meta ? meta.tracks : []).map((t, i) => {
       const label = document.createElement("label"), tick = document.createElement("input");
       tick.type = "checkbox"; tick.checked = !Settings.apart(i) && Harmony.pitched(t); tick.disabled = !Harmony.pitched(t);
-      tick.onchange = () => { Settings.setApart(i, !tick.checked); render(); };
-      label.append(tick, trackName(i) + (tick.disabled ? " (no pitch)" : ""));
+      tick.onchange = () => { Settings.setApart(i, !tick.checked); render(); label.querySelector(".chip").replaceWith(swatch(i)); };
+      label.append(tick, swatch(i), trackName(i) + (tick.disabled ? " (no pitch)" : ""));
       return label;
     }));
     const r = el("choosetracks").getBoundingClientRect();

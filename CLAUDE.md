@@ -133,6 +133,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   touches the score's layout. In panorama it is pinned in `#staves` and as large as the score; `Staves.fit` finds
   the zoom at which both fit. In pages `Numerals.makeRoom` leaves room for it. Arrows stop beside notes, never on them. A pitch
   that repeats before it resolves has one arrow, from the last time, by request (`arrows`).
+  Colors are by staff, by request, with a swatch at each staff (`choose`, `swatches`). A note of up to four staves is striped.
+  Dissonances are ringed, orange or dashed red, so `COLORS` must stay clear of both; eight colors, then they start over.
   A selection reaches it as the `selection` event; `Editor.select` goes the other way.
 - Ideas: the board (`ideas.js`) belongs to no piece and works while the host is closed. `src/ideas.rs` keeps one file per idea, in
   `RAVEL_IDEAS` or the user's application data; the format is at the top of `ideas.js`. `Ideas.keep` takes one from anywhere. Deleted
