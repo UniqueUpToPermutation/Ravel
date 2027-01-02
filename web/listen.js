@@ -228,6 +228,7 @@ const Listen = (() => {
     saving = false;
   }
   const saver = (r, written) => button("Save audio…", () => saveSound(r, written ? written() : []), "outlined", "Save the recording as a WAV file, with what Ravel heard");
+  const joined = mic => { const all = new Int16Array(mic.count); let at = 0; for (const p of mic.pieces) { all.set(p, at); at += p.length; } return all; };
   function dropLost() { hush(); lost = null; mode = ""; show(); }
 
   // How much later than the click a voice arrives: the way to the headphones and back.
@@ -268,7 +269,7 @@ const Listen = (() => {
   function fail(why) {
     if (now) now.sounding.forEach(t => { try { t.stop(); } catch (e) {} });
     close(); if (ear) ear.end();
-    lost = why && now && now.mic && now.mic.count ? { ...now, trouble: why } : null; // so that it can be saved and looked into
+    lost = why && now && now.mic && now.mic.count ? { ...now, trouble: why, notes: [], offset: 0, at: null, sound: joined(now.mic), rate: now.mic.rate } : null; // so that it can be saved and looked into
     ear = now = null; mode = lost ? "unheard" : "";
     Editor.room = 0; trace(); show(); render();
     Editor.message(why);
@@ -356,7 +357,7 @@ const Listen = (() => {
       box.append(words("sign", ""), what, ...(take.free ? [pace] : []), ...(take.free && take.sound ? [button(take.bpm ? "Tap the beats" : "Tap again", tapTake, "outlined", "If the rhythm is wrong, hear your take and tap along")] : []), ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), ...(take.mic ? [saver(take, written)] : []), button(playing === "notes" ? "Stop" : "Hear notes", () => hear("notes")), shift,
         button("Again", again), button("Discard", discard), idea, add);
     }
-    if (take && (mode === "checking" || mode === "waiting" && take.sound) && span()) { box.prepend(ribbon); drawTape(); }
+    if ((mode === "checking" || /^(waiting|unheard)$/.test(mode) && own().sound) && span()) { box.prepend(ribbon.element); ribbon.draw(); }
     if (!box.hidden) document.documentElement.style.setProperty("--take", box.offsetHeight + "px"); // it can have two rows, and messages stand above it
   }
 
@@ -511,7 +512,10 @@ const Listen = (() => {
 
   // A take has one place, take.at, for its notes and its recording alike, so that one can be compared with the other. On the
   // score it is in ticks, and in seconds of the recording while it waits for beats. Null is the beginning.
+  const own = () => take || lost;
   function span() {
+    if (!own()) return null;
+    if (lost) return { from: 0, to: lost.sound.length / lost.rate };
     if (mode !== "checking") {
       const first = take.notes.reduce((a, n) => Math.min(a, n.start), Infinity) - take.offset, last = take.notes.reduce((a, n) => Math.max(a, n.end), 0) - take.offset;
       return { from: Math.max(0, first - 0.2), to: last + 0.3 };
@@ -520,26 +524,21 @@ const Listen = (() => {
     return notes.length ? { from: notes[0][0] - 0.2 * take.perSecond, to: notes.reduce((a, n) => Math.max(a, n[1]), 0) + 0.2 * take.perSecond } : null;
   }
   // Seconds of the recording at a place, and back.
-  function along(a, b, x) {
-    let k = a.findIndex(v => v > x);
-    k = Math.max(1, k < 0 ? a.length - 1 : k);
-    return b[k - 1] + (x - a[k - 1]) * (b[k] - b[k - 1]) / (a[k] - a[k - 1]);
-  }
-  const secondsAt = at => mode !== "checking" ? at : (take.beats ? along(take.beats.ticks, take.beats.seconds, at) : (at - take.spot.t) / take.perSecond) + take.late - take.offset;
-  const placeAt = s => mode !== "checking" ? s : take.beats ? along(take.beats.seconds, take.beats.ticks, s + take.offset - take.late) : take.spot.t + (s + take.offset - take.late) * take.perSecond;
-  const here = () => { const { from, to } = span(); return Math.max(from, Math.min(to, take.at ?? from)); };
+  const secondsAt = at => mode !== "checking" ? at : (take.beats ? Tape.along(take.beats.ticks, take.beats.seconds, at) : (at - take.spot.t) / take.perSecond) + take.late - take.offset;
+  const placeAt = s => mode !== "checking" ? s : take.beats ? Tape.along(take.beats.seconds, take.beats.ticks, s + take.offset - take.late) : take.spot.t + (s + take.offset - take.late) * take.perSecond;
+  const here = () => { const { from, to } = span(); return Math.max(from, Math.min(to, own().at ?? from)); };
 
-  let quiet = null, clockOf = null, source = "notes"; // source: what was heard last, which is also what scrubbing sounds like
+  let quiet = null, clockOf = null, source = "voice"; // source: what was heard last, which is also what scrubbing sounds like
   function hush() {
-    if (quiet) { if (clockOf && take) take.at = clockOf(); quiet(); }
+    if (quiet) { if (clockOf && own()) own().at = clockOf(); quiet(); }
     quiet = clockOf = playing = null; trace(); light();
   }
   // Plays the notes or the recording ("what") between two places. id is what "playing" says meanwhile.
   function perform(id, what, { from, to }, notes = Editor.drafted()) {
     hush();
-    const done = () => { quiet = clockOf = null; playing = null; take.at = id === what ? null : from; trace(); light(); show(); };
+    const done = () => { quiet = clockOf = null; playing = null; own().at = id === what ? null : from; trace(); light(); show(); };
     if (what === "voice") {
-      const player = playBack(take, Math.max(0, secondsAt(from)), done);
+      const player = playBack(lost ? { blob: lost.blob = lost.blob || wav(lost, []) } : take, Math.max(0, secondsAt(from)), done);
       quiet = player.stop; clockOf = () => Math.max(from, placeAt(player.now()));
     } else {
       let mine = true;
@@ -547,66 +546,47 @@ const Listen = (() => {
       const player = Sound.play(part, take.perSecond / 16, () => { if (mine) { mine = false; done(); } });
       quiet = () => { if (mine) { mine = false; Sound.stop(); } }; clockOf = () => from + player.now();
     }
-    playing = id; source = what; show();
+    playing = id; if (id === what) source = what; show();
     const mine = quiet, follow = () => {
       if (quiet !== mine) return;
-      take.at = clockOf();
-      if (take.at >= to) { mine(); return done(); }
-      point(true); requestAnimationFrame(follow);
+      own().at = clockOf();
+      if (own().at >= to) { mine(); return done(); }
+      point(); requestAnimationFrame(follow);
     };
     follow();
   }
   function hear(what) {
     const was = playing;
-    if (lost) {
-      hush();
-      if (was !== what) { context = context || new AudioContext(); quiet = playBack({ blob: wav(lost, []) }, 0, () => { hush(); show(); }).stop; playing = what; }
-      return show();
-    }
     hush();
     if (was === what || !span()) return show();
     const { to } = span(), from = here();
     perform(what, what, { from: from > to - 0.3 * (mode === "checking" ? take.perSecond : 1) ? span().from : from, to });
   }
 
-  // The strip over the buttons: the sound, the notes, and a line that can be dragged to hear any place.
-  const ribbon = document.createElement("div"), paper = document.createElement("canvas"), needle = document.createElement("i");
-  ribbon.id = "tape"; ribbon.tabIndex = 0; ribbon.title = "Drag to hear any place of your take"; ribbon.append(paper, needle);
-  ribbon.setAttribute("role", "slider"); ribbon.setAttribute("aria-label", "Place in your take");
-  const PEAK = 0.01; // seconds for each value
-  function peaks() {
-    if (take.peaks || !take.sound) return take.peaks || null;
-    const size = Math.round(take.rate * PEAK), out = new Float32Array(Math.ceil(take.sound.length / size));
-    let top = 1e-4;
-    for (let i = 0; i < take.sound.length; i++) { const k = i / size | 0, v = Math.abs(take.sound[i]); if (v > out[k]) out[k] = v; if (v > top) top = v; }
-    return take.peaks = out.map(v => Math.sqrt(v / top));
-  }
-  function drawTape() {
-    const w = ribbon.clientWidth, h = ribbon.clientHeight, dots = devicePixelRatio || 1, { from, to } = span(), g = paper.getContext("2d"), style = getComputedStyle(ribbon), loud = peaks();
-    paper.width = w * dots; paper.height = h * dots; g.scale(dots, dots); g.fillStyle = style.color;
-    if (loud) {
-      g.globalAlpha = 0.25;
-      let last = Math.floor(secondsAt(from) / PEAK);
-      for (let x = 0; x < w; x++) {
-        const k = Math.max(last + 1, Math.floor(secondsAt(from + (x + 1) / w * (to - from)) / PEAK));
-        let top = 0;
-        for (let j = Math.max(0, last); j < k && j < loud.length; j++) top = Math.max(top, loud[j]);
-        g.fillRect(x, h / 2 - top * h * 0.46, 1, Math.max(0.5, top * h * 0.92)); last = k - 1;
-      }
-    }
-    const notes = mode === "checking" ? Editor.drafted() : take.notes.map(n => [n.start - take.offset, n.end - take.offset, n.pitch]);
-    const low = notes.reduce((a, n) => Math.min(a, n[2]), 127), high = Math.max(low + 7, notes.reduce((a, n) => Math.max(a, n[2]), 0)), x = t => (t - from) / (to - from) * w;
-    g.globalAlpha = 1;
-    for (const [on, off, pitch] of notes) { g.beginPath(); g.roundRect(x(on), h - 8 - (pitch - low) / (high - low) * (h - 15), Math.max(2, x(off) - x(on) - 1), 4, 2); g.fill(); }
-    point();
-  }
-  // Shows the place on the strip, and while it is heard, on the score.
-  function point(onScore = false) {
-    const { from, to } = span(), at = here(), checking = mode === "checking";
-    needle.style.left = (at - from) / (to - from) * 100 + "%";
-    ribbon.setAttribute("aria-valuemin", Math.round(from)); ribbon.setAttribute("aria-valuemax", Math.round(to)); ribbon.setAttribute("aria-valuenow", Math.round(at)); ribbon.setAttribute("aria-valuetext", checking ? "Bar " + barAt(Math.max(0, at)) : clockText(at));
-    if (!checking || !onScore) return;
-    const p = Editor.pointAt(take.spot.voice, Math.max(0, at), 60);
+  // The strip over the buttons. Going to a place by hand sounds what is there: the notes that begin to sound, or a moment of the recording.
+  let held = null, resume = null;
+  const ribbon = Tape.strip({
+    name: "Place in your take", range: span, at: here, seconds: s => secondsAt(s),
+    loud: () => { const o = own(); return o.sound ? o.peaks = o.peaks || Tape.peaks(o.sound, o.rate) : null; },
+    notes: () => mode === "checking" ? Editor.drafted() : own().notes.map(n => [n.start - own().offset, n.end - own().offset, n.pitch]),
+    say: at => mode === "checking" ? "Bar " + barAt(Math.max(0, at)) : clockText(at), step: () => mode === "checking" ? 480 : 0.5,
+    grab() { resume = playing === "notes" || playing === "voice" ? playing : null; closeAsk(); hush(); show(); held = {}; },
+    drop(key) { held = null; trace(); if (resume && !key && own()) hear(resume); },
+    move(at) {
+      own().at = at; point();
+      if (own().sound && (mode !== "checking" || source === "voice")) return Tape.snippet(own(), secondsAt(at));
+      if (mode !== "checking") return;
+      const on = Editor.drafted().filter(n => n[0] <= at && at < n[1]), key = String(on);
+      if (key !== held.key) { held.key = key; if (on.length) Sound.tap(on.map(n => n[2])); }
+    },
+    toggle: () => hear(playing === "notes" || playing === "voice" ? playing : mode === "checking" ? source : "voice")
+  });
+  ribbon.box.id = "tape";
+  // Shows the place on the strip and on the score.
+  function point() {
+    ribbon.point();
+    if (mode !== "checking") return;
+    const at = here(), p = Editor.pointAt(take.spot.voice, Math.max(0, at), 60);
     let svg = el("trace");
     if (!p) return svg && svg.remove();
     if (!svg) { svg = document.createElementNS(SVG, "svg"); svg.id = "trace"; el("stage").append(svg); }
@@ -614,46 +594,7 @@ const Listen = (() => {
     const { top, bottom } = p.staff, gap = (bottom - top) / 4, line = draw(svg, "line", { class: "now", x1: p.x, x2: p.x, y1: top - gap * 1.5, y2: bottom + gap * 1.5 });
     if (!asked && p.x !== take.seen && !document.body.matches(".zooming")) { take.seen = p.x; Editor.reveal(line); }
   }
-  // Going to a place by hand sounds what is there: the notes that begin to sound, or a moment of the recording.
-  let held = null, grain = 0;
-  function scrub(at) {
-    const { from, to } = span(), voice = mode !== "checking" || source === "voice" && take.sound;
-    take.at = Math.max(from, Math.min(to, at)); point(true);
-    if (voice) {
-      if (!take.sound || performance.now() - grain < 70) return;
-      grain = performance.now(); snippet(secondsAt(take.at));
-    } else {
-      const on = Editor.drafted().filter(n => n[0] <= take.at && take.at < n[1]), key = String(on);
-      if (key !== held.key) { held.key = key; if (on.length) Sound.tap(on.map(n => n[2])); }
-    }
-  }
-  function snippet(from) {
-    context = context || new AudioContext(); context.resume();
-    const size = Math.round(0.16 * take.rate), a = Math.max(0, Math.min(take.sound.length - size, Math.round((from - 0.04) * take.rate)));
-    if (take.sound.length < size) return;
-    const buffer = context.createBuffer(1, size, take.rate), play = context.createBufferSource(), gain = context.createGain(), t = context.currentTime;
-    buffer.copyToChannel(take.sound.subarray(a, a + size), 0); play.buffer = buffer; play.connect(gain).connect(Devices.out(context));
-    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + 0.05); gain.gain.setValueAtTime(1, t + 0.1); gain.gain.linearRampToValueAtTime(0, t + 0.16);
-    play.onended = () => gain.disconnect(); play.start();
-  }
-  {
-    const placed = e => { const r = ribbon.getBoundingClientRect(), { from, to } = span(); return from + (e.clientX - r.left) / r.width * (to - from); };
-    ribbon.addEventListener("pointerdown", e => {
-      if (e.button) return;
-      e.preventDefault(); closeAsk();
-      held = { resume: playing === "notes" || playing === "voice" ? playing : null }; hush(); show();
-      ribbon.setPointerCapture(e.pointerId); scrub(placed(e));
-    });
-    ribbon.addEventListener("pointermove", e => { if (held && take) scrub(placed(e)); });
-    for (const type of ["pointerup", "pointercancel"]) ribbon.addEventListener(type, () => { if (!held) return; const { resume } = held; held = null; trace(); if (resume && take) hear(resume); });
-    ribbon.addEventListener("keydown", e => {
-      const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key], { from, to } = span();
-      if (!dir && e.key !== "Home" && e.key !== "End") return;
-      e.preventDefault(); e.stopPropagation(); hush(); show(); ribbon.focus();
-      held = {}; grain = 0; scrub(!dir ? e.key === "Home" ? from : to : here() + dir * (mode === "checking" ? 480 : 0.5)); held = null; trace();
-    });
-    el("doubt").addEventListener("toggle", e => { if (e.newState === "closed") { asked = null; if (playing && playing.startsWith("ask ")) { hush(); show(); } } });
-  }
+  el("doubt").addEventListener("toggle", e => { if (e.newState === "closed") { asked = null; if (playing && playing.startsWith("ask ")) { hush(); show(); } } });
 
   // Plays a recording, { sound, rate } or { blob }, from a second on. "now" says where it is.
   function playBack({ sound, rate, blob }, from, ended) {

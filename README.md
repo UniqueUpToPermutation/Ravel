@@ -54,7 +54,7 @@ right-click an empty spot to add a heading, a note or a folder there. To make on
 Folders keep them sorted. Drag a card onto a folder, or choose **Move to** on it, and double-click the folder to open it.
 Folders can lie in folders. **Find an idea** looks in all of them, and deleting a folder keeps its ideas.
 
-To catch an idea quickly, choose **Record** on the board, also with no project open, and play freely. Later, open the idea and choose
+To catch an idea quickly, choose **Record** on the board, also with no project open, and play freely. Drag along the strip on its card to hear any place of the recording. Later, open the idea and choose
 **Find the beats**, and Ravel writes it down in bars. Free playing is hard to follow, so check the result: **½** and **×2** correct
 the tempo, and with **Tap the beats** you hear it again and tap along.
 

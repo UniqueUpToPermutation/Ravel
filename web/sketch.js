@@ -68,7 +68,7 @@ const Sketch = (() => {
     for (const o of ops) {
       if (o.k === "play") play(o.at ?? pos.at);
       else if (o.k === "stop") stop();
-      else if (o.k === "seek") { if (playing) play(o.at); else receive(still(o.at)); }
+      else if (o.k === "seek") { if (playing) play(o.at); else { if (following) Sound.stop(); receive(still(o.at)); Ideas.place(o.at); } }
       else if (o.k === "settings") { i.view = { piece: o.piece, track: o.tracks[0] ? o.tracks[0].settings : i.view && i.view.track }; set = true; }
       else if (/^(set|del|add)$/.test(o.k)) {
         const k = o.from ? notes.findIndex(n => same(n, o.from)) : -1;
@@ -120,12 +120,20 @@ const Sketch = (() => {
     const { begun } = Sound.play(notes.filter(n => n[1] > at).map(n => [Math.max(0, n[0] - at), n[1] - at, ...n.slice(2)]), bpm, () => {
       if (playing !== mine) return;
       clearInterval(mine.timer); playing = null;
-      if (id) receive(still(Math.round(mine.at + Math.max(0, performance.now() - mine.began) * perMs())));
+      if (!id) return;
+      receive(still(Math.round(mine.at + Math.max(0, performance.now() - mine.began) * perMs()))); Ideas.place(pos.at);
     });
     playing = mine; tell(mine);
     begun.then(() => { if (playing === mine) { mine.began = performance.now() + 60; mine.timer = setInterval(() => tell(mine), 200); tell(mine); } });
   }
-  function stop() { if (playing) Sound.stop(); }
+  function stop() { if (playing || following) Sound.stop(); }
+  // Its recording is at this place, which the score shows too. "on" while it plays.
+  let following = false;
+  function follow(at, on) {
+    following = on;
+    const m = view ? view.measures.findIndex(m => at < m.end) : -1;
+    receive(on ? { t: "pos", at, playing: true, bpm: idea().bpm, m: m < 0 ? null : m } : still(Math.round(at)));
+  }
 
   // ---- The idea changed by other means: its name, its beats, or it was deleted ----
 
@@ -140,5 +148,5 @@ const Sketch = (() => {
     known = look(i);
   });
 
-  return { enter, leave, holds, busy, get on() { return id !== null; }, get id() { return id; }, get name() { return id ? idea().name : ""; } };
+  return { follow, enter, leave, holds, busy, get on() { return id !== null; }, get id() { return id; }, get name() { return id ? idea().name : ""; } };
 })();

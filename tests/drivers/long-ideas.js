@@ -20,7 +20,7 @@ addEventListener("load", async () => {
   press(`.card[data-id="${idea.id}"]`, "Open"); await settle(); await sleep(300);
   check("opened, all of it is there, in panorama", Sketch.on && view.measures.at(-1).start >= (BARS - 1) * 3840 && q("#paper .abcjs-notehead").length === notes.length, [view.measures.length, q("#paper .abcjs-notehead").length]);
   Editor.playFrom(view.measures[600].start); await sleep(400); check("it plays from any bar", Sound.on && pos.playing && pos.m === 600, pos); Sound.stop();
-  press("#ideabar", "Hear the recording"); await sleep(600); check("so does the recording", Sound.on, msg()); Sound.stop();
+  q("#ideabar .reel .go").forEach(b => b.click()); await sleep(600); check("so does the recording", Sound.on, msg()); Sound.stop();
 
   $("b-score").click(); Laid.lay(idea.id, 3840); await settle(); await sleep(150);
   const bars = () => { const x = Laid.list()[0]; return x.idea.bars.join("/") + " over ticks " + x.at + " to " + x.to + ", " + x.idea.notes.length + " notes"; };

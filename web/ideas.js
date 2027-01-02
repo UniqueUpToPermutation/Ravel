@@ -6,7 +6,7 @@
 //            directions: [{ from, to, text }] for Claude, in ticks of the idea, used: [{ piece, bar }] where it lies over a score, recording: { type, seconds } if there is one,
 //            heard: what was recognized, as [start, end, pitch, sure] in seconds of the recording, if it was recorded,
 //            free: true if it was played without a beat and has no bars yet; then 960 ticks are a second, and bpm is 60,
-//            beats: { ticks, seconds } where the user tapped them,
+//            beats: { ticks, seconds } where the user tapped them, along: the same for a take with a click, which has no beats of its own,
 //            view: { piece, track } as in settings.js, how it looks when opened, edited: true once the user wrote in it }
 //   board  { v: 1, places: { id: [x, y] } of ideas and folders, texts: [{ id, kind: heading | note, text, x, y, in }],
 //            folders: [{ id, name, in }], homes: { idea's id: folder's id } }. "in" is the folder around it, or null.
@@ -142,7 +142,7 @@ const Ideas = (() => {
       ...(take.sound ? { recording: { data: wave(take.sound, take.rate), type: "audio/wav", seconds: take.sound.length / take.rate } } : {}) };
     if (take.free && !take.beats) return keep({ ...about, free: true, notes: loose(about.heard) }).then(idea => { if (idea) tell(idea); return idea; });
     const a = Math.min(...notes.map(n => n[0])), b = Math.max(...notes.map(n => n[0])), ms = Score.buildMeasures(metersHere(), b + 1), from = ms.find(m => a < m.end).start;
-    return keepBars(notes, from, ms[ms.length - 1].end, () => ({ ...about, bpm: Math.round(take.perSecond / 16), ...(take.beats ? { beats: { ticks: take.beats.ticks.map(t => t - from), seconds: take.beats.seconds.map(s => second(s - take.offset)) } } : {}) }));
+    return keepBars(notes, from, ms[ms.length - 1].end, () => ({ ...about, bpm: Math.round(take.perSecond / 16), ...(take.beats ? { beats: { ticks: take.beats.ticks.map(t => t - from), seconds: take.beats.seconds.map(s => second(s - take.offset)) } } : take.sound ? { along: { ticks: [0, 9600], seconds: [0, 9600].map(t => second((t + from - take.spot.t) / take.perSecond + take.late - take.offset)) } } : {}) }));
   }
   // What was heard, without a beat: 960 ticks for each second, from the first note on.
   function loose(heard) {
@@ -336,7 +336,7 @@ const Ideas = (() => {
     for (const [b, on] of [["b-score", !yes], ["b-ideas", yes]]) el(b).setAttribute("aria-pressed", on);
     if (yes && el("menu").matches(":popover-open")) el("menu").hidePopover();
     if (Sketch.on) { Sketch.leave(); document.dispatchEvent(new Event("ideas")); }
-    if (piece) { Sketch.enter(idea); fillBar(); }
+    if (piece) { Sketch.enter(idea); fillBar(); if (idea.recording) reel.opened(); }
     else if (yes) show();
     else { dispatchEvent(new Event("resize")); goBack(); } // the score was hidden and couldn't be measured
     return true;
@@ -374,7 +374,7 @@ const Ideas = (() => {
     e.append(make("h3", "", idea.name), notes, about(idea),
       make("div", "acts", button("Open", "main", () => open(true, idea.id)), button("Hear it", "outlined", hear(idea)), idea.free ? button("Find the beats", "outlined", () => open(true, idea.id)) : button("Lay over score", "outlined", () => { open(false); Laid.place(idea.id); }), button("Move to…", "outlined", b => moveMenu(b, idea.id))));
     if (flow && homeOf(idea.id)) e.querySelector(".meta").append(make("span", "", "· " + folder(homeOf(idea.id)).name));
-    e.ondblclick = ev => { if (!ev.target.closest("button")) open(true, idea.id); };
+    e.ondblclick = ev => { if (!ev.target.closest("button, .reel")) open(true, idea.id); };
     e.onfocus = () => choose(idea.id);
     return e;
   }
@@ -509,6 +509,8 @@ const Ideas = (() => {
   function choose(id) {
     chosen = id;
     for (const e of board.children) e.classList.toggle("chosen", !!id && (e.dataset.id || e.dataset.text) === id);
+    const idea = !opened && get(id), on = idea && idea.recording && board.querySelector(`.card[data-id="${id}"]`);
+    if (on && !on.querySelector(".reel")) { on.insertBefore(reelOf(idea), on.querySelector(".acts")); reel.draw(); }
   }
 
   // Dragging moves a card; the empty board scrolls with the right button, like the score.
@@ -516,7 +518,7 @@ const Ideas = (() => {
   desk.addEventListener("mousedown", e => {
     const on = e.target.closest(".card, .jotting");
     if (e.button === 2) { drag = { pan: true, x: e.clientX, y: e.clientY, empty: !on, moved: false }; return; }
-    if (e.button || e.target.closest("button, [contenteditable=plaintext-only]")) return;
+    if (e.button || e.target.closest("button, .reel, [contenteditable=plaintext-only]")) return;
     if (!on) return choose(null);
     choose(on.dataset.id || on.dataset.text);
     if (flow) return;
@@ -608,6 +610,52 @@ const Ideas = (() => {
     redraw();
   }
 
+  // ---- The recording of an idea ----
+
+  // Only one is in use at a time: on the card that is chosen, or over the idea that is open.
+  let reel = null;
+  function reelOf(idea) {
+    if (reel && reel.idea === idea && reel.recording === idea.recording) return reel.element;
+    if (reel) reel.stop();
+    const total = idea.recording.seconds, go = button("", "go", () => toggle()), times = () => idea.beats || idea.along || null, onScore = () => Sketch.id === idea.id && times();
+    let at = 0, file = null, loud = null, playing = false, resume = false, wanted = null;
+    go.setAttribute("aria-label", "Hear the recording"); go.title = "Hear the recording";
+    // It is fetched when it is needed or shown. Null if that isn't possible.
+    const fetched = () => file = file || fetch("/recording/" + idea.id).then(r => r.ok ? r.blob() : Promise.reject()).then(Tape.read).then(x => { loud = Tape.peaks(x.sound, x.rate); wanted = x; mine.draw(); return x; })
+      .catch(() => { file = null; return null; });
+    const lost = () => Editor.message("The recording couldn’t be played. Its file may have been moved or deleted.");
+    // An opened idea shows the same place in its notes.
+    const place = s => { at = s; mine.point(); if (onScore()) Sketch.follow(Math.max(0, Tape.along(times().seconds, times().ticks, s)), playing); };
+    function light() { go.setAttribute("aria-pressed", String(playing)); }
+    async function play() {
+      Sound.stop(); playing = true; light();
+      const x = await fetched();
+      if (!playing) return;
+      if (!x) { playing = false; light(); return lost(); }
+      if (at > total - 0.3) at = 0;
+      const ended = () => { playing = false; light(); if (at > total - 0.3) at = 0; place(at); };
+      Sound.playFile(x.blob, ended, at).catch(() => { playing = false; light(); lost(); });
+      let told = 0;
+      const follow = () => {
+        if (!playing || reel !== mine) return;
+        if (Sound.place !== null) at = Math.min(total, Math.max(at, Sound.place));
+        if (performance.now() - told > 200) { told = performance.now(); place(at); } else mine.point();
+        requestAnimationFrame(follow);
+      };
+      follow();
+    }
+    function stop() { if (!playing) return; if (Sound.place !== null) Sound.stop(); else { playing = false; light(); } }
+    const toggle = () => playing ? stop() : play();
+    const mine = { idea, recording: idea.recording, stop, ...Tape.strip({
+      name: "Place in the recording", lead: go, range: () => ({ from: 0, to: total }), at: () => at, loud: () => loud, notes: () => idea.heard || [], say: Tape.clock, step: () => 0.5, toggle,
+      grab() { resume = playing; stop(); fetched(); },
+      move(s) { place(s); if (wanted) Tape.snippet(wanted, s); },
+      drop(key) { if (resume && !key) play(); }
+    }), opened() { if (at) place(at); }, moved(t) { if (!playing && onScore()) { at = Math.max(0, Math.min(total, Tape.along(times().ticks, times().seconds, t))); mine.point(); } } };
+    reel = mine; light(); fetched();
+    return mine.element;
+  }
+
   // ---- One idea ----
 
   // What stands over an opened idea: its name, and what can be done with it.
@@ -617,8 +665,7 @@ const Ideas = (() => {
     name.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") name.blur(); if (e.key === "Escape") { name.value = idea.name; name.blur(); } };
     name.onblur = () => { const to = name.value.trim(); if (to && to !== idea.name) { idea.name = to; save(idea); drawn = ""; document.dispatchEvent(new Event("ideas")); } name.value = idea.name; };
     const acts = make("div", "acts", ...(idea.free ? [button("Hear it", "outlined", hear(idea))] : [])), again = () => idea.free ? show() : fillBar();
-    if (idea.recording) acts.append(button("Hear the recording", "outlined", b => hearing(b, done => fetch("/recording/" + idea.id).then(r => r.ok ? r.blob() : Promise.reject()).then(x => Sound.playFile(x, done))
-      .catch(() => { done(); Editor.message("The recording couldn’t be played. Its file may have been moved or deleted."); }))), button("Delete the recording", "outlined", async () => {
+    if (idea.recording) acts.append(button("Delete the recording", "outlined", async () => {
         if (!(await ask("silence", { idea: idea.id })).ok) return;
         Sound.stop(); delete idea.recording; await save(idea); again();
       }));
@@ -633,7 +680,7 @@ const Ideas = (() => {
       acts.append(Object.assign(button(idea.free ? "Tap the beats" : "Tap again", "outlined", () => tap(idea, chosen())), { title: "Hear it and tap along, so that Ravel can write down the rhythm" }));
     }
     if (!idea.free) acts.append(button("Lay over score", "main", () => { open(false); Laid.place(idea.id); }));
-    return [button("‹ " + (inside ? folder(inside).name : "All ideas"), "", () => open(true)), name, ...(idea.free ? [] : [about(idea)]), acts];
+    return [button("‹ " + (inside ? folder(inside).name : "All ideas"), "", () => open(true)), name, ...(idea.free ? [] : [about(idea)]), acts, ...(idea.recording ? [reelOf(idea)] : [])];
   }
   // One that has beats is shown and edited as a score; see sketch.js. Without them, its notes are drawn as they fell in time.
   const bar = el("ideabar");
@@ -695,5 +742,5 @@ const Ideas = (() => {
 
   // For Claude. "redraw" shows and saves what the others did.
   const shelves = { all: () => folders, at: folder, home: homeOf, path: pathOf, make: makeFolder, move: moveTo, drop: dropFolder, redraw, go };
-  return { shelves, save, timing, setTiming, timeIt, findBeats, canTime, erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
+  return { place: t => reel && reel.moved(t), shelves, save, timing, setTiming, timeIt, findBeats, canTime, erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
 })();
