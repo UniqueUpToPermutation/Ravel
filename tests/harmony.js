@@ -37,6 +37,18 @@ for (const up of [0, 3, 10]) for (const [name, text, want] of [["opening", C + A
 }
 check("minor first", keys(run(play(Dm + A7 + Dm + "G2 Bb3 D4 G4 | G2 Bb3 D4 G4 | " + A7 + Dm + C + "F3 A3 C4 F4 | F3 A3 C4 F4 | " + G7 + C + G7 + C))).split(",")[0], "2 minor");
 
+// Modes: the same notes as a major key, around another tonic.
+const TRIAD = { C: "C3 E4 G4 C5", Dm: "D3 F4 A4 D5", D: "D3 F#4 A4 D5", Em: "E3 G4 B4 E5", F: "F3 A4 C5 F5", G: "G3 B4 D5 G5", Am: "A3 C5 E5 A5", Bb: "Bb2 D4 F4 Bb4", E: "E3 G#4 B4 E5", Bm: "B2 D4 F#4 B4" };
+const bars = text => play(text.split(" ").map(c => TRIAD[c]).join(" | "), 4);
+for (const [name, text, want] of [["9 dorian", "Am D Am G Am D G Am", "i IV i VII i IV VII i"], ["9 dorian", "Am D Am D Am D Am D", "i IV i IV i IV i IV"], ["9 dorian", "Am C G D Am Em D Am", "i III VII IV i v IV i"],
+  ["7 mixolydian", "G F C G G F C G", "I ♭VII IV I ♭VII IV I"], ["4 phrygian", "Em F G F Em F Em Em", "i ♭II III ♭II i ♭II i"], ["5 lydian", "F G F G Em F G F", "I II I II vii I II I"],
+  ["0 major", "C F G C F C G C", "I IV V I IV I V I"], ["7 major", "Am D G C Am D G G", "ii V I IV ii V I"], ["9 minor", "Am D E Am Am D E Am", "i IV V i IV V i"], ["9 minor", "Am G F E Am Dm E Am", "i VII VI V i iv V i"]]) {
+  const r = run(bars(text)); check(name + ", " + text, keys(r) + ": " + words(r), name + ": " + want);
+}
+// One chord throughout: the sixth step in the melody tells dorian from minor.
+const tune = step => bars("Am Am Am Am Am G Am Am").concat([0, 1, 2, 3, 4, 6, 7].flatMap(b => [76, 74, step, 79, 76, step, 74, 72].map((p, i) => [(b * 4 + i / 2) * Q, (b * 4 + i / 2 + 0.5) * Q, p, "", []])));
+check("dorian tune", keys(run(tune(78))), "9 dorian"); check("minor tune", keys(run(tune(77))), "9 minor");
+
 // A bass that rocks between root and fifth is one chord; the six-four of a cadence is its own.
 check("rocking bass", words(run(play("C3 E4 G4 C5 | G2 E4 G4 C5 | F2 A3 C4 F4 | C3 A3 C4 F4 | C3 E4 G4 C5 | G2 E4 G4 C5"))), "I IV I");
 check("six-four", words(run(play("F2 A3 C4 F4 | C3 E4 G4 C5 | G2 E4 G4 C5 | G2 D4 F4 B4 | C3 E4 G4 C5 | C3 E4 G4 C5"))), "IV I I64 V7 I");

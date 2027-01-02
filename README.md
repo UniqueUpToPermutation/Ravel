@@ -76,7 +76,7 @@ and only while the Claude switch is on.
 ### See the harmony
 
 Tick **Roman numerals** in the View tab for a bar of Roman numerals over the score, colored by what each chord
-does in its key. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to color
+does in its key. Ravel finds major and minor keys and the dorian, phrygian, lydian and mixolydian modes. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to color
 its music below and to choose another reading.
 
 Tick **Harmony staves**, or press H, for two staves above the score with every instrument reduced to its chords.

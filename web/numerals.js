@@ -262,7 +262,11 @@ const Numerals = (() => {
 
     const keys = make("select"), label = make("label", "row", "Key of this section");
     keys.add(new Option("Auto", "auto"));
-    for (const mode of ["major", "minor"]) for (let t = 0; t < 12; t++) keys.add(new Option(usual(t, mode) + " " + mode, t + " " + mode));
+    for (const mode in Harmony.MODES) {
+      const group = make("optgroup"); group.label = mode[0].toUpperCase() + mode.slice(1);
+      for (let t = 0; t < 12; t++) group.append(new Option(usual(t, mode) + " " + mode, t + " " + mode));
+      keys.append(group);
+    }
     keys.value = key.chosen ? key.tonic + " " + key.mode : "auto";
     if (!key.chosen) keys.options[0].text = `Auto (${keyName(key)})`;
     keys.onchange = () => { close(); chooseKey(key, keys.value); };
@@ -288,7 +292,7 @@ const Numerals = (() => {
   });
 
   // The key's usual name: as few sharps or flats as possible.
-  const usual = (tonic, mode) => { const n = ((tonic + (mode === "minor" ? 3 : 0)) * 7 + 5) % 12 - 5; return pitchName(tonic, n); };
+  const usual = (tonic, mode) => { const n = (tonic * 7 + Harmony.MODES[mode] + 5) % 12 - 5; return pitchName(tonic, n); };
 
   // A new choice takes the place of older ones in the same stretch.
   const keep = list => { Settings.changeReadings(list.sort((a, b) => a.from - b.from)); update(); };
