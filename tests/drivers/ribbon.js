@@ -15,5 +15,14 @@ addEventListener("load", async () => {
     }
     log(`${tab.textContent}${width && ", narrow"}: ${groups.length} groups, ${count} controls, ${bad.join("; ") || "all apart"}`);
   }
+  // The settings of a recording open from the name of its group.
+  $("top").style.width = ""; $("tab-input").click();
+  const pane = $("recording"), open = () => pane.matches(":popover-open"), before = open();
+  $("recordsettings").click(); await sleep(50);
+  const r = pane.getBoundingClientRect(), inside = r.left >= 0 && r.right <= innerWidth && r.top >= $("b-listen").getBoundingClientRect().bottom;
+  log(`recording settings: ${before ? "open" : "closed"}, then ${open() ? "open" : "closed"} ${inside ? "below" : "elsewhere"}, ${[...pane.querySelectorAll("select, button")].map(e => e.id).join(" ")}`);
+  $("click").value = "free"; $("click").dispatchEvent(new Event("change"));
+  log(`${$("b-listen").textContent}: ${$("b-listen").title}, speed ${$("clickspeed").disabled ? "off" : "on"}`);
+  $("recordsettings").click(); await sleep(50); log(open() ? "still open" : "closed again");
   post({ do: "quit" });
 });

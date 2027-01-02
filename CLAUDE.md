@@ -104,6 +104,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Piano: `pitch.js` only prepares the sound, and the page passes it on to `src/piano.rs`, where a thread runs `piano/`, a Rust version of Transkun 2. It hears 16 seconds
   at a time, every 8, while recording goes on, so notes appear late. `scripts/piano-weights.py` makes its weights (27 MB); with one byte for each weight instead of two it
   heard long notes in silence. They were trained on MAESTRO, which is non-commercial: check that before Ravel is sold. `Rhythm.play` puts chords and two hands on the beat.
+- The ribbon's Record group has one button, **Microphone**. The name of the group, with a small arrow as in Sibelius, opens the settings (`#recording`), by request; keep new ones there.
 - Free takes have no click. `Listen.tapBeats` plays one back while the user taps, and gives `{ notes, beats: { ticks, seconds }, perSecond }`, for anything that holds notes in
   seconds and a recording. Without beats a take is `waiting`, not a draft, as is one with over 1,500 notes (`LAID`), which only fits an idea. Takes last up to 30 minutes.
 - Free takes get their beats by themselves, by request (`Rhythm.find`, `Listen.learnBeats`), as the best path through every speed at every moment; `BEAT` was tuned on 23 pieces with

@@ -2017,8 +2017,8 @@ const Editor = (() => {
     group("home", "Help", "", button("help", "Shortcuts", "", () => el("help").togglePopover(), look));
 
     group("input", "Input", "", button("input", "Note input", "N", () => toggleInput(), big),
-      button("roll", "Piano roll", "R", toggleRoll, big),
-      button("listen", "Record", "M", () => Listen.toggle(), big));
+      button("roll", "Piano roll", "R", toggleRoll, big));
+    group("input", "Record", "", button("listen", "Microphone", "M", () => Listen.toggle(), big)); // listen.js adds its settings
     group("input", "Note length", "grid icons", ...LENGTHS.map(([name, ticks, key]) => button("len" + ticks, name + " note", key, () => setLength(ticks))));
     group("input", "Rhythm", "", button("dot", "Dotted", ".", () => { S.dot = !S.dot; S.trip = false; resize(); draw(); }, big),
       button("trip", "Triplet", "T", () => { S.trip = !S.trip; S.dot = false; resize(); draw(); }, big),
