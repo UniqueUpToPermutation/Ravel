@@ -136,7 +136,7 @@
   #doubt { position: fixed; inset: auto; margin: 0; padding: 12px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--bar); color: var(--ink); box-shadow: 0 12px 36px #0003; } #doubt h3 { margin: 0; font-size: 14px; } #doubt p { margin: 1px 0 9px; color: var(--soft); } #doubt div { display: flex; gap: 6px; } #doubt button { height: 30px; min-width: 56px; justify-content: center; border: 1px solid var(--line); }
   #desk { flex: 1; min-height: 0; overflow: hidden; }
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
-  .zooming :is(#lanes, #overlay, #trace, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
+  .zooming :is(#lanes, #overlay, #trace, #playhead, #names) { visibility: hidden; }
 
   /* Keys and Roman numerals. Three colors say what a chord does in its key. */
   :root { --rest: light-dark(#cbe2fb, #1f3a57); --on-rest: light-dark(#1b4f86, #b5d8fb); --away: light-dark(#c6e9d3, #1b4231); --on-away: light-dark(#1c6a45, #a5e0bf);
@@ -180,13 +180,15 @@
 
   /* The harmony staves are on paper, like the score. Orange and red are for dissonances alone. */
   #staves { flex: none; position: relative; z-index: 1; overflow: hidden; background: #fff; border-bottom: 1px solid var(--line); }
-  .staves { position: absolute; left: 0; top: 0; overflow: visible; fill: #16181d; --odd: #d9480f; --open: #c81e3a; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .staves { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; fill: #16181d; --odd: #d9480f; --open: #c81e3a; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .staves .lines { stroke: #16181d; fill: none; }
   .staves .head { cursor: pointer; } .staves .touch { fill: transparent; }
-  .staves .plain { fill: #9aa1ad; } .staves .odd { fill: var(--odd); } .staves .open { fill: var(--open); }
+  .staves .plain { opacity: .4; }
   .staves .clash { fill: none; stroke: var(--odd); }
-  .staves ellipse { fill: none; stroke: var(--open); }
-  .staves .chosen { fill: #2557d6; }
+  .staves ellipse.odd { fill: #ffe3cc; stroke: var(--odd); } .staves ellipse.open { fill: #ffdfe3; stroke: var(--open); }
+  .staves .chosen .touch { fill: #2557d640; stroke: #2557d6; }
+  .swatch { position: absolute; border-radius: 2px; pointer-events: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .chip { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; } #harmonytracks .chip { margin: 0; }
   .staves .arrows { pointer-events: none; fill: none; } .staves .shaft { stroke: var(--odd); } .staves .tip { fill: var(--odd); } .staves .halo { stroke: #fff; }
   #staves .label { position: absolute; transform: translateY(-50%); padding: 1px 8px 1px 0; border-radius: 4px; background: #ffffffe6; color: #16181d; font: 14px/1.3 var(--serif); pointer-events: none; }
   #staves .playing { position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: #c2410c; opacity: .45; pointer-events: none; }
@@ -250,22 +252,22 @@
   #views { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 8px; background: light-dark(#cfd5dd, #0d0e10); }
   #views button { height: 24px; padding: 0 12px; border-radius: 6px; font-weight: 500; color: light-dark(#4d5563, #a9b0bc); background: none; } #views button[aria-pressed=true] { background: var(--bar); color: var(--accent); }
   .tabs { min-height: 40px; } #views { margin-right: 12px; }
-  body.board :is(#room, .ribbon, [role=tablist], #name, #b-ask, #claude) { display: none !important; } body.board #status { margin-left: auto; }
+  body.board :is(#room, .ribbon, [role=tablist], #name, #b-ask) { display: none !important; } body.board #claude { margin-left: auto; }
   #ideas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   #boardtools { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--line); } #boardtools .gap { flex: 1; }
   #ideas input { height: 32px; min-width: 0; padding: 0 11px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; } #findidea { width: 200px; }
   #boarddesk { flex: 1; min-height: 0; overflow: auto; position: relative; scrollbar-width: none; background-color: light-dark(#e7eaee, #141518); } #boarddesk::-webkit-scrollbar { display: none; }
   #board { position: relative; min-width: 100%; min-height: 100%; background: radial-gradient(light-dark(#ccd2da, #2a2d33) 1px, transparent 1.2px) 0 0 / 22px 22px; }
-  .card, .text { position: absolute; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; }
+  .card, .jotting { position: absolute; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; }
   .card { padding: 11px 15px; border: 1px solid #d5dae1; border-radius: 9px; background: #fff; color: #1d2026; color-scheme: light; box-shadow: 0 2px 5px #0000000f, 0 8px 20px #0000000d; }
-  :is(.card, .text).held { cursor: grabbing; z-index: 2; box-shadow: 0 14px 34px #0003; } .card.chosen { z-index: 1; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px #0002; }
+  :is(.card, .jotting).held { cursor: grabbing; z-index: 2; box-shadow: 0 14px 34px #0003; } .card.chosen { z-index: 1; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px #0002; }
   .card h3 { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card .notes { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; } .card .notes svg { display: block; flex: none; } .card .more { color: #626976; font-size: 18px; }
   #ideas .meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--soft); font-size: 12px; white-space: nowrap; } #ideas .meta svg { flex: none; width: 15px; height: 15px; } #ideas .where { margin-left: auto; padding-left: 12px; color: var(--idea); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
   .card .acts { display: none; gap: 6px; margin-top: 10px; } .card.chosen .acts { display: flex; } .card .acts button { height: 29px; font-size: 12.5px; }
   :is(#ideas, #laid, #where) button.main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
-  .text { border: 1px solid transparent; border-radius: 4px; white-space: pre-wrap; } .text[contenteditable=plaintext-only] { cursor: text; user-select: text; -webkit-user-select: text; min-width: 90px; }
-  .text.heading { padding: 1px 6px; font-size: 17px; font-weight: 600; color: light-dark(#414855, #c3c9d4); } .text.note { width: 196px; min-height: 42px; padding: 10px 13px; line-height: 1.45; background: #fbf6e6; color: #3a3524; border-color: #e5dcc0; box-shadow: 0 4px 12px #0000000d; } .text.chosen { border-color: var(--accent); }
+  .jotting { border: 1px solid transparent; border-radius: 4px; white-space: pre-wrap; } .jotting[contenteditable=plaintext-only] { cursor: text; user-select: text; -webkit-user-select: text; min-width: 90px; }
+  .jotting.heading { padding: 1px 6px; font-size: 17px; font-weight: 600; color: light-dark(#414855, #c3c9d4); } .jotting.note { width: 196px; min-height: 42px; padding: 10px 13px; line-height: 1.45; background: #fbf6e6; color: #3a3524; border-color: #e5dcc0; box-shadow: 0 4px 12px #0000000d; } .jotting.chosen { border-color: var(--accent); }
   #noideas { position: absolute; inset: 90px 0 auto; margin: 0 auto; color: var(--soft); } #noideas h2 { color: var(--ink); }
   #idea { flex: 1; min-height: 0; display: flex; flex-direction: column; } #idea header { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--line); }
   #idea header input { flex: 1; font-size: 15px; font-weight: 600; border-color: transparent; } #idea header input:hover { border-color: var(--line); } #idea .acts { display: flex; gap: 6px; }
@@ -444,6 +446,7 @@
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
 <script src="writing.js"></script>
+<script src="conducting.js"></script>
 <script src="claude.js"></script>
 <script src="chat.js"></script>
 <script>
@@ -531,6 +534,7 @@ function render() {
     title: panorama ? "" : scoreTitle() });
   view.ids = ids;
   Editor.keepSpread();
+  if (Ideas.shown) { lastAbc = ""; view.visual = visual; return; } // drawn once the score is back in sight
   $("empty").hidden = $("silent").hidden = true;
   const main = document.querySelector("main"), harmony = $("harmonybar").checked;
   $("harmony").hidden = !harmony || !panorama;
@@ -664,9 +668,10 @@ function zoomTo(value, x, y) {
   desk.scrollTop += b.top + fy * b.height - y;
   showZoom();
   Numerals.close(); Staves.close();
-  stage.classList.add("zooming"); $("harmony").classList.add("zooming"); $("staves").classList.add("zooming"); // markers are placed again once it settles
+  Numerals.zoom(); Staves.zoom();
+  stage.classList.add("zooming"); // markers are placed again once it settles
   clearTimeout(settling);
-  settling = setTimeout(() => { stage.classList.remove("zooming"); $("harmony").classList.remove("zooming"); $("staves").classList.remove("zooming"); Editor.draw(); Laid.draw(); Numerals.draw(); showPosition(); }, 100);
+  settling = setTimeout(() => { stage.classList.remove("zooming"); Editor.draw(); Laid.draw(); Numerals.draw(); showPosition(); }, 100);
 }
 const zoomBy = (factor, x, y) => zoomTo(String(Math.round(Math.max(0.2, Math.min(4, scale * factor)) * 1000) / 1000), x, y);
 

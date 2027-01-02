@@ -1,5 +1,5 @@
 versions include 2026-07-28: true
-tools: look_at_piece (reads), read_music (reads), read_harmony (reads), read_idea (reads), write_music (changes), mark_music (changes), take_back (changes)
+tools: look_at_piece (reads), read_music (reads), read_harmony (reads), read_idea (reads), write_music (changes), mark_music (changes), take_back (changes), add_instruments (changes), remove_instruments (changes), rename_instrument (changes), choose_sound (changes), play (changes), show_music (changes), undo (changes), keep_changes (changes), change_settings (changes), correct_harmony (changes), look_at_ideas (reads), keep_idea (changes), change_idea (changes), lay_idea (changes), direct_idea (changes), copy_idea (changes), arrange_board (changes), show_ideas (changes), print_score (changes), refresh (changes)
 
 with Ravel closed: error: Ravel isn't open. Ask the user to open Ravel and turn on its Claude switch, at the top right of the window.
 left with 0

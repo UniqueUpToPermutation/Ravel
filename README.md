@@ -42,7 +42,7 @@ drag an end to change its length, or its middle to move it. The other bars stay 
 Staves are in the order of an orchestral score, whatever the order of the tracks. Violin I and Violin II each have
 their own, and overlapping lines become separate voices. For another voice on the staff of Violin I, name
 its track **Violin I.2**. Woodwind and brass get one voice per player, so four horns are
-written on two staves, the higher pair on top.
+written on two staves, the higher pair on top. Double basses are written an octave above their sound, as usual.
 
 ![Four horn voices on a treble and a bass staff](docs/horns.png)
 
@@ -72,15 +72,16 @@ Tick **Roman numerals** in the View tab for a bar of Roman numerals over the sco
 does in its key. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to choose another reading.
 
 Tick **Harmony staves**, or press H, for two staves above the score with every instrument reduced to its chords.
-Dissonances are orange, with an arrow to the note they resolve to. Those that don't resolve are red. That includes
-dissonances inside a chord: its seventh, and a tritone, which has a bracket. Click one to
-see what it is and who plays it.
+Notes have the color of the instrument that plays them, as shown by the swatch at each staff. Dissonances are ringed: in orange,
+with an arrow to the note they resolve to, or in dashed red if they don't. That includes dissonances inside a chord: its seventh,
+and a tritone, which has a bracket. Click one to see what it is and who plays it.
 
 ### Ask Claude about your piece
 
 Turn on the **Claude** switch at the top right, and Claude can read the open score: its notes, its chords and the
 bars you selected. Ask it to write something, and it goes straight into the score, marked in yellow. Play it, then
-**Keep** or **Undo** it. [Set it up](#connect-claude) once first.
+**Keep** or **Undo** it. It can do nearly everything you can in Ravel: add,
+remove and rename instruments, play the piece, show you bars, correct chords, change settings and work with your board of ideas. [Set it up](#connect-claude) once first.
 
 Right-click a bar or a selection, or click a chord in the harmony bar, and choose **Ask Claude**. A new chat opens in
 the Claude app. Or talk in a panel beside the score, where bars that Claude mentions are links.

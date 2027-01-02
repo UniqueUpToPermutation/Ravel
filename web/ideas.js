@@ -7,7 +7,7 @@
 //            heard: what was recognized, in seconds, if it was recorded }
 //   board  { v: 1, places: { id: [x, y] }, texts: [{ id, kind: heading | note, text, x, y }] }
 //
-// Fields this version doesn't know are kept. Claude can't read the board.
+// Fields this version doesn't know are kept. Claude can read and change the board while its switch is on, as the user asked, but not the recordings.
 const Ideas = (() => {
   const VERSION = 1, el = id => document.getElementById(id), room = el("ideas"), desk = el("boarddesk"), board = el("board"), sheet = el("idea");
   const make = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); if (tag === "button") e.type = "button"; return e; };
@@ -98,14 +98,22 @@ const Ideas = (() => {
     return keepBars([...known.values()], from, to, bars => ({ name: who ? who + bars : bars[0].toUpperCase() + bars.slice(1), source: "score", bpm: meta.bpm }));
   }
 
+  // All notes of some tracks between two barlines, as an idea without a word about it. What instruments double is there once.
+  function keepPart(list, from, to, name) {
+    const known = new Map();
+    for (const n of list.flatMap(i => tracks[i]).filter(n => n[0] >= from && n[0] < to)) { const id = n[0] + "/" + n[2], o = known.get(id); if (!o || o[1] < n[1]) known.set(id, n); }
+    const who = list.length === 1 ? (meta.tracks[list[0]].name || "Track " + (list[0] + 1)) + ", " : "";
+    return known.size ? keepBars([...known.values()], from, to, bars => ({ name: name || (who ? who + bars : bars[0].toUpperCase() + bars.slice(1)), source: "score", bpm: meta.bpm }), false) : null;
+  }
+
   // Keeps notes of this piece that lie in whole bars, counted from the first of them. "more" gets the bars in words.
-  function keepBars(notes, from, to, more) {
+  function keepBars(notes, from, to, more, aloud = true) {
     const ms = Score.buildMeasures(meta.meters, to - 1), first = ms.findIndex(m => m.start === from), last = ms.length - 1;
     const made = notes.sort((a, b) => a[0] - b[0] || a[2] - b[2]).map(n => [n[0] - from, Math.min(n[1], to) - from, n[2], "", n[4], -1, n[6], n[7], n[8], null]);
     const meters = [];
     for (let k = first; k <= last; k++) { const m = ms[k], was = meters[meters.length - 1]; if (!was || was[1] !== m.num || was[2] !== m.den) meters.push([k - first, m.num, m.den]); }
     return keep({ notes: made, meters, length: to - from, key: view ? view.key : undefined, ...more(first === last ? `bar ${first + 1}` : `bars ${first + 1}–${last + 1}`) })
-      .then(idea => { if (idea) say(`Kept “${idea.name}” on the board of ideas.`, "Show it", () => open(true)); return idea; });
+      .then(idea => { if (idea && aloud) say(`Kept “${idea.name}” on the board of ideas.`, "Show it", () => open(true)); return idea; });
   }
 
   // A take that was sung or played. "take" is as in listen.js, and "notes" are those of its draft. Its sound is kept with it, as the user chose.
@@ -128,17 +136,24 @@ const Ideas = (() => {
     return { from: view.measures.find(m => a < m.end).start, to: view.measures.find(m => b < m.end).end };
   }
 
-  async function remove(idea) {
-    if (!(await ask("delete", { idea: idea.id })).ok) return;
+  // Deletes one, which can come back until Ravel is opened again. Resolves to whether it did.
+  async function erase(idea) {
+    if (!(await ask("delete", { idea: idea.id })).ok) return false;
     Sound.stop();
     list = list.filter(i => i !== idea);
     if (opened === idea.id) opened = null;
     changed();
-    say(`Deleted “${idea.name}”.`, "Undo", async () => {
-      if (!(await ask("restore", { idea: idea.id })).ok) return;
-      list.push(idea); chosen = idea.id; changed();
-    });
+    return true;
   }
+  async function bring(idea) {
+    if (!(await ask("restore", { idea: idea.id })).ok) return;
+    list.push(idea); chosen = idea.id; changed();
+    save(idea); // it may have changed since, as a step that is undone later
+  }
+  async function remove(idea) {
+    if (await erase(idea)) say(`Deleted “${idea.name}”.`, "Undo", () => bring(idea));
+  }
+  function rename(id, name) { const idea = get(id); idea.name = name; changed(); return save(idea); }
 
   // Says what was done, with one thing to do about it.
   let saying = 0;
@@ -230,7 +245,7 @@ const Ideas = (() => {
   }
 
   function textCard(t) {
-    const e = make("div", "text " + (t.kind === "heading" ? "heading" : "note"), t.text);
+    const e = make("div", "jotting " + (t.kind === "heading" ? "heading" : "note"), t.text);
     e.dataset.text = t.id; e.tabIndex = 0;
     e.ondblclick = () => write(e, t);
     return e;
@@ -245,7 +260,7 @@ const Ideas = (() => {
       if (more) e.querySelector(".notes").append(make("span", "more", "…"));
       e.style.width = Math.max(300, Math.ceil(wide) + (more ? 52 : 32)) + "px";
     }
-    for (const e of board.querySelectorAll(".text")) { const t = texts.find(t => t.id === e.dataset.text); put(e, t.x, t.y); }
+    for (const e of board.querySelectorAll(".jotting")) { const t = texts.find(t => t.id === e.dataset.text); put(e, t.x, t.y); }
     const sizes = new Map([...board.children].map(e => [e, { w: e.offsetWidth, h: e.offsetHeight }]));
     for (const e of board.children) { const at = e.dataset.id ? places[e.dataset.id] : [parseFloat(e.style.left), parseFloat(e.style.top)]; if (at) { put(e, ...at); taken.push({ x: at[0], y: at[1], ...sizes.get(e) }); } }
     let fresh = false;
@@ -276,7 +291,7 @@ const Ideas = (() => {
   // Dragging moves a card; the empty board scrolls with the right button, like the score.
   let drag = null;
   desk.addEventListener("mousedown", e => {
-    const on = e.target.closest(".card, .text");
+    const on = e.target.closest(".card, .jotting");
     if (e.button === 2) { drag = { pan: true, x: e.clientX, y: e.clientY }; return; }
     if (e.button || e.target.closest("button, [contenteditable=plaintext-only]")) return;
     if (!on) return choose(null);
@@ -324,6 +339,21 @@ const Ideas = (() => {
       if (!texts.length && !list.length) show();
       stretch(); saveBoard();
     };
+  }
+
+  // The same without the pointer, for Claude: where everything lies and what the headings and notes say.
+  const layout = () => JSON.stringify({ places: Object.fromEntries(Object.entries(places).filter(([id]) => get(id)).sort()), texts });
+  function setLayout(to) { const was = JSON.parse(to); places = { ...places, ...was.places }; texts = was.texts; drawn = ""; if (!room.hidden) show(); saveBoard(); }
+  // Changed texts come as [id, text], and moves as [{ idea } or { text }, [x, y]].
+  function arrange({ add, change, remove, move }) {
+    texts = texts.filter(t => !remove.includes(t.id)).map(t => { const c = change.find(c => c[0] === t.id); return c ? { ...t, text: c[1] } : t; });
+    for (const [what, [x, y]] of move) if (what.idea) places[what.idea] = [x, y]; else texts = texts.map(t => t.id === what.text ? { ...t, x, y } : t);
+    for (const { kind, text, at } of add) {
+      const taken = Object.entries(places).filter(([id]) => get(id)).map(([, [x, y]]) => ({ x, y, w: 450, h: 200 })).concat(texts.map(t => ({ x: t.x, y: t.y, w: 200, h: 70 })));
+      const [x, y] = at || free(taken, 200, kind === "heading" ? 30 : 70, 1000);
+      texts.push({ id: makeId(), kind, text, x, y });
+    }
+    drawn = ""; if (!room.hidden) show(); saveBoard();
   }
 
   // ---- One idea ----
@@ -394,5 +424,5 @@ const Ideas = (() => {
     drawn = ""; save(idea);
   }
 
-  return { load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
+  return { erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
 })();
