@@ -52,13 +52,22 @@ const Instruments = (() => {
     draw();
   }
 
-  function add(wanted) {
+  // Adds one more of an instrument, or a track by the name given if that says which one it is.
+  // Resolves to what it did, or { problem }.
+  async function create(wanted) {
     const like = sources(wanted)[0] ?? null, quiet = like === null || silentTrack(like);
     const typed = Score.parseName(wanted), { name, rename } = typed.part || typed.voice ? { name: wanted } : nextName(wanted);
     const from = like === null ? "" : rename && rename.i === like ? rename.to : nameOf(like);
-    return run(() => Editor.addTrack(name, like, rename), () => {
+    const wrong = await Editor.addTrack(name, like, rename);
+    if (!wrong && quiet) mute.push(name);
+    return { problem: wrong, name, rename, quiet, from };
+  }
+
+  function add(wanted) {
+    let made;
+    return run(async () => { made = await create(wanted); return made.problem; }, () => {
+      const { name, rename, quiet, from } = made;
       steps++; added = name;
-      if (quiet) mute.push(name);
       return `Added ${name}` + (rename ? `, and ${rename.was} is now ${rename.to}.` : ".") + (quiet ? "" : ` ${name} has the sound of ${from}, or none if ${from} has none.`);
     });
   }
@@ -150,13 +159,17 @@ const Instruments = (() => {
     if (!working) foot.lastChild.focus({ preventScroll: true });
   }
 
+  // Why tracks can't be changed now, or "". "level" is what the host must be able to do, as in meta.arrange.
+  const missing = level => !Editor.attached() ? "A pasted score is view-only, so its instruments can't be changed."
+    : !meta || connection === "closed" || connection === "opening" ? "Open a project in Instrument X first."
+    : Editor.outdated() || !(meta.arrange >= level) ? Editor.RESCAN
+    : Editor.blocked() ? "Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X." : "";
+
   function open() {
     if (box.open) return;
     Editor.message("");
-    if (!Editor.attached()) return Editor.message("A pasted score is view-only, so its instruments can't be changed.");
-    if (!meta || connection === "closed" || connection === "opening") return Editor.message("Open a project in Instrument X first.");
-    if (Editor.outdated() || !(meta.arrange >= 2)) return Editor.message(Editor.RESCAN);
-    if (Editor.blocked()) return Editor.message("Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X.");
+    const why = missing(2);
+    if (why) return Editor.message(why);
     steps = 0; said = ""; problem = false; added = null;
     box.showModal();
     draw();
@@ -176,5 +189,5 @@ const Instruments = (() => {
     if (silent.length) Editor.message(`${listed(silent)} ${silent.length > 1 ? "have" : "has"} no sound yet. Choose the instrument in Instrument X, or open Instruments and click Choose sound.`);
   });
 
-  return { open, update, renamed };
+  return { open, update, renamed, create, missing, leave, silent: () => meta ? silentOnes() : [], get working() { return working; } };
 })();

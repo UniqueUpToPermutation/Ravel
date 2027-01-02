@@ -251,21 +251,28 @@ const Numerals = (() => {
 
   // A new choice takes the place of older ones in the same stretch.
   const keep = list => { Settings.changeReadings(list.sort((a, b) => a.from - b.from)); update(); };
-  function choose(what) {
-    const { from, to } = chosen, all = meta.tracks.map((t, i) => ({ name: t.name, notes: tracks[i] || [] }));
-    keep(cut(r => !r.mode, from, to).concat({ from, to, ...what, sum: Harmony.sum(all, from, to) }));
-  }
+  const choose = chord => correct([{ from: chosen.from, to: chosen.to, chord }]);
   function chooseKey({ from, to }, value) {
     const [tonic, mode] = value.split(" ");
-    keep(cut(r => r.mode, from, to).concat(value === "auto" ? [] : { from, to, tonic: +tonic, mode }));
+    correct([{ from, to, key: value === "auto" ? null : { tonic: +tonic, mode } }]);
+  }
+  // Each has a chord, a key or both for a stretch of time, as in readings; null lets Ravel decide there.
+  function correct(list) {
+    const all = meta.tracks.map((t, i) => ({ name: t.name, notes: tracks[i] || [] }));
+    let now = Settings.readings();
+    for (const { from, to, chord, key } of list) {
+      if (chord !== undefined) now = cut(r => !r.mode, from, to, now).concat(chord ? { from, to, ...chord, sum: Harmony.sum(all, from, to) } : []);
+      if (key !== undefined) now = cut(r => r.mode, from, to, now).concat(key ? { from, to, ...key } : []);
+    }
+    keep(now);
   }
   // The readings there are, without that kind of one between two times.
-  const cut = (kind, from, to) => Settings.readings().flatMap(r => !kind(r) || r.to <= from || r.from >= to ? [r]
+  const cut = (kind, from, to, list) => list.flatMap(r => !kind(r) || r.to <= from || r.from >= to ? [r]
     : r.mode ? [{ ...r, to: from }, { ...r, from: to }].filter(x => x.from < x.to) : []);
 
   // For the staves below the bar: where theirs begin on each line of a page, and a chord in words.
   const topOf = n => tops[n] + (on() ? ROOM : 0);
   const nameOf = i => { const c = found && found.chords[i]; return c && c.root !== null ? pitchName(c.root, found.keys[c.key].sharps) + " " + QUALITY[c.quality][1] + " (" + c.numeral.base + (c.numeral.of ? "/" + c.numeral.of : "") + ")" : ""; };
 
-  return { keyAt, options, keyName, chordName, xOf, topOf, nameOf, update, draw, zoom, makeRoom, opened, follow, play, close, get found() { return found; } };
+  return { correct, keyAt, options, keyName, chordName, xOf, topOf, nameOf, update, draw, zoom, makeRoom, opened, follow, play, close, get found() { return found; } };
 })();
