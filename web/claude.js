@@ -77,6 +77,37 @@ const Claude = (() => {
     return out.join("\n");
   }
 
+  const listed = names => new Intl.ListFormat("en").format(names);
+  const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+  function listTracks({ all, key }) {
+    if (!all.length) return ["Tracks: none yet"];
+    const silent = Instruments.silent();
+    return ["Tracks:", ...order().map(i => {
+      const by = all[i].slice().sort((a, b) => a[2] - b[2]);
+      return nameOf(i) + (by.length ? `: ${by.length} notes, ${pitch(by[0], key)} to ${pitch(by[by.length - 1], key)}` : ": no notes")
+        + (silent.includes(meta.tracks[i].name) ? ", no sound chosen yet" : "");
+    })];
+  }
+
+  // After tracks came, went or got other names.
+  async function nowTracks(said, title, { problem, count }) {
+    if (!count) throw new Problem(problem || "Nothing changed.");
+    const p = await piece(), silent = Instruments.silent(); met = true;
+    changedElsewhere(title);
+    return [problem ? `Only a part was done, as this went wrong: ${problem}` : said, "",
+      ...listTracks(p), "Track numbers may differ from before, and bars must be read again before you write over notes.",
+      ...(silent.length ? [`${listed(silent)} can't be heard until the user chooses the sound in Instrument X, as Ravel has no way to do that. choose_sound opens the track there.`] : [])].join("\n");
+  }
+
+  // On the board of ideas the strip with Undo can't be seen, so it is offered there as well.
+  function changedElsewhere(title) {
+    if (Ideas.shown) Ideas.say(`Claude ${title}.`, "Undo", () => Editor.takeBack());
+  }
+
+  const ready = level => { const problem = Instruments.missing(level); if (problem) throw new Problem(problem); };
+  const wait = async good => { for (let k = 0; k < 40 && !good(); k++) await sleep(50); return good(); };
+
   // ---- The tools ----
 
   const TOOLS = {
@@ -86,18 +117,105 @@ const Claude = (() => {
       out.push("Meter: " + meta.meters.map(([bar, a, b]) => `${a}/${b}` + (bar ? ` from bar ${bar + 1}` : "")).join(", "));
       out.push(`Key signature: ${Score.KEYS[key]} major or its relative minor` + ($("key").value === "auto" ? ", as Ravel guesses" : ", chosen by the user"));
       out.push("Length: " + (bars.length ? `${bars.length} ${bars.length === 1 ? "bar" : "bars"}` : "no notes yet"));
-      out.push("", "Tracks:");
-      for (const i of order()) {
-        const notes = p.all[i], by = notes.slice().sort((a, b) => a[2] - b[2]);
-        out.push(nameOf(i) + (notes.length ? `: ${notes.length} notes, ${pitch(by[0], key)} to ${pitch(by[by.length - 1], key)}` : ": no notes"));
-      }
+      out.push("", ...listTracks(p));
       const { bars: whole, notes } = Editor.selection();
       out.push("", "Selected in Ravel: " + (whole ? `${range("bar", whole.from + 1, whole.to + 1)} of ${whole.tracks.map(nameOf).join(", ")}`
         : notes.length ? notes.map(({ track, notes: sel }) => `${sel.length} ${sel.length === 1 ? "note" : "notes"} of ${nameOf(track)}, `
           + range("bar", barAt(bars, sel[0][0]) + 1, barAt(bars, sel[sel.length - 1][0]) + 1)).join("; ") : "nothing"));
       for (const x of Laid.list()) out.push(`An idea of the user, "${x.idea.name}", lies over ${over(x)}. Read it${x.idea.directions.length ? " and the user's directions" : ""} with read_idea. If you don't have that tool, ask the user to add Ravel to the Claude app again, in Ravel's Ask Claude panel.`);
       if (pos) out.push(`Playhead: bar ${barAt(bars.length ? bars : [{ end: Infinity }], pos.at) + 1}` + (pos.playing ? ", playing" : ""));
+      const { undo, redo } = Editor.steps();
+      if (undo || redo) out.push(`Can be undone: ${plural(undo, "step")}; redone: ${redo}`);
+      if (stale) out.push("", "This connection is from another version of Ravel, so some tools may be missing. Tell the user to click Ask Claude in Ravel, then Add Ravel to the Claude app, to install it again, and then to start a new chat.");
       return out.join("\n") + old();
+    },
+
+    async add_instruments({ names = [] }) {
+      names = names.map(n => String(n).trim().replace(/\s+/g, " ")).filter(Boolean);
+      if (!names.length || names.some(n => n.length > 60)) throw new Problem("Give the names of the instruments to add, such as Flute.");
+      if (names.length > 24) throw new Problem("Add up to 24 at a time.");
+      await piece(); ready(2);
+      const made = [], title = () => "added " + listed(made.map(m => m.name));
+      const result = await Editor.proposeTracks(title, names.map(n => async () => { const m = await Instruments.create(n); if (!m.problem) made.push(m); return m.problem; }));
+      const other = made.filter(m => m.rename).map(m => `${m.rename.was} is now ${m.rename.to}`), like = made.filter(m => !m.quiet).map(m => `${m.name} has the sound of ${m.from}`);
+      return nowTracks([title().replace("a", "A") + ".", ...other.map(x => x + "."), ...like.map(x => x + ".")].join(" "), title(), result);
+    },
+
+    async remove_instruments({ tracks: list = [] }) {
+      await piece(); ready(2); acquainted();
+      const on = [...new Set(list.map(trackAt))].sort((a, b) => b - a); // the last first, so that the numbers stay right
+      if (!on.length) throw new Problem("Say which tracks to remove.");
+      if (on.length === meta.tracks.length) throw new Problem("A project needs at least one track, so one has to stay.");
+      const names = on.map(i => meta.tracks[i].name || "Track " + (i + 1)).reverse(), title = "removed " + listed(names);
+      return nowTracks(`Removed ${listed(names)}, with all notes. Undo brings them back.`, title, await Editor.proposeTracks(() => title, on.map(i => () => Editor.removeTrack(i))));
+    },
+
+    async rename_instrument({ track, name }) {
+      await piece(); ready(3); acquainted();
+      const i = trackAt(track), was = meta.tracks[i].name, to = String(name || "").trim().replace(/\s+/g, " ");
+      if (!to || to.length > 60) throw new Problem("Give a name of up to 60 letters.");
+      if (to === was) return "It has that name already.";
+      const title = `renamed ${was || "track " + track} to ${to}`;
+      return nowTracks(`Renamed ${was || "track " + track} to ${to}. Its sound stays as it was.`, title, await Editor.proposeTracks(() => title, [() => Editor.renameTrack(i, to)]));
+    },
+
+    async choose_sound({ track }) {
+      await piece(); ready(0);
+      const i = trackAt(track), result = await Transport.edit([{ k: "open", i, name: meta.tracks[i].name }]);
+      if (!result.ok || result.errors.length) throw new Problem(result.errors[0] || result.reason || "Instrument X didn't answer.");
+      Transport.ask("show");
+      return `Opened ${nameOf(i)} in Instrument X and brought that window to the front. The user now chooses the instrument there, as Ravel can't.`;
+    },
+
+    async play({ action = "play", bar, quarter = 1, idea }) {
+      if (idea !== undefined) throw new Problem("Ideas can't be played this way yet.");
+      await piece();
+      const k = bar === undefined ? null : bar - 1;
+      if (k !== null && (!Number.isInteger(k) || k < 0 || k > 1998)) throw new Problem("bar must be a whole number from 1.");
+      if (action === "move" && k === null) throw new Problem("Say which bar to move the playhead to.");
+      const m = k === null ? null : bigEnough(k)[k], at = m && m.start + Math.round((quarter - 1) * Q);
+      if (m && !(at >= m.start && at < m.end)) throw new Problem(`quarter must lie in the bar, which is ${number((m.end - m.start) / Q)} quarters long.`);
+      const problem = await Editor.control(action, at);
+      if (problem) throw new Problem(problem);
+      if (action === "move") return `The playhead is at bar ${bar}.`;
+      if (!pos) return "Done. Ravel can't see whether it plays, as it isn't live with Instrument X.";
+      if (!await wait(() => pos.playing === (action === "play"))) throw new Problem(action === "play" ? "Instrument X didn't start to play." : "Instrument X didn't stop.");
+      return action === "play" ? "Playing" + (bar ? ` from bar ${bar}.` : " from the playhead.") + " You can't hear it; the user can." : "Stopped.";
+    },
+
+    // Selecting leaves the score as it is. It is how the user is shown something.
+    async show_music(args) {
+      const p = await piece();
+      if (args.only !== undefined) {
+        const to = args.only === "all" || args.only === "open" ? { all: "all", open: "current" }[args.only] : String(trackAt(+args.only));
+        if ($("part").value !== to) { $("part").value = to; $("part").dispatchEvent(new Event("change")); }
+      }
+      if (args.from_bar === undefined) { if (args.only === undefined) throw new Problem("Say which bars to show, or which track."); return "Done."; }
+      const [a, b] = barsOf(p, { from_bar: args.from_bar, to_bar: args.to_bar ?? args.from_bar }), list = (args.tracks || []).map(trackAt);
+      if (Ideas.shown) Ideas.open(false);
+      if (list.some(i => !view || !view.ids.includes(i))) { $("part").value = "all"; $("part").dispatchEvent(new Event("change")); }
+      if (Editor.drafting) throw new Problem(Editor.WAITING);
+      Editor.selectBars(a, b, list.length ? list : null);
+      return `The user sees ${range("bar", a + 1, b + 1)}` + (list.length ? " of " + listed(list.map(nameOf)) : "") + ", selected.";
+    },
+
+    async undo({ steps = 1, redo = false }) {
+      if (Editor.drafting) throw new Problem(Editor.WAITING);
+      let n = 0;
+      for (; n < Math.min(50, Math.max(1, steps)); n++) {
+        if (!Editor.steps()[redo ? "redo" : "undo"]) break;
+        const problem = await (redo ? Editor.redo() : Editor.undo()) || await Editor.rest();
+        if (problem) throw new Problem((n ? `${plural(n, "step")} went through, then: ` : "") + problem);
+      }
+      if (!n) throw new Problem(`There is nothing to ${redo ? "redo" : "undo"} in Ravel. Instrument X has an Undo of its own.`);
+      return `${redo ? "Redid" : "Undid"} ${plural(n, "step")}. Look at the piece and read the bars again before you change more.`;
+    },
+
+    async keep_changes() {
+      const list = Editor.changes().map(c => c.title);
+      if (!list.length) throw new Problem("There is nothing to keep: your changes are kept or undone already.");
+      Editor.keepChanges();
+      return `Kept: ${list.join("; ")}. They are no longer marked, and Undo in the Home tab still takes them back.`;
     },
 
     // Only ideas that lie over the score. The rest of the board is none of Claude's business, by the user's choice.
@@ -201,7 +319,7 @@ const Claude = (() => {
     async take_back() {
       const r = await Editor.takeBack();
       if (r.problem) throw new Problem(r.problem);
-      return `Took back: ${r.change.title}.` + (r.left ? ` ${r.left} ${r.left === 1 ? "note stays" : "notes stay"}, as the user changed the music there since.` : "") + (r.errors.length ? " Instrument X refused a part: " + r.errors[0] : "") + " Read those bars again before you write in them.";
+      return `Took back: ${r.change.title}.` + (r.left ? ` ${r.left} ${r.left === 1 ? "note stays" : "notes stay"}, as the user changed the music there since.` : "") + (r.errors.length ? " Instrument X refused a part: " + r.errors[0] : "") + (r.change.where.length ? " Read those bars again before you write in them." : " Look at the piece again before you change more.");
     },
 
     async read_harmony(args) {
@@ -292,7 +410,9 @@ const Claude = (() => {
     }
   }
 
-  async function answer({ id, tool, args }) {
+  let stale = false; // whether Claude reached this page through another version of Ravel, which knows other tools
+  async function answer({ id, tool, args, current = true }) {
+    stale = !current;
     if (!on) return Transport.answer(id, false, "The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window.");
     button.classList.add("reading");
     clearTimeout(calm); calm = setTimeout(() => button.classList.remove("reading"), 1200);
@@ -314,7 +434,7 @@ const Claude = (() => {
     strip.hidden = !last;
     if (!last) return;
     text.replaceChildren(Object.assign(document.createElement("b"), { textContent: "Claude" }), " " + last.title + (list.length > 1 ? `, and ${list.length - 1} more` : ""));
-    text.title = last.title;
+    text.title = last.title; play.hidden = !last.where.length;
   }
   document.addEventListener("changes", showStrip);
   text.onclick = () => { text.blur(); Editor.showChange(); };

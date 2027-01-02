@@ -3,8 +3,8 @@
     "name": "look_at_piece",
     "title": "Look at the piece",
     "description": "Describes the piece that is open in Ravel: title, tempo, meter, key, length, the tracks with their numbers and ranges, and what the user has selected. Use it first, and again when the user may have selected something else or opened another project.",
-    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-    "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
   },
   {
     "name": "read_music",
@@ -13,14 +13,32 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "from_bar": { "type": "integer", "minimum": 1, "description": "First bar to read" },
-        "to_bar": { "type": "integer", "minimum": 1, "description": "Last bar to read, included" },
-        "tracks": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Track numbers from look_at_piece. Leave out for all tracks." }
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "First bar to read"
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar to read, included"
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Track numbers from look_at_piece. Leave out for all tracks."
+        }
       },
-      "required": ["from_bar", "to_bar"],
+      "required": [
+        "from_bar",
+        "to_bar"
+      ],
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
   },
   {
     "name": "read_harmony",
@@ -29,27 +47,46 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "from_bar": { "type": "integer", "minimum": 1, "description": "First bar" },
-        "to_bar": { "type": "integer", "minimum": 1, "description": "Last bar, included" }
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "First bar"
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar, included"
+        }
       },
-      "required": ["from_bar", "to_bar"],
+      "required": [
+        "from_bar",
+        "to_bar"
+      ],
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
   },
   {
     "name": "read_idea",
     "title": "Read the idea over the score",
-    "description": "Reads the musical ideas that the user laid over the score, such as something they sang or played on the piano, with the user's directions for what to do with them, by bar. Notes are written as in read_music, where they lie over the score and in its key. An idea is a sketch that no instrument plays. To orchestrate one, read the music around it, give its lines to instruments that are in the score, within their ranges and in keeping with the directions, and write all parts in one call of write_music, or a few bars for each call if the idea is long or the orchestra large, as one change holds at most 500 notes. Reading an idea isn't reading the score: bars that already have notes must be read with read_music before you write in them. Don't move or change the idea's harmony unless the directions ask for it. You can't add instruments; if a direction needs one that is missing, say so.",
+    "description": "Reads the musical ideas that the user laid over the score, such as something they sang or played on the piano, with the user's directions for what to do with them, by bar. Notes are written as in read_music, where they lie over the score and in its key. An idea is a sketch that no instrument plays. To orchestrate one, read the music around it, give its lines to instruments that are in the score, within their ranges and in keeping with the directions, and write all parts in one call of write_music, or a few bars for each call if the idea is long or the orchestra large, as one change holds at most 500 notes. Reading an idea isn't reading the score: bars that already have notes must be read with read_music before you write in them. Don't move or change the idea's harmony unless the directions ask for it. If a direction asks for an instrument that is missing, add it with add_instruments, which the user may have to give a sound first.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "from_bar": { "type": "integer", "minimum": 1, "description": "First bar of the score to read the ideas over. Leave out to begin with the first idea." },
-        "to_bar": { "type": "integer", "minimum": 1, "description": "Last bar to read, included. Leave out to read to the end." }
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "First bar of the score to read the ideas over. Leave out to begin with the first idea."
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar to read, included. Leave out to read to the end."
+        }
       },
       "additionalProperties": false
     },
-    "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
   },
   {
     "name": "write_music",
@@ -97,12 +134,7 @@
       ],
       "additionalProperties": false
     },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false
-    }
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false}
   },
   {
     "name": "mark_music",
@@ -193,27 +225,197 @@
       ],
       "additionalProperties": false
     },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false
-    }
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false}
   },
   {
     "name": "take_back",
     "title": "Take back a change",
     "description": "Undoes your own latest change that the user hasn't kept or undone yet. It never undoes what the user did, and leaves notes alone that the user has changed since.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "add_instruments",
+    "title": "Add instruments",
+    "description": "Adds empty tracks to the project, one for each name, such as [\"Flute\", \"Violin\", \"Violin\"]. Use plain English names. Ravel numbers several of a kind itself, so a second Violin becomes \"Violin II\" and the first \"Violin I\", and it puts the staves in score order. A new track takes the sound of a track of the same instrument if there is one. Otherwise it stays silent until the user chooses its sound in Instrument X, which Ravel can't do; you can still write its part. Add everything that belongs together in one call. You get the tracks back with their numbers.",
     "inputSchema": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "One name for each track to add"
+        }
+      },
+      "required": [
+        "names"
+      ],
       "additionalProperties": false
     },
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "idempotentHint": false,
-      "openWorldHint": false
-    }
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "remove_instruments",
+    "title": "Remove instruments",
+    "description": "Removes tracks from the project, with all their notes. The user can undo it. One track has to stay.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Track numbers from look_at_piece"
+        }
+      },
+      "required": [
+        "tracks"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "rename_instrument",
+    "title": "Rename an instrument",
+    "description": "Gives a track another name. Its notes and its sound stay. Ravel takes the instrument from the name, so the name also decides the clef, the place in the score and which tracks share a staff.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Track number from look_at_piece"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "track",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "choose_sound",
+    "title": "Open a track to choose its sound",
+    "description": "Opens a track in Instrument X and brings that window to the front, where the user chooses the instrument that plays it. Neither you nor Ravel can choose it. Use it when the user wants to do that now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Track number from look_at_piece"
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "play",
+    "title": "Play or stop",
+    "description": "Plays the piece for the user, stops it, or moves the playhead. You can't hear it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "play",
+            "stop",
+            "move"
+          ],
+          "description": "move puts the playhead somewhere without starting or stopping. play is usual."
+        },
+        "bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Where to play from or move to. Leave out to play from the playhead."
+        },
+        "quarter": {
+          "type": "number",
+          "minimum": 1,
+          "description": "Where in that bar, in quarter notes from 1"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "show_music",
+    "title": "Show music",
+    "description": "Scrolls Ravel to some bars and selects them, so that the user sees what you mean. It can also show one track alone, or all again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar, included. Leave out for one bar."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Select only these tracks. Leave out for all."
+        },
+        "only": {
+          "type": "string",
+          "description": "Which tracks Ravel shows: \"all\", \"open\" for the one open in Instrument X, or a track number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "undo",
+    "title": "Undo or redo",
+    "description": "Undoes the latest steps in Ravel, whether yours or the user's, like the Undo button, or redoes them. Use it only when the user asks for that. To undo just your own latest change, use take_back.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "How many. Leave out for one."
+        },
+        "redo": {
+          "type": "boolean",
+          "description": "Redo instead"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "keep_changes",
+    "title": "Keep changes",
+    "description": "Accepts your changes that are still marked in yellow, like the Keep button. Use it only when the user says they want to keep them.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
   }
 ]

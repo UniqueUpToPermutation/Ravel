@@ -248,7 +248,7 @@ function readMeta() {
     "storage": typeof project.setScriptData == "function",
     "explore": true,
     "seek": true,
-    "arrange": typeof project.addTrack == "function" && typeof project.removeTrack == "function" ? 2 : 0, // 2: can rename in the same step
+    "arrange": typeof project.addTrack == "function" && typeof project.removeTrack == "function" ? 3 : 0, // 2: can rename in the same step, 3: also by itself
     "settings": readSettings(project),
     "file": String(project.getFileName() || "").split(/[\/\\]/).pop(),
     "tracks": tracks,
@@ -446,6 +446,10 @@ function rename(change) {
 // Returns the index of the track that came or went.
 function arrange(op) {
   var project = SV.getProject(), track, at;
+  if(op.k == "track-name") {
+    sameTrack(op.i, op.was).setName(op.to);
+    return op.i;
+  }
   if(op.k == "track-del") {
     if(project.getNumTracks() < 2) throw new Error("a project needs at least one track");
     track = sameTrack(op.i, op.name, op.notes);

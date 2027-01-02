@@ -80,7 +80,7 @@ see what it is and who plays it.
 
 Turn on the **Claude** switch at the top right, and Claude can read the open score: its notes, its chords and the
 bars you selected. Ask it to write something, and it goes straight into the score, marked in yellow. Play it, then
-**Keep** or **Undo** it. [Set it up](#connect-claude) once first.
+**Keep** or **Undo** it. It can also add, remove and rename instruments, play the piece and show you bars. [Set it up](#connect-claude) once first.
 
 Right-click a bar or a selection, or click a chord in the harmony bar, and choose **Ask Claude**. A new chat opens in
 the Claude app. Or talk in a panel beside the score, where bars that Claude mentions are links.
