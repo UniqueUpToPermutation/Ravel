@@ -16,7 +16,8 @@ const Transport = (() => {
     answer: (id, ok, text) => post({ do: "claude", id, ok, text }),
     chat: (what, more) => post({ do: "chat-" + what, ...more }),
     piano: (what, more) => post({ do: "piano", what, ...more }),
-    print: () => post({ do: "print" })
+    print: () => post({ do: "print" }),
+    exportFile: (name, text) => request({ do: "export", name, text })
   };
 })();
 window.Transport = Transport;

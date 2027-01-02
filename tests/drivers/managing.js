@@ -28,7 +28,7 @@ addEventListener("load", async () => {
   for (const a of [{ key: "H major" }, { key: "G# major" }, { zoom: "9" }, { clefs: [{ track: 9, clef: "bass" }] }, { lyrics: "yes" }]) await first("change_settings", a);
 
   await call("change_settings", { roman_numerals: true }); keep.click();
-  await show("correct_harmony", { corrections: [{ from_bar: 1, to_quarter: 3, chord: "Em7" }, { from_bar: 2, chord: "C/E", key: "C major" }] });
+  await show("correct_harmony", { corrections: [{ from_bar: 1, to_quarter: 3, chord: "Em7" }, { from_bar: 2, chord: "C/E", key: "A dorian" }] });
   await undo(); check("the readings are gone", !Settings.readings().length);
   for (const c of [{ from_bar: 1, chord: "Gsus" }, { from_bar: 1 }, { from_bar: 1, from_quarter: 3, to_quarter: 2, chord: "G" }]) await first("correct_harmony", { corrections: [c] });
 

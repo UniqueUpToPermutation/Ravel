@@ -12,13 +12,13 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
   const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const pitchClass = (letter, signs) => ((LETTERS[letter.toUpperCase()] + [...signs].reduce((a, c) => a + (/[#♯]/.test(c) ? 1 : -1), 0)) % 12 + 12) % 12;
   const keyOf = text => {
-    const m = /^\s*([A-Ga-g])([#♯b♭]*)\s*(major|minor)\s*$/.exec(String(text));
-    if (!m) throw new Problem(`"${text}" isn't a key. Write it like "D major" or "F# minor".`);
-    return { tonic: pitchClass(m[1], m[2]), mode: m[3], name: m[1].toUpperCase() + m[2] };
+    const m = /^\s*([A-Ga-g])([#♯b♭]*)\s*(major|minor|dorian|phrygian|lydian|mixolydian)\s*$/i.exec(String(text));
+    if (!m) throw new Problem(`"${text}" isn't a key. Write it like "D major", "F# minor" or "A dorian".`);
+    return { tonic: pitchClass(m[1], m[2]), mode: m[3].toLowerCase(), name: m[1].toUpperCase() + m[2] };
   };
   function sharpsOf(text) {
     const { mode, name } = keyOf(text), fifths = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 };
-    const k = fifths[name[0]] + [...name.slice(1)].reduce((a, c) => a + (/[#♯]/.test(c) ? 7 : -7), 0) - (mode === "minor" ? 3 : 0);
+    const k = fifths[name[0]] + [...name.slice(1)].reduce((a, c) => a + (/[#♯]/.test(c) ? 7 : -7), 0) + Harmony.MODES[mode];
     if (Math.abs(k) > 7) throw new Problem(`${text} needs more than seven sharps or flats. Use its other name.`);
     return String(k);
   }
@@ -344,6 +344,14 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     return "The print window is open. The user chooses the printer there, or saves a PDF.";
   }
 
+  async function export_score() {
+    await piece();
+    const problem = nothing();
+    if (problem) throw new Problem(problem);
+    exportScore();
+    return "Ravel is asking the user where to save the MusicXML file. Nothing is saved until they choose a place.";
+  }
+
   async function refresh() {
     await piece();
     if (connection !== "clipboard") return "Ravel is live with Instrument X, so the score is up to date.";
@@ -351,6 +359,6 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     return "Refreshed. Read the music again.";
   }
 
-  return { tools: { change_settings, correct_harmony, look_at_ideas, set_idea_beats, keep_idea, change_idea, lay_idea, direct_idea, copy_idea, arrange_board, arrange_folders, show_ideas, print_score, refresh },
+  return { tools: { change_settings, correct_harmony, look_at_ideas, set_idea_beats, keep_idea, change_idea, lay_idea, direct_idea, copy_idea, arrange_board, arrange_folders, show_ideas, print_score, export_score, refresh },
     readBoard, hearIdea: async name => { const i = await ideaAt(name); Sound.play(i.notes, i.bpm); return i; } };
 };

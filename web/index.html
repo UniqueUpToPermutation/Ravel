@@ -452,6 +452,7 @@
 <script src="abcjs-basic-min.js"></script>
 <script src="transport.js"></script>
 <script src="score.js"></script>
+<script src="musicxml.js"></script>
 <script src="harmony.js"></script>
 <script src="reduction.js"></script>
 <script src="settings.js"></script>
@@ -849,6 +850,28 @@ function printPaper(after) {
     printing = false; render(); after();
   };
   addEventListener("pointerdown", back, true); addEventListener("keydown", back, true);
+}
+// Saves all tracks as MusicXML for other programs, whichever are shown. The app asks the user where.
+// "nothing" says why it can't, in words for the user.
+let exporting = false;
+const nothing = () => exporting ? "Ravel is already asking where to save the score."
+  : !meta ? "There is no score yet. Open a project in Instrument X first."
+  : Editor.drafting ? "Add the notes you recorded to the score or discard them first, then export."
+  : meta.tracks.some((t, i) => !tracks[i]) ? "Ravel is still loading the tracks. Try again in a moment."
+  : !meta.tracks.some((t, i) => tracks[i].length) ? "This project has no notes to export yet." : "";
+function musicXML() {
+  const parts = order().map(i => ({ name: meta.tracks[i].name || "Track " + (i + 1), notes: tracks[i], clef: Settings.clef(i) }));
+  return MusicXML.write(parts, { title: scoreTitle(), meters: meta.meters, bpm: meta.bpm, grid: +$("grid").value, triplets: $("triplets").checked,
+    key: $("key").value !== "auto" ? +$("key").value : Editor.keyFor(parts), lyrics: $("lyrics").checked, dynamics: $("dynamics").checked, levels: meta.levels });
+}
+async function exportScore() {
+  const problem = nothing();
+  if (problem) return Editor.message(problem);
+  Editor.message("");
+  exporting = true;
+  const result = await Transport.exportFile(scoreTitle().replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-") + ".musicxml", musicXML());
+  exporting = false;
+  if (!result.canceled) Editor.message(result.ok ? `Saved the score as ${result.name}.` : result.reason);
 }
 $("zoom").addEventListener("change", () => {
   const r = desk.getBoundingClientRect(), value = $("zoom").value;

@@ -79,7 +79,7 @@ and only while the Claude switch is on.
 ### See the harmony
 
 Tick **Roman numerals** in the View tab for a bar of Roman numerals over the score, colored by what each chord
-does in its key. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to color
+does in its key. Ravel finds major and minor keys and the dorian, phrygian, lydian and mixolydian modes. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to color
 its music below and to choose another reading.
 
 Tick **Harmony staves**, or press H, for two staves above the score with every instrument reduced to its chords.
@@ -105,7 +105,8 @@ Right-click a bar and choose **Play from here**. The playhead glides along with 
 
 ### Pages or panorama
 
-Work on one endless staff, or switch to pages and print them.
+Work on one endless staff, or switch to pages and print them. **Export** in the Home tab saves the score as MusicXML,
+which MuseScore, Sibelius, Dorico and most other notation programs open.
 
 ![The same score laid out as a printed page with its title](docs/pages.png)
 

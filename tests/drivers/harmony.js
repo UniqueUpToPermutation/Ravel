@@ -55,6 +55,9 @@ addEventListener("load", async () => {
   const key = $("reading").querySelector("label select"); key.value = "9 minor"; key.dispatchEvent(new Event("change"));
   await settled(() => meta.settings.readings); await until(() => Numerals.found.keys[0].mode === "minor"); log("in A minor " + words());
   blocks()[0].click(); await sleep(50);
+  const modes = $("reading").querySelector("label select"); modes.value = "9 dorian"; modes.dispatchEvent(new Event("change"));
+  await settled(() => meta.settings.readings?.[0].mode === "dorian"); await until(() => Numerals.found.keys[0].mode === "dorian"); log("in " + document.querySelector(".harmony .key").textContent + " " + words());
+  blocks()[0].click(); await sleep(50);
   const auto = $("reading").querySelector("label select"); auto.value = "auto"; auto.dispatchEvent(new Event("change"));
   await settled(() => !meta.settings.readings);
 

@@ -719,8 +719,7 @@ const Editor = (() => {
   }
 
   const SHAPES = { Crescendo: [-12, -6, 0], Diminuendo: [0, -6, -12], Swell: [-12, 0, -12] };
-  const shapeOf = s => !s ? "" : s[1] > Math.max(s[0], s[2]) + 0.5 ? "Swell" : s[1] < Math.min(s[0], s[2]) - 0.5 ? "Dip"
-    : s[2] > s[0] ? "Crescendo" : "Diminuendo";
+  const { shapeOf } = Score;
 
   // One note or chord: shapes the loudness inside it. Several: steps the level
   // from the first to the last, which can be given their own dynamics first.
@@ -1858,6 +1857,7 @@ const Editor = (() => {
     del: icon('<path d="M4 6h12M8 6V4h4v2M5.500 6l.8 10h7.400l.8-10M8.500 9v4.500M11.500 9v4.500"/>'),
     all: icon('<path d="M3.500 6V3.500H6M14 3.500h2.500V6M16.500 14v2.500H14M6 16.500H3.500V14"/><path class="f" d="M7 7h6v6H7z" stroke="none"/>'),
     print: icon('<path d="M6 7V3h8v4M6 14H3.500V7.500h13V14H14M6 11.500h8V17H6z"/>'),
+    export: icon('<path d="M10 12.500V3M6.500 6L10 2.800 13.500 6M6 9H4v8h12V9h-2"/>'),
     start: icon('<path d="M5 4v12"/><path class="f" d="M15.500 4.200v11.600L7.500 10z"/>'),
     up: icon('<path d="M10 16V4M5.500 8.500L10 4l4.500 4.500"/>'), down: icon('<path d="M10 4v12M5.500 11.500L10 16l4.500-4.500"/>'),
     hairCrescendo: icon('<path d="M17 5.500L3 10l14 4.500"/>'), hairDiminuendo: icon('<path d="M3 5.500L17 10 3 14.500"/>'),
@@ -1964,10 +1964,10 @@ const Editor = (() => {
 
   const controls = {};
   // style "big" shows an icon over its name; "text" shows the name beside it.
-  function button(id, name, key, run, { label = "", style = "only", edits = true } = {}) {
+  function button(id, name, key, run, { label = "", style = "only", edits = true, title = "" } = {}) {
     const b = document.createElement("button");
     b.type = "button"; b.id = "b-" + id; b.className = style;
-    b.title = key ? `${name} (${keyName(key)})` : name;
+    b.title = title || (key ? `${name} (${keyName(key)})` : name);
     b.setAttribute("aria-label", name);
     b.innerHTML = (ICONS[id] || "") + label + (style === "only" ? "" : `<span>${name}</span>`);
     b.onclick = () => {
@@ -2009,7 +2009,8 @@ const Editor = (() => {
     group("home", "Select", "", button("all", "Select all", "Cmd+A", selectAll, big), button("del", "Delete", "Delete", remove, big));
     group("home", "Score", "", button("instruments", "Instruments", "I", () => Instruments.open(), look));
     group("home", "Ideas", "", button("keep", "Keep as idea", "", () => Ideas.keepSelection(), look), button("lay", "Lay an idea", "", () => Laid.choose(), look));
-    group("home", "Output", "", button("print", "Print", "", printScore, look));
+    group("home", "Output", "", button("print", "Print", "", printScore, look),
+      button("export", "Export", "", () => exportScore(), { ...look, title: "Save the score as MusicXML, for MuseScore, Sibelius, Dorico and other programs" }));
     group("home", "Help", "", button("help", "Shortcuts", "", () => el("help").togglePopover(), look));
 
     group("input", "Input", "", button("input", "Note input", "N", () => toggleInput(), big),

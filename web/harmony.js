@@ -6,7 +6,7 @@
 //   chord  { from, to, root, quality, bass, inversion, members: [{ pc, role }], key: index into keys,
 //            numeral: { base, figure, of }, family: tonic | subdominant | dominant, chromatic: applied | borrowed | other | null,
 //            sure: 0..1, others: [{ root, quality }], chosen, stale, silent }
-//   key    { from, to, tonic, mode, sharps, sure, chosen }
+//   key    { from, to, tonic, mode: one of MODES, sharps, sure, chosen }
 // root is null where nothing fits, and silent is set where nothing sounds.
 //
 // readings are what the user decided, kept with the piece's settings:
@@ -21,20 +21,39 @@
   const plain = q => q === "dominant9" ? "dominant7" : q; // a ninth chord stands where its seventh chord would
   const LOW = new Set(["minor", "diminished", "minor7", "half-diminished7", "diminished7"]);
 
+  // How many sharps each has more than major on the same tonic.
+  const MODES = { major: 0, minor: -3, dorian: -2, phrygian: -4, lydian: 1, mixolydian: -1 };
+  const thirdOf = mode => mode === "major" || mode === "lydian" || mode === "mixolydian" ? "major" : "minor";
+  const modal = mode => mode !== "major" && mode !== "minor";
+
   // The chords at home in a key, by semitones above its tonic.
   const HOME = {
     major: { 0: ["major", "major7"], 2: ["minor", "minor7"], 4: ["minor", "minor7"], 5: ["major", "major7"], 7: ["major", "dominant7"],
       9: ["minor", "minor7"], 11: ["diminished", "half-diminished7"] },
     minor: { 0: ["minor", "minor7"], 2: ["diminished", "half-diminished7"], 3: ["major", "major7"], 5: ["minor", "minor7"],
-      7: ["major", "dominant7", "minor"], 8: ["major", "major7"], 10: ["major", "dominant7"], 11: ["diminished", "diminished7"] } };
+      7: ["major", "dominant7", "minor"], 8: ["major", "major7"], 10: ["major", "dominant7"], 11: ["diminished", "diminished7"] },
+    dorian: { 0: ["minor", "minor7"], 2: ["minor", "minor7"], 3: ["major", "major7"], 5: ["major", "dominant7"], 7: ["minor", "minor7"],
+      9: ["diminished", "half-diminished7"], 10: ["major", "major7"] },
+    phrygian: { 0: ["minor", "minor7"], 1: ["major", "major7"], 3: ["major", "dominant7"], 5: ["minor", "minor7"], 7: ["diminished", "half-diminished7"],
+      8: ["major", "major7"], 10: ["minor", "minor7"] },
+    lydian: { 0: ["major", "major7"], 2: ["major", "dominant7"], 4: ["minor", "minor7"], 6: ["diminished", "half-diminished7"], 7: ["major", "major7"],
+      9: ["minor", "minor7"], 11: ["minor", "minor7"] },
+    mixolydian: { 0: ["major", "dominant7"], 2: ["minor", "minor7"], 4: ["diminished", "half-diminished7"], 5: ["major", "major7"], 7: ["minor", "minor7"],
+      9: ["minor", "minor7"], 10: ["major", "major7"] } };
   // And those it often borrows.
   const BORROWED = {
     major: { 0: ["minor"], 1: ["major"], 2: ["diminished", "half-diminished7"], 3: ["major"], 5: ["minor", "minor7"], 8: ["major"], 10: ["major"], 11: ["diminished7"] },
-    minor: { 0: ["major"], 1: ["major"], 2: ["minor", "minor7"], 5: ["major", "dominant7"] } };
+    minor: { 0: ["major"], 1: ["major"], 2: ["minor", "minor7"], 5: ["major", "dominant7"] },
+    dorian: { 0: ["major"], 5: ["minor", "minor7"], 7: ["major", "dominant7"], 8: ["major"], 11: ["diminished", "diminished7"] },
+    phrygian: { 0: ["major"], 7: ["minor", "major", "dominant7"], 10: ["major"] },
+    lydian: { 5: ["major", "major7"], 7: ["dominant7"] },
+    mixolydian: { 3: ["major"], 5: ["minor"], 7: ["major", "dominant7"], 11: ["diminished"] } };
+  // What leads to the tonic besides the dominant, which modes mostly do without.
+  const LEADS = { dorian: { 5: /^(major|dominant)/, 7: /^minor/, 10: /^major/ }, phrygian: { 1: /^major/, 10: /^minor/ }, lydian: { 2: /^(major|dominant)/, 11: /^minor/ }, mixolydian: { 10: /^major/ } }; // not its v, as v and I going round are i and IV in dorian
 
   // How much evidence things need. Tuned on Bach chorales that experts had analyzed.
-  const COST = { chord: 0.42, weak: 0.35, key: 1, applied: 0.38, borrowed: 0.5, other: 1.3, outside: 1.5, seventh: 0.07, ninth: 0.2 };
-  const GAIN = { cadence: 0.7, tonic: 0.15, home: 0.3, end: 0.3, signature: 3 };
+  const COST = { chord: 0.42, weak: 0.35, key: 1, applied: 0.38, borrowed: 0.5, other: 1.3, outside: 1.5, scale: 1, mode: 1, seventh: 0.07, ninth: 0.2 };
+  const GAIN = { cadence: 0.7, modal: 0.4, tonic: 0.15, home: 0.6, end: 0.3, signature: 3 };
   const BARS = 3; // a visit to another key is a new key from this length
 
   // What an applied chord leans on, in semitones above the tonic, or null.
@@ -49,16 +68,25 @@
   }
 
   const KEYS = [], CHORDS = [];
-  for (let t = 0; t < 12; t++) for (const mode of ["major", "minor"]) KEYS.push({ tonic: t, mode });
+  for (let t = 0; t < 12; t++) for (const mode in MODES) KEYS.push({ tonic: t, mode });
   for (let r = 0; r < 12; r++) for (const quality of NAMES) CHORDS.push({ root: r, quality, pcs: QUALITIES[quality].map(i => (r + i) % 12) });
   const K = KEYS.length, C = CHORDS.length, N = K * C;
   const FIT = new Float64Array(N), TONIC = new Uint8Array(N), DOMINANT = new Uint8Array(N);
   KEYS.forEach((key, k) => CHORDS.forEach((c, j) => {
     const d = mod(c.root - key.tonic, 12), how = relation(key.mode, d, c.quality), at = k * C + j;
-    TONIC[at] = d === 0 && c.quality === key.mode ? 1 : 0;
-    DOMINANT[at] = d === 7 && /^(major|dominant.)$/.test(c.quality) || d === 11 && /^(half-)?diminished7?$/.test(c.quality) ? 1 : 0;
+    TONIC[at] = d === 0 && c.quality === thirdOf(key.mode) ? 1 : 0;
+    DOMINANT[at] = d === 7 && /^(major|dominant.)$/.test(c.quality) || d === 11 && /^(half-)?diminished7?$/.test(c.quality) || LEADS[key.mode] && LEADS[key.mode][d] && LEADS[key.mode][d].test(c.quality) ? 1 : 0;
     FIT[at] = (how ? -COST[how] : 0) + (TONIC[at] ? GAIN.tonic : 0);
   }));
+  const CADENCE = KEYS.map(k => modal(k.mode) ? GAIN.modal : GAIN.cadence), ENTER = KEYS.map(k => modal(k.mode) ? COST.mode : 0);
+  // What a note outside the scale costs in each key. Minor may raise its seventh step; a raised sixth speaks for dorian.
+  const STRANGE = KEYS.map(({ tonic, mode }) => {
+    const out = new Float64Array(12).fill(COST.scale), from = mod(MODES[mode] * 7, 12); // the major scale with the same notes
+    for (const i of [0, 2, 4, 5, 7, 9, 11]) out[mod(tonic + from + i, 12)] = 0;
+    if (mode === "minor") out[(tonic + 11) % 12] = 0;
+    return out;
+  });
+  const strange = (beat, k) => { let v = 0; for (let p = 0; p < 12; p++) v += beat.w[p] * STRANGE[k][p]; return v; };
 
   const pitched = t => !/\b(?:drums?|drum ?kit|percussion|snare|cymbals?|hi-?hat|kick|toms?|claps?|shaker|tambourine)\b/i.test(t.name || "");
 
@@ -122,23 +150,24 @@
           if (before[at] > best[k]) { best[k] = before[at]; bestAt[k] = at; }
           if (A[at] && before[at] > lean[k]) { lean[k] = before[at]; leanAt[k] = at; }
         }
-        if (best[k] > all) { all = best[k]; allAt = bestAt[k]; }
+        const x = best[k] - (back ? ENTER[k] : 0);
+        if (x > all) { all = x; allAt = bestAt[k]; }
       }
       const change = COST.chord + ((back ? beats[i + 1] || beats[i] : beats[i]).strong ? 0 : COST.weak), silent = beats[i].bass === null;
-      for (let k = 0; k < K; k++) for (let j = 0; j < C; j++) {
+      for (let k = 0; k < K; k++) for (let j = 0, enter = back ? 0 : ENTER[k], gain = CADENCE[k], odd = silent ? 0 : strange(beats[i], k); j < C; j++) {
         const at = k * C + j;
         let v = 0, step = at;
         if (before) {
           v = before[at];
           if (best[k] - change > v) { v = best[k] - change; step = bestAt[k]; }
-          if (B[at] && lean[k] - change + GAIN.cadence > v) { v = lean[k] - change + GAIN.cadence; step = leanAt[k]; }
-          if (all - change - COST.key > v) { v = all - change - COST.key; step = allAt; }
-        } else if (TONIC[at]) v = back ? GAIN.end : GAIN.home; // pieces mostly begin and end at home
-        now[at] = v + (silent ? 0 : fits[i][j] + FIT[at]) + allowed(i, k, j);
+          if (B[at] && lean[k] - change + gain > v) { v = lean[k] - change + gain; step = leanAt[k]; }
+          if (all - change - COST.key - enter > v) { v = all - change - COST.key - enter; step = allAt; }
+        } else v = (TONIC[at] ? back ? GAIN.end : GAIN.home : 0) - enter; // pieces mostly begin and end at home
+        now[at] = v + (silent ? 0 : fits[i][j] + FIT[at] - odd) + allowed(i, k, j);
         if (steps) steps[at] = step;
       }
       sums[back][i] = now; if (steps) from[i] = steps;
-      if (s % 8 === 7) yield;
+      if (s % 3 === 2) yield;
     }
     let at = 0;
     const ending = x => sums[0][n - 1][x] + TONIC[x] * GAIN.end;
@@ -148,15 +177,15 @@
     for (let i = 0; i < n; i++) {
       // The best score of any reading with each root here, and with each key.
       const roots = new Float64Array(12).fill(-Infinity), which = new Int32Array(12), keys = new Float64Array(K).fill(-Infinity), silent = beats[i].bass === null;
-      for (let k = 0; k < K; k++) for (let j = 0; j < C; j++) {
-        const x = k * C + j, v = sums[0][i][x] + sums[1][i][x] - (silent ? 0 : fits[i][j] + FIT[x]) - allowed(i, k, j), r = CHORDS[j].root;
+      for (let k = 0; k < K; k++) for (let j = 0, odd = silent ? 0 : strange(beats[i], k); j < C; j++) {
+        const x = k * C + j, v = sums[0][i][x] + sums[1][i][x] - (silent ? 0 : fits[i][j] + FIT[x] - odd) - allowed(i, k, j), r = CHORDS[j].root;
         if (v > roots[r]) { roots[r] = v; which[r] = j; }
         if (v > keys[k]) keys[k] = v;
       }
       Object.assign(beats[i], { key: Math.floor(path[i] / C), chord: path[i] % C, roots, which, fits: fits[i] });
       beats[i].keySure = keys[beats[i].key] - Math.max(...keys.filter((_, k) => k !== beats[i].key));
       sums[0][i] = sums[1][i] = from[i] = null;
-      if (i % 16 === 15) yield;
+      if (i % 6 === 5) yield;
     }
   }
 
@@ -171,13 +200,13 @@
         if (before[j] > before[top]) top = j;
         if (DOMINANT[k * C + j] && (lean < 0 || before[j] > before[lean])) lean = j;
       }
-      const change = COST.chord + (beat.strong ? 0 : COST.weak);
+      const change = COST.chord + (beat.strong ? 0 : COST.weak), odd = beat.bass === null ? 0 : strange(beat, k);
       for (let j = 0; j < C; j++) {
         let v = before ? before[j] : 0;
         steps[j] = j;
         if (before && before[top] - change > v) { v = before[top] - change; steps[j] = top; }
-        if (before && TONIC[k * C + j] && before[lean] - change + GAIN.cadence > v) { v = before[lean] - change + GAIN.cadence; steps[j] = lean; }
-        now[j] = v + (beat.bass === null ? 0 : beat.fits[j] + FIT[k * C + j]) + allowed(beat.i, k, j);
+        if (before && TONIC[k * C + j] && before[lean] - change + CADENCE[k] > v) { v = before[lean] - change + CADENCE[k]; steps[j] = lean; }
+        now[j] = v + (beat.bass === null ? 0 : beat.fits[j] + FIT[k * C + j] - odd) + allowed(beat.i, k, j);
       }
       from.push(steps); before = now;
     }
@@ -219,7 +248,7 @@
   }
 
   const sharpsOf = (key, home) => {
-    const n = mod((key.tonic + (key.mode === "minor" ? 3 : 0)) * 7 + 5, 12) - 5; // -5 to 6
+    const n = mod(key.tonic * 7 + MODES[key.mode] + 5, 12) - 5; // -5 to 6
     return n === 6 && home < 0 ? -6 : n === -5 && home > 3 ? 7 : n;
   };
 
@@ -228,6 +257,8 @@
   const STEPS = {
     major: [[1, ""], [2, "♭"], [2, ""], [3, "♭"], [3, ""], [4, ""], [4, "♯"], [5, ""], [6, "♭"], [6, ""], [7, "♭"], [7, ""]],
     minor: [[1, ""], [2, "♭"], [2, ""], [3, ""], [3, "♯"], [4, ""], [4, "♯"], [5, ""], [6, ""], [6, "♯"], [7, ""], [7, ""]] };
+  STEPS.lydian = STEPS.mixolydian = STEPS.major; STEPS.phrygian = STEPS.minor;
+  STEPS.dorian = STEPS.minor.map((x, i) => i === 8 ? [6, "♭"] : i === 9 ? [6, ""] : x);
   const SIGNS = { diminished: "°", diminished7: "°", "half-diminished7": "ø", augmented: "+" };
   const FIGURES = { 3: ["", "6", "64"], 4: ["7", "65", "43", "42"], 5: ["9", "65", "43", "42", "9"] };
   const FAMILY = [null, "tonic", "subdominant", "tonic", "subdominant", "dominant", "tonic", "dominant"];
@@ -334,5 +365,5 @@
   }
 
   // steps does the same as analyze a little at a time, for a page that must stay quick.
-  root.Harmony = { analyze, steps, sum, numeral, pitched, QUALITIES, relation };
+  root.Harmony = { analyze, steps, sum, numeral, pitched, MODES, QUALITIES, relation };
 })(typeof module === "object" ? module.exports : window);

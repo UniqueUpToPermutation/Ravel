@@ -33,6 +33,10 @@
     return list.reduce((a, b) => Math.abs(b[1] - value) < Math.abs(a[1] - value) ? b : a)[0];
   }
 
+  // How the loudness moves inside one note, from its start, middle and end.
+  const shapeOf = s => !s ? "" : s[1] > Math.max(s[0], s[2]) + 0.5 ? "Swell" : s[1] < Math.min(s[0], s[2]) - 0.5 ? "Dip"
+    : s[2] > s[0] ? "Crescendo" : "Diminuendo";
+
   // Finds gradual changes over three or more notes: runs that keep rising or
   // falling. Even steps count from one level; uneven ones need to go further,
   // so ordinary expressive variation isn't mistaken for a hairpin. A rest of an
@@ -175,10 +179,13 @@
       }
       return e ? n / Math.sqrt(d * e) : 0;
     };
-    let best = 0, score = 0.01;
+    const all = h.reduce((a, b) => a + b) || 1, OUTSIDE = 10;
+    let best = 0, score = -Infinity;
     for (let k = 0; k < 12; k++) {
       const fifths = mod(k * 7 + 5, 12) - 5; // -5..6
-      const a = corr(maj, k), b = corr(min, mod(k + 9, 12)); // relative minor
+      // Notes outside the scale speak against it, except the leading tone in the relative minor. This also finds the signature of modes.
+      const own = [0, 2, 4, 5, 7, 9, 11].reduce((t, i) => t + h[mod(k + i, 12)], 0), lead = h[mod(k + 8, 12)];
+      const a = corr(maj, k) - OUTSIDE * (all - own) / all, b = corr(min, mod(k + 9, 12)) - OUTSIDE * (all - own - lead) / all;
       const s = Math.max(a, b);
       if (s > score) { score = s; best = fifths; }
     }
@@ -584,7 +591,7 @@
       o.events++;
       const fresh = p.notes.filter(n => n.on === p.a);
       if (fresh.length && pre.has(p.a)) o.abc += pre.get(p.a);
-      o.marks.push({ at: o.abc.length, a: p.a, b: p.b, notes: p.notes, measure: p.mi, hidden });
+      o.marks.push({ at: o.abc.length, a: p.a, b: p.b, notes: p.notes, measure: p.mi, hidden, trip: p.trip });
       if (!p.notes.length) {
         // abcjs resizes "z8" to the opening meter, so avoid it in mixed-meter scores.
         o.abc += len === "8" && ms[0].end !== 4 * Q ? z + "4" + z + "4" : z + len;
@@ -832,5 +839,5 @@
     });
   }
 
-  root.Score = { buildMeasures, quantize, setStems, group, groupName, scoreOrder, parseName, baseName, instrument, isHorn, writtenUp, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
+  root.Score = { buildMeasures, quantize, setStems, group, groupName, scoreOrder, parseName, baseName, instrument, isHorn, writtenUp, LEVELS, levelOf, shapeOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
 })(typeof module === "object" ? module.exports : window);

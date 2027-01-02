@@ -35,6 +35,8 @@ addEventListener("load", async () => {
   check("what is recorded into it waits to be added", Editor.drafting && music(Ideas.get(idea.id).notes) === before); $("b-score").click(); check("and keeps the idea open", Sketch.on && /Add or discard/.test(msg()), msg());
   press("#take", "Add to score"); await settle(); check("then it belongs to the idea", tracks[0].length > 7 && music((await disk(idea.id)).notes) === music(tracks[0])); key("z", { metaKey: true }); await settle(); check("in one step", music(tracks[0]) === before);
 
+  const real = Transport.exportFile; let sent = null; Transport.exportFile = async (name, text) => { sent = { name, text }; return { ok: true, name }; }; $("b-export").click(); await sleep(50); Transport.exportFile = real; Editor.message("");
+  check("it can be exported", sent.name === "Op. 3 sketch.musicxml" && sent.text.split("<measure ").length > 2, sent.name);
   // Playing by itself.
   Editor.playFrom(3840); await sleep(500); check("it plays from a bar, with the playhead", Sound.on && pos.playing && pos.at > 3840 && pos.at < 7680 && !$("playhead").hidden, pos);
   key(" "); await sleep(100); check("and stops", !Sound.on && !pos.playing);

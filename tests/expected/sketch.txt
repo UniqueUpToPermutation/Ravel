@@ -16,6 +16,7 @@ yes what is recorded into it waits to be added
 yes and keeps the idea open
 yes then it belongs to the idea
 yes in one step
+yes it can be exported
 yes it plays from a bar, with the playhead
 yes and stops
 yes the host's news waits

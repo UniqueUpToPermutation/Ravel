@@ -458,7 +458,7 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "The key signature for the whole piece, such as \"D major\" or \"F# minor\", or \"auto\". For the key of a passage, use correct_harmony."
+          "description": "The key signature for the whole piece, such as \"D major\", \"F# minor\" or \"A dorian\", or \"auto\". For the key of a passage, use correct_harmony."
         },
         "clefs": {
           "type": "array",
@@ -608,7 +608,7 @@
               },
               "key": {
                 "type": "string",
-                "description": "Such as \"D minor\", or \"auto\" to let Ravel decide"
+                "description": "Such as \"D minor\" or \"A dorian\", or \"auto\" to let Ravel decide. Besides major and minor, Ravel knows dorian, phrygian, lydian and mixolydian."
               }
             },
             "required": [
@@ -1074,6 +1074,13 @@
     "name": "print_score",
     "title": "Print",
     "description": "Opens the print window for the score, where the user can also save a PDF.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "export_score",
+    "title": "Export to MusicXML",
+    "description": "Saves the whole score as a MusicXML file, which MuseScore, Sibelius, Dorico and most other notation programs open. Ravel asks the user where to save it. Each track becomes a part, with the notes, markings, key and clefs as Ravel shows them. You don't get the file or its contents.",
     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
     "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
   },

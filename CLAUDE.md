@@ -111,6 +111,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   `draft` in `editor.js` has its own undo steps, `send` keeps changes to its notes and refuses others, and Claude and the Instruments window have to wait.
 - `Rhythm.write` finds how late and how uneven the take was from the take itself, and moves what was sung by octaves to where the part lies.
   It only finds lateness close to the usual one, which **Fix delay** measures by clapping along. `localStorage.lates` keeps that for each microphone and then follows the takes. `tests/listen.js` tests hearing and rhythm with made-up singing.
+- Export (`musicxml.js`, pure, also loads in Node) writes MusicXML 4.0 from what `Score.toABC` lays out, with a part for each track, also those that
+  share a staff. `exportScore` in `index.html` starts it and `src/export.rs` asks where to save. Basses are written an octave up with `<transpose>`.
+  Chords and Roman numerals aren't in the file. `tests/musicxml.js` checks it; with a file name it writes a sample to try in another program.
 - Hearing notes: `hear` in `editor.js` sounds what is written, and each new pitch of what is moved or dragged, with `Sound.tap` (real piano
   notes in `web/piano.mp3`, made by `scripts/piano-samples.sh`, CC BY: keep the credit). Silent during playback and recording.
   Never for a mere move of the pointer. `localStorage.hear` is "off" if the user switched it off; `tests/run.sh` does, as tests must make no sound.
@@ -130,10 +133,11 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Harmony: `Harmony.analyze` finds keys and chords together, as the best path through (key, chord)
   over the beats, from every pitched track whatever is shown. Then `settle` puts visits to another key
   back into the one around them unless they last three bars and have a cadence; chords before them that
-  fit the old key don't count, and a piece that opens on the tonic of its second key needs six. `steps` is the same a
+  fit the old key don't count, and a piece that opens on the tonic of its second key needs six. Besides major and minor it
+  knows four modes (`MODES`), with chords at home and leading chords (`LEADS`) of their own; notes outside the scale tell them apart. Numerals keep the usual names: ♭VII in mixolydian, ♭II in phrygian. `steps` is the same a
   little at a time. The format of the result is at the top of `harmony.js`; anything that needs chords uses
   that result (`Numerals.found` in the page). `tests/harmony.js` checks it. `COST` was tuned on eight Bach
-  chorales with published analyses; on nine others about 90% of roots and 66% of keys agreed.
+  chorales with published analyses; on nine others about 90% of roots and 67% of keys agreed.
 - Harmony bar: `numerals.js` draws it in `#harmony`, pinned under the ribbon, or in pages as a strip over
   each line, for which `makeRoom` moves the lines apart in the finished SVG. Colors are by role: blue
   tonic, green subdominant, purple dominant, as pale tints; orange and red are kept for dissonances. What the user
@@ -293,8 +297,9 @@ Staccato is `.`, not `!staccato!`. Write long rests as separate full-measure res
 - **Don't open windows on the user's screen.** They interrupt the user's other work. Tests
   and `--picture` run hidden and take no focus. Leave `cargo run`, `--open`, `SHOW=1` and
   the VS Code launch setups to the user unless they ask.
-- **Never write score data to disk.** The user asked for this explicitly. The one exception, also the user's choice, is ideas
-  on the board, with their recordings (`src/ideas.rs`). Never add to them by themselves, without the user's click.
+- **Never write score data to disk.** The user asked for this explicitly. There are two exceptions. One, the user's choice, is ideas
+  on the board, with their recordings (`src/ideas.rs`). Never add to them by themselves, without the user's click. The other is Export, which
+  the user asked about: it writes only when the user starts it and picks the place, each time. Keep no copy and don't remember the place.
 - Never test against the user's open project, scripts folder or clipboard. Debug builds
   read `RAVEL_*` overrides (`src/config.rs`); `tests/run.sh` sets them all.
 - Never quit Instrument X except when the user clicks Relaunch; use the polite quit so
@@ -317,7 +322,8 @@ Not yet confirmed in the real Instrument X:
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
 - recording a piano with a real microphone, tapping the beats, and Fix delay, all tried only in Chromium with made-up takes. The user has reported a delay after recording on the Mac, so the microphone itself seems to work, in
-  `Ravel.app` (`cargo run` has no usage text)
+  `Ravel.app`. Debug builds carry `assets/source-Info.plist` inside, so that `cargo run` has a microphone too; that is untried on a Mac
+- the window of Export that asks where to save (compiled for both systems, never opened)
 - directions for an idea, and how well Claude orchestrates one
 - ideas: the folder, sound in the web view, and whether laid ideas are saved with the project
 - Claude adding and naming instruments, changing settings and chords, and working on the board of ideas
