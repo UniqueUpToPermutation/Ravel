@@ -118,7 +118,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Other readings: `others` in the answer of `Rhythm.write` prices what a sung note may have been instead (another name, one with its neighbor, two, another place) as `decode` does. A click on any note
   of a draft (`look`, `ask` in `listen.js`) offers them, each with the notes around it, beside the user's own voice there. `Editor.redraft` puts one in, as one step. A piano take has only semitones and octaves.
   `guessed` in the file of Save audio has what Ravel wrote, and `written` what the user made of it: together the only reference for real singing.
-- A take has one place, `take.at`, for its notes and its recording alike, by request; `#tape` shows it and can be dragged to hear any place (`scrub`).
+- Every recording that can be heard has the strip of `tape.js`, by request, to see it and drag to any place: a take (also one without notes), and an idea, on its chosen card and when opened (`reelOf` in `ideas.js`).
+  A take has one place, `own().at`, for its notes and its recording alike. In an opened idea the strip and the playhead show the same place (`Sketch.follow`, `Ideas.place`), through its `beats`, or
+  `along` for one sung with a click; older ones without either have only the strip. `tests/drivers/scrub.js` tries it.
 - Real singing (three takes by the user, 2027-01-02, which must stay out of the repository): `pitch.js` followed the voice well, and what went wrong came after it. So `Rhythm.write`
   takes short slides and sags for a part of the note beside them (`slides`, odds fitted to 40 songs; needs `dip` from `pitch.js`), takes the key from what was sung and lets that of the piece
   only tip the scales (`tuning`), follows a voice that drifts, and wants a reason for 16ths and triplets (`FINER`, `THIRDS`). With a microphone that is new, `fresh`, it looks for lateness further off.

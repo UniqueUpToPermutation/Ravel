@@ -35,11 +35,13 @@ const Sound = (() => {
   }
 
   // Plays a recording, given as a Blob. The browser reads it on the way, as half an hour would fill the memory at once.
-  async function playFile(blob, ended = () => {}) {
+  // It begins "from" seconds on, and "place" says where it is.
+  async function playFile(blob, ended = () => {}, from = 0) {
     stop();
     const url = URL.createObjectURL(blob), player = Devices.player(url), done = () => { URL.revokeObjectURL(url); ended(); };
     begin(() => player.pause(), null, done);
-    const mine = playing;
+    const mine = playing; mine.player = player;
+    if (from) player.currentTime = from;
     player.onended = () => { if (playing === mine) stop(); };
     try { await player.play(); } catch (e) { if (playing === mine) { playing = null; URL.revokeObjectURL(url); throw e; } }
   }
@@ -101,5 +103,5 @@ const Sound = (() => {
     for (const [, d] of notes.flatMap(n => [[n[0], 1], [n[1], -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1])) top = Math.max(top, now += d);
     return top;
   }
-  return { play, playFile, tap, warm, stop, get on() { return !!playing; } };
+  return { get place() { return playing && playing.player ? playing.player.currentTime : null; }, play, playFile, tap, warm, stop, get on() { return !!playing; } };
 })();

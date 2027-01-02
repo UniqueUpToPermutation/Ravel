@@ -1,0 +1,25 @@
+yes a take has its strip, with a line of help until it was used once
+time: 0:00 / 0:06
+yes it shows the sound
+dragged: 0:03 / 0:06
+yes the help is gone
+yes heard from there
+yes held, it is quiet
+yes let go, it goes on
+End: 0:06 / 0:06
+idea: {"ticks":[0,9600],"seconds":[1.1,11.1]}
+yes a chosen card has the strip
+dragged: 0:04 / 0:08
+yes and the card stays where it is
+yes played from there
+yes held, it is quiet
+yes let go, it goes on
+yes stopped
+yes open, it has the strip over its notes
+yes where it was left on the card
+dragged: 0:05 / 0:08, the playhead is at beat 4.00
+yes the playhead follows the recording
+yes Space stops it
+the playhead moved to beat 2: 0:03 / 0:08
+yes without its recording it has no strip
+yes nothing went wrong
