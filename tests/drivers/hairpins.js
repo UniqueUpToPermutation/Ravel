@@ -11,5 +11,5 @@ const sel=(t,st,o)=>{e=at(t);clickAt((e.left+e.right)/2,Y(e,st),o)};
 sel(0,2);b("p");await settle();sel(2880,5);b("Staccato");b("f");await settle();sel(0,2);sel(2880,5,{shiftKey:true});b("Crescendo");await settle();show("cresc p-f");
 sel(3840,6);sel(4800,4,{shiftKey:true});b("Diminuendo");await settle();show("dim default");
 sel(5760,2);b("Swell");await settle();show("swell");document.getElementById("tab-notate").click();await shot("hp1");
-b("Half");await settle();key("5");await settle();show("shortened with swell");key("Delete");await settle();show("deleted");key("z",{metaKey:true});await settle();show("undone");key("z",{metaKey:true});await settle();key("z",{metaKey:true});await settle();show("swell undone");
+b("Half note");await settle();key("5");await settle();show("shortened with swell");key("Delete");await settle();show("deleted");key("z",{metaKey:true});await settle();show("undone");key("z",{metaKey:true});await settle();key("z",{metaKey:true});await settle();show("swell undone");
 say("ABC "+view.abc.split("\n").filter(l=>l[0]=="[").join(" "));say("notate "+document.getElementById("rib-notate").scrollWidth);say("done")})()})()
