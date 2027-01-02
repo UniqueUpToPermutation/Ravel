@@ -76,7 +76,7 @@
   /* Moved by dragging with the right button and zoomed with the wheel. */
   #desk { flex: 1; min-height: 0; overflow: hidden; }
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
-  .zooming :is(#overlay, #playhead, #names, .harmony), #harmony.zooming .harmony { visibility: hidden; }
+  .zooming :is(#overlay, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
 
   /* Keys and Roman numerals. Three colors say what a chord does in its key. */
   :root { --rest: light-dark(#cbe2fb, #1f3a57); --on-rest: light-dark(#1b4f86, #b5d8fb); --away: light-dark(#c6e9d3, #1b4231); --on-away: light-dark(#1c6a45, #a5e0bf);
@@ -114,6 +114,22 @@
   #reading .numeral { font: 600 16px/1 var(--serif); }
   #reading .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   #reading select { height: 29px; min-width: 0; } #reading div.row select:nth-child(2) { flex: 1; } #reading .row button { height: 29px; }
+
+  /* The harmony staves are on paper, like the score. Orange and red are for dissonances alone. */
+  #staves { flex: none; position: relative; z-index: 1; overflow: hidden; background: #fff; border-bottom: 1px solid var(--line); }
+  .staves { position: absolute; left: 0; top: 0; overflow: visible; fill: #16181d; --odd: #d9480f; --open: #c81e3a; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .staves .lines { stroke: #16181d; fill: none; }
+  .staves .head { cursor: pointer; } .staves .touch { fill: transparent; }
+  .staves .plain { fill: #9aa1ad; } .staves .odd { fill: var(--odd); } .staves .open { fill: var(--open); }
+  .staves ellipse { fill: none; stroke: var(--open); }
+  .staves .chosen { fill: #2557d6; }
+  .staves .arrows { pointer-events: none; fill: none; } .staves .shaft { stroke: var(--odd); } .staves .tip { fill: var(--odd); } .staves .halo { stroke: #fff; }
+  #staves .label { position: absolute; transform: translateY(-50%); padding: 1px 8px 1px 0; border-radius: 4px; background: #ffffffe6; color: #16181d; font: 14px/1.3 var(--serif); pointer-events: none; }
+  #staves .playing { position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: #c2410c; opacity: .45; pointer-events: none; }
+  #harmonytracks { inset: auto; max-height: 60vh; overflow: auto; } #harmonytracks label { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+  #dissonance { inset: auto; width: 250px; padding: 12px 14px; }
+  #dissonance h3 { margin: 0; font-size: 14px; } #dissonance p { margin: 2px 0 0; }
+  #dissonance .odd { color: light-dark(#c2410c, #ff9a62); font-weight: 600; } #dissonance .open { color: light-dark(#c81e3a, #ff8296); font-weight: 600; }
   main { width: 1120px; margin: 28px auto 80px; padding: 36px 40px 48px; background: #fff; color: #16181d;
     border-radius: 4px; box-shadow: 0 1px 2px #0000001f, 0 10px 34px #00000014; }
   main.panorama { max-width: none; margin: 28px 0; border-radius: 0; width: max-content; min-width: 100%; }
@@ -147,7 +163,7 @@
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
   #message:empty { display: none; }
   @media (max-width: 800px) { main { margin-top: 12px; } }
-  @media print { #top, #harmony, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
+  @media print { #top, #harmony, #staves, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
     #desk { overflow: visible; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>
@@ -191,8 +207,15 @@
       <label><input type="checkbox" id="dynamics" checked> Dynamics</label>
       <label><input type="checkbox" id="lyrics"> Lyrics</label>
       <label><input type="checkbox" id="follow" checked> Follow playback</label>
-      <label title="Keys and Roman numerals above the score"><input type="checkbox" id="harmonybar"> Harmony</label>
     </div><div class="title">Show</div></div>
+    <div class="group"><div class="items grid three">
+      <label title="Keys and Roman numerals above the score"><input type="checkbox" id="harmonybar"> Roman numerals</label>
+      <label title="All tracks together on two staves above the score, each chord written once (H)"><input type="checkbox" id="staveson"> Harmony staves</label>
+      <label title="On the harmony staves, also show chord notes each time they are played"><input type="checkbox" id="everynote"> Every note</label>
+      <label title="On the harmony staves, show the notes outside the chord, and sevenths"><input type="checkbox" id="dissonances" checked> Dissonances</label>
+      <label title="Arrows from each dissonance to where it resolves"><input type="checkbox" id="resolutions" checked> Resolutions</label>
+      <button id="choosetracks" popovertarget="harmonytracks" title="Choose which tracks the harmony staves combine">Tracks…</button>
+    </div><div class="title">Harmony</div></div>
   </div>
 </div>
 <div id="help" popover>
@@ -219,6 +242,7 @@
     <dt>Cmd+Z</dt><dd>Undo; add Shift to redo</dd>
     <dt>Space</dt><dd>Play from the playhead, or stop</dd>
     <dt>P</dt><dd>Play from the selection</dd>
+    <dt>H</dt><dd>Show or hide the harmony staves</dd>
     <dt>Right-click</dt><dd>Play from that bar</dd>
     <dt>Right-drag</dt><dd>Move around the score</dd>
     <dt>Scroll wheel</dt><dd>Zoom in or out at the pointer</dd>
@@ -227,6 +251,9 @@
 </div>
 <div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button></div>
 <div id="harmony" role="group" aria-label="Harmony"></div>
+<div id="staves" hidden></div>
+<div id="dissonance" popover role="dialog" aria-label="Dissonance"></div>
+<div id="harmonytracks" popover role="dialog" aria-label="Tracks on the harmony staves"></div>
 <div id="reading" popover role="dialog" aria-label="Chord"></div>
 <div id="desk">
 <main>
@@ -244,9 +271,11 @@
 <script src="transport.js"></script>
 <script src="score.js"></script>
 <script src="harmony.js"></script>
+<script src="reduction.js"></script>
 <script src="settings.js"></script>
 <script src="editor.js"></script>
 <script src="numerals.js"></script>
+<script src="staves.js"></script>
 <script>
 document.querySelectorAll("#help dt").forEach(d => d.textContent = Editor.keyName(d.textContent));
 const $ = id => document.getElementById(id);
@@ -318,7 +347,7 @@ function render() {
   $("harmony").hidden = !harmony || !panorama;
   main.classList.toggle("panorama", panorama);
   showZoom();
-  const key = [panorama, harmony && !panorama, view.abc].join();
+  const key = [panorama, !panorama && [harmony, Staves.units()], view.abc].join();
   if (key !== lastAbc) {
     lastAbc = key; lit = "";
     visual = ABCJS.renderAbc("paper", view.abc, { add_classes: true, afterParsing: tune => Score.setStems(tune, view), staffwidth: panorama ? Math.round(view.width) : 1000,
@@ -328,7 +357,7 @@ function render() {
         ...(panorama ? { sysstaffsep: 12, topmargin: 0, bottommargin: 0 } : {}) } })[0];
     const svg = $("paper").querySelector("svg");
     spreadMarks();
-    if (harmony && !panorama) Numerals.makeRoom(svg);
+    if (!panorama) Numerals.makeRoom(svg);
     natural = null;
     if (panorama) {
       natural = { w: parseFloat(svg.getAttribute("width")), h: parseFloat(svg.getAttribute("height")) };
@@ -356,7 +385,7 @@ function showEmpty(choice) {
   $("silent").querySelector("h2").textContent = !meta.tracks.length ? "This project has no tracks yet" : several ? "This track has no notes yet" : "This project has no notes yet";
   $("silent").querySelector("p").textContent = !meta.tracks.length ? "Add a track in Instrument X, and it will appear here."
     : "Click Edit to write some here, or add them in Instrument X." + (several ? " To see the other tracks, choose All tracks." : "");
-  $("harmony").hidden = true;
+  $("harmony").hidden = $("staves").hidden = true;
   Editor.moved(); Editor.draw(); Numerals.update(); showPosition();
 }
 
@@ -403,7 +432,8 @@ function resizePaper() {
   const main = document.querySelector("main"), fixed = printing ? 1 : zoomSetting();
   if (natural) {
     // Shrink until every staff fits, but not past the point of being readable.
-    scale = fixed === "fit" ? Math.max(0.3, Math.min(1, (desk.clientHeight - 70) / natural.h)) : +fixed;
+    scale = fixed === "fit" ? Math.max(0.3, Math.min(1, Staves.fit(natural.h, desk.clientHeight + ($("staves").offsetHeight || 0) - 70))) : +fixed;
+    Staves.resize(scale);
     const size = { width: natural.w * scale + "px", height: natural.h * scale + "px" };
     const svg = $("paper").querySelector("svg");
     svg.setAttribute("width", natural.w * scale); svg.setAttribute("height", natural.h * scale);
@@ -411,6 +441,7 @@ function resizePaper() {
     main.style.width = "";
   } else {
     scale = fixed === "fit" ? Math.min(1, desk.clientWidth / 1120) : +fixed;
+    $("staves").hidden = true;
     main.style.width = printing ? "" : 1120 * scale + "px";
     Object.assign($("paper").style, { width: "100%", height: "" });
   }
@@ -440,10 +471,10 @@ function zoomTo(value, x, y) {
   desk.scrollLeft += b.left + fx * b.width - x;
   desk.scrollTop += b.top + fy * b.height - y;
   showZoom();
-  Numerals.close();
-  stage.classList.add("zooming"); $("harmony").classList.add("zooming"); // markers are placed again once it settles
+  Numerals.close(); Staves.close();
+  stage.classList.add("zooming"); $("harmony").classList.add("zooming"); $("staves").classList.add("zooming"); // markers are placed again once it settles
   clearTimeout(settling);
-  settling = setTimeout(() => { stage.classList.remove("zooming"); $("harmony").classList.remove("zooming"); Editor.draw(); Numerals.draw(); showPosition(); }, 100);
+  settling = setTimeout(() => { stage.classList.remove("zooming"); $("harmony").classList.remove("zooming"); $("staves").classList.remove("zooming"); Editor.draw(); Numerals.draw(); showPosition(); }, 100);
 }
 const zoomBy = (factor, x, y) => zoomTo(String(Math.round(Math.max(0.2, Math.min(4, scale * factor)) * 1000) / 1000), x, y);
 
@@ -531,10 +562,14 @@ $("zoom").addEventListener("change", () => {
 desk.addEventListener("scroll", () => {
   document.querySelector("main").classList.toggle("scrolled", desk.scrollLeft > 90);
   $("names").style.left = desk.scrollLeft - 32 + "px";
-  Numerals.close(); Numerals.follow();
+  Numerals.close(); Numerals.follow(); Staves.close(); Staves.follow();
 });
 $("panorama").checked = localStorage.layout !== "pages";
 $("pages").checked = !$("panorama").checked;
+addEventListener("keydown", e => {
+  if (!/^[hH]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  e.preventDefault(); $("staveson").click();
+});
 ["panorama", "pages"].forEach(id => $(id).addEventListener("change", () => {
   localStorage.layout = $("pages").checked ? "pages" : "panorama";
   $(id).blur(); render();
@@ -561,6 +596,7 @@ function showPosition() {
   paper.classList.toggle("playing", playing);
   if (spot) Object.assign(line.style, { transform: `translateX(${spot.x}px)`, top: spot.top + "px", height: spot.bottom - spot.top + "px" });
   light(playing ? pos.m : null);
+  Staves.play(spot ? spot.x : null);
   Numerals.play(playing && spot ? clock ? clockAt(now) : pos.at : null);
   if (!playing) { strayed = false; frame = 0; return; }
   const since = frame ? Math.min(100, now - frame) : 0;

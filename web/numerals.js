@@ -30,7 +30,7 @@ const Numerals = (() => {
   // Looks at the notes again if anything changed, a little at a time so that
   // editing stays quick. What was found before stays until then.
   function update() {
-    if (!on() || !view) { job++; was = ""; if (!view) found = null; return draw(); }
+    if (!on() && !Staves.on() || !view) { job++; was = ""; if (!view) found = null; return draw(); }
     const all = meta.tracks.map((t, i) => ({ name: t.name, notes: tracks[i] || [] }));
     const options = { tracks: all, meters: meta.meters, grid: +$("grid").value, triplets: $("triplets").checked,
       key: $("key").value !== "auto" ? +$("key").value : null, readings: Settings.readings() };
@@ -55,21 +55,26 @@ const Numerals = (() => {
   // Another project: nothing found in the last one applies to it.
   function opened() { job++; found = null; was = ""; close(); draw(); }
 
-  // For pages: moves the lines of music apart, so that each has a strip above its highest note.
+  // For pages: moves the lines of music apart, so that each has a strip
+  // and the harmony staves above its highest note.
   const ROOM = 64;
   let tops = [];
   function makeRoom(svg) {
     const lines = [...svg.querySelectorAll(".abcjs-staff-wrapper")], boxes = lines.map(g => g.getBBox());
-    lines.forEach((g, i) => g.setAttribute("transform", `translate(0 ${(i + 1) * ROOM})`));
-    tops = boxes.map((b, i) => b.y + i * ROOM);
-    const [x, y, w, h] = svg.getAttribute("viewBox").split(" ").map(Number), taller = h + lines.length * ROOM;
+    const room = (on() ? ROOM : 0) + Staves.units();
+    if (!room) return;
+    lines.forEach((g, i) => g.setAttribute("transform", `translate(0 ${(i + 1) * room})`));
+    tops = boxes.map((b, i) => b.y + i * room);
+    const [x, y, w, h] = svg.getAttribute("viewBox").split(" ").map(Number), taller = h + lines.length * room;
     svg.setAttribute("viewBox", [x, y, w, taller].join(" "));
     svg.parentNode.style.paddingBottom = taller / w * 100 + "%"; // abcjs keeps the shape of the page this way
   }
 
   const shown = () => on() && view && found && found.chords.length;
 
-  function draw() {
+  function draw() { drawBar(); Staves.draw(); }
+
+  function drawBar() {
     stage.querySelectorAll(".harmony").forEach(e => e.remove());
     const pinned = view && $("panorama").checked && !printing;
     bar.replaceChildren();
@@ -229,5 +234,9 @@ const Numerals = (() => {
   const cut = (kind, from, to) => Settings.readings().flatMap(r => !kind(r) || r.to <= from || r.from >= to ? [r]
     : r.mode ? [{ ...r, to: from }, { ...r, from: to }].filter(x => x.from < x.to) : []);
 
-  return { update, draw, makeRoom, opened, follow, play, close, get found() { return found; } };
+  // For the staves below the bar: where theirs begin on each line of a page, and a chord in words.
+  const topOf = n => tops[n] + (on() ? ROOM : 0);
+  const nameOf = i => { const c = found && found.chords[i]; return c && c.root !== null ? pitchName(c.root, found.keys[c.key].sharps) + " " + QUALITY[c.quality][1] + " (" + c.numeral.base + (c.numeral.of ? "/" + c.numeral.of : "") + ")" : ""; };
+
+  return { xOf, topOf, nameOf, update, draw, makeRoom, opened, follow, play, close, get found() { return found; } };
 })();

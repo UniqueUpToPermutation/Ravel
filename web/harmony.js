@@ -319,5 +319,5 @@
   }
 
   // steps does the same as analyze a little at a time, for a page that must stay quick.
-  root.Harmony = { analyze, steps, sum, numeral, QUALITIES, relation };
+  root.Harmony = { analyze, steps, sum, numeral, pitched, QUALITIES, relation };
 })(typeof module === "object" ? module.exports : window);

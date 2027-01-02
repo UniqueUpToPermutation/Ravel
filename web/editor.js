@@ -855,6 +855,7 @@ const Editor = (() => {
     refresh();
     if (S.mark && !picked()) S.mark = null; // it was removed in Instrument X
     buttons();
+    document.dispatchEvent(new Event("selection"));
     if (!S.on || !view) return;
     const put = (cls, css) => { const d = document.createElement("div"); d.className = cls; Object.assign(d.style, css); over.append(d); return d; };
     if (S.bar) for (const system of new Set(layout.map(e => e.system))) {
@@ -1290,5 +1291,21 @@ const Editor = (() => {
   // For each line of music: its times, its edges and where its moments lie.
   const lines = () => { refresh(); return timeline; };
 
-  return { get on() { return S.on; }, keyName, draw, lines, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, opened, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
+  // Selects notes, given as { track, raw }, on behalf of something beside the score.
+  function select(list) {
+    if (!view) return;
+    const here = list.filter(o => view.voices.some(v => v.tracks.includes(o.track)));
+    if (!here.length) return;
+    if (!S.on) toggle();
+    if (!S.on) return;
+    message(""); plain(); S.input = false;
+    choose(here);
+    const e = layout.find(e => trackOf(view.voices[e.voice], e.layer) === here[0].track && e.notes.some(n => same(n.raw, here[0].raw)));
+    if (e) { S.caret = { voice: e.voice, t: e.a }; S.layer = e.layer; }
+    draw();
+    const mark = el("paper").querySelector(".chosen");
+    if (mark) reveal(mark);
+  }
+
+  return { get on() { return S.on; }, keyName, draw, lines, select, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, opened, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
 })();

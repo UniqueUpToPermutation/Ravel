@@ -40,7 +40,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   something meanwhile. It refuses to send if it can't save the contents.
 - `web/`: `transport.js` (IPC), `settings.js` (what a piece remembers), `score.js` (notes to ABC notation, pure, also loads in
   Node), `harmony.js` (keys and chords, pure, also loads in Node), `editor.js` (selection, input, undo),
-  `numerals.js` (the harmony bar), `index.html` (ribbon, layout, playhead,
+  `numerals.js` (the harmony bar), `reduction.js` (chords and dissonances for the harmony staves, pure, also loads in
+  Node), `staves.js` (draws those staves), `index.html` (ribbon, layout, playhead,
   navigation).
   There is no web server; files are compiled in, so rebuild after changing them.
 
@@ -86,6 +87,13 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   each line, for which `makeRoom` moves the lines apart in the finished SVG. Colors are by role: blue
   tonic, green subdominant, purple dominant, as pale tints; orange and red are kept for dissonances. What the user
   corrects is `readings` in the piece's settings, with a checksum that shows when the notes changed.
+- Harmony staves: `Reduction.reduce` takes the chords from `Harmony` and gives each chord's pitches once, and the
+  dissonances: notes outside the chord, and sevenths. Each is followed in its own track to where it resolves, or to
+  another track that takes over at the same moment (a dashed arrow). `tests/reduction.js` has a passage for each kind.
+  `staves.js` draws its own SVG, with glyphs taken from abcjs, at the times and places of `Editor.lines()`, so it never
+  touches the score's layout. In panorama it is pinned in `#staves` and as large as the score; `Staves.fit` finds
+  the zoom at which both fit. In pages `Numerals.makeRoom` leaves room for it. Arrows stop beside notes, never on them.
+  A selection reaches it as the `selection` event; `Editor.select` goes the other way.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.

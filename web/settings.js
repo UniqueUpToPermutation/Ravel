@@ -3,9 +3,9 @@
 // keeps it wherever that host can; here it arrives with "meta" and leaves as a
 // "settings" edit. Only settings belong in it, never notes.
 //
-//   piece  { v: 1, id, key: sharps or -flats, shortest: 8 | 16 | 32, triplets, combine, show: { dynamics, lyrics, harmony },
+//   piece  { v: 1, id, key: sharps or -flats, shortest: 8 | 16 | 32, triplets, combine, show: { dynamics, lyrics, harmony, staves, dissonances, resolutions, everyNote },
 //            readings: [{ from, to, ... }] the chords and keys the user chose; see harmony.js }
-//   track  { id, staves: ["treble"] or ["treble", "bass"] }
+//   track  { id, staves: ["treble"] or ["treble", "bass"], apart: true if it is left out of the harmony staves }
 //
 // A missing field means "decide for me". Fields this version doesn't know are kept.
 // Ids are made when something is first saved, so looking at a score never changes it.
@@ -21,11 +21,15 @@ const Settings = (() => {
     dynamics: shown("dynamics"),
     combine: { usual: true, get: d => d.combine, put: (d, v) => d.combine = v },
     lyrics: { ...shown("lyrics"), usual: false },
-    harmonybar: { ...shown("harmony"), usual: false }
+    harmonybar: { ...shown("harmony"), usual: false },
+    staveson: { ...shown("staves"), usual: false },
+    dissonances: shown("dissonances"),
+    resolutions: shown("resolutions"),
+    everynote: { ...shown("everyNote"), usual: false }
   };
 
   let host = null;                                  // the last "meta"
-  let mine = { piece: {}, clefs: {}, ids: {} };     // changes the host hasn't confirmed
+  let mine = { piece: {}, clefs: {}, apart: {}, ids: {} };     // changes the host hasn't confirmed
   let waiting = false;                              // some couldn't be sent yet
 
   const newer = () => !!(host && host.settings && host.settings.v > VERSION);
@@ -43,6 +47,9 @@ const Settings = (() => {
   };
   const value = id => id in mine.piece ? mine.piece[id] : saved(id);
   const clef = i => mine.clefs[i] || savedClef(i);
+
+  // Whether a track is left out of the harmony staves.
+  const savedApart = i => track(i).apart === true, apart = i => i in mine.apart ? mine.apart[i] : savedApart(i);
 
   // The clef of a staff that these tracks share.
   const clefOf = list => list.map(clef).find(c => c !== "auto") || "auto";
@@ -75,11 +82,12 @@ const Settings = (() => {
 
   function receive(meta) {
     const before = host ? host.tracks.map((t, i) => clef(i)) : [], names = m => m.tracks.map(t => t.name).join("\n");
-    if (host && host.file !== meta.file) { mine = { piece: {}, clefs: {}, ids: {} }; waiting = false; }
-    else if (host && names(host) !== names(meta)) { mine.clefs = {}; mine.ids = {}; }
+    if (host && host.file !== meta.file) { mine = { piece: {}, clefs: {}, apart: {}, ids: {} }; waiting = false; }
+    else if (host && names(host) !== names(meta)) { mine.clefs = {}; mine.apart = {}; mine.ids = {}; }
     host = meta;
     for (const id in mine.piece) if (mine.piece[id] === saved(id)) delete mine.piece[id];
     for (const i in mine.clefs) if (mine.clefs[i] === savedClef(i)) delete mine.clefs[i];
+    for (const i in mine.apart) if (mine.apart[i] === savedApart(i)) delete mine.apart[i];
     if (mine.readings && sorted(mine.readings) === sorted(savedReadings())) delete mine.readings;
     const changed = meta.tracks.map((t, i) => i).filter(i => before[i] !== undefined && before[i] !== clef(i));
     if (changed.length) Editor.reclef(changed);
@@ -97,6 +105,11 @@ const Settings = (() => {
     for (const i of tracks) mine.clefs[i] = v;
     Editor.reclef(tracks);
     show(); save();
+  }
+
+  function setApart(i, v) {
+    mine.apart[i] = v;
+    save();
   }
 
   const makeId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -118,10 +131,11 @@ const Settings = (() => {
       // Duplicating a track copies its id with it, so the copy gets a new one.
       const old = track(i), id = idFor(i, seen.has(old.id) ? null : old.id);
       seen.add(id);
-      if (id === old.id && !(i in mine.clefs)) return;
+      if (id === old.id && !(i in mine.clefs) && !(i in mine.apart)) return;
       const settings = { ...old, id };
       if (mine.clefs[i] === "auto") delete settings.staves;
       else if (mine.clefs[i]) settings.staves = STAVES[mine.clefs[i]] || [mine.clefs[i]];
+      if (i in mine.apart) { if (mine.apart[i]) settings.apart = true; else delete settings.apart; }
       tracks.push({ i, was: old.id || null, settings });
     });
     Editor.save([{ k: "settings", was: piece().id || null, piece: doc, tracks }]);
@@ -130,5 +144,5 @@ const Settings = (() => {
   // Editing was allowed after all.
   function retry() { if (waiting && host && !Editor.blocked()) save(); }
 
-  return { receive, show, change, changeClef, clef, clefOf, readings, changeReadings, retry, piece: Object.keys(PIECE), field };
+  return { receive, show, change, changeClef, clef, clefOf, apart, setApart, readings, changeReadings, retry, piece: Object.keys(PIECE), field };
 })();

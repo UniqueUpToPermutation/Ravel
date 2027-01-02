@@ -40,8 +40,12 @@ written on two staves, the higher pair on top.
 
 ### See the harmony
 
-Tick **Harmony** in the View tab for a bar of Roman numerals over the score, colored by what each chord
+Tick **Roman numerals** in the View tab for a bar of Roman numerals over the score, colored by what each chord
 does in its key. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to choose another reading.
+
+Tick **Harmony staves**, or press H, for two staves above the score with every instrument reduced to its chords.
+Dissonances are orange, with an arrow to the note they resolve to. Those that don't resolve are red. Click one to
+see what it is and who plays it.
 
 ### Play from any bar
 
