@@ -7,7 +7,7 @@ Added Flute, Violin II, and Cello. Violin is now Violin I. Violin II has the sou
 
 Tracks:
 3. Flute: no notes, no sound chosen yet
-1. Violin I: 8 notes, G4 to D5
+1. Violin I: 8 notes, G4 to D5, throughout
 4. Violin II: no notes
 5. Cello: no notes, no sound chosen yet
 2. Line: no notes
@@ -32,7 +32,7 @@ Renamed Line to Oboe. Its sound stays as it was.
 
 Tracks:
 2. Oboe: no notes
-1. Violin: 8 notes, G4 to D5
+1. Violin: 8 notes, G4 to D5, throughout
 Track numbers may differ from before, and bars must be read again before you write over notes.
   [Violin, Oboe] strip: Claude renamed Line to Oboe, play button hidden, steps {"undo":1,"redo":0}
   [Violin, Line] strip: hidden, play button hidden, steps {"undo":0,"redo":1}
@@ -70,7 +70,7 @@ Added Flute.
 Tracks:
 3. Flute: no notes, no sound chosen yet
 1. Oboe: no notes
-2. Violin: 8 notes, G4 to D5
+2. Violin: 8 notes, G4 to D5, throughout
 Track numbers may differ from before, and bars must be read again before you write over notes.
 Flute can't be heard until the user chooses the sound in Instrument X, as Ravel has no way to do that. choose_sound opens the track there.
 

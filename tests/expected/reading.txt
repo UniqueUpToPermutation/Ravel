@@ -1,0 +1,136 @@
+
+> look_at_piece {}
+Title: Read
+Tempo: 60 at the start
+Meter: 4/4
+Key signature: C major or its relative minor, chosen by the user
+Length: 24 bars
+
+Tracks:
+1. Flute: 48 notes, C5 to G#5, throughout
+3. Horn: 5 notes, F4 to F4, bars 3 to 6, bars 17 to 18
+2. Piano: 192 notes, C3 to C4, throughout
+
+Selected in Ravel: nothing
+Playhead: bar 1
+
+> look_at_piece {}
+Title: Read
+Tempo: 60 at the start
+Meter: 4/4
+Key signature: C major or its relative minor, chosen by the user
+Length: 24 bars
+
+Tracks:
+1. Flute: 48 notes, C5 to G#5, throughout
+3. Horn: 5 notes, F4 to F4, bars 3 to 6, bars 17 to 18
+2. Piano: 192 notes, C3 to C4, throughout
+
+Selected in Ravel: bars 2 to 3 of 1. Flute
+These bars, as read_music gives them:
+Tracks: 1. Flute
+A track that isn't listed in a bar is silent there.
+
+Bar 2 (4 quarters long)
+1: 1 C#5 2; 3 Eb5 2
+
+Bar 3
+1: 1 D5 2; 3 E5 2
+
+Playhead: bar 1
+
+> read_music {"from_bar":1,"to_bar":4}
+Tracks: 1. Flute, 3. Horn, 2. Piano
+A track that isn't listed in a bar is silent there.
+
+Bar 1 (4 quarters long)
+1: 1 C5 2 [p]; 3 D5 2
+2: 1 C3 0.5; 1.5 G3 0.5; 2 C4 0.5; 2.5 G3 0.5; 3 C3 0.5; 3.5 G3 0.5; 4 C4 0.5; 4.5 G3 0.5
+
+Bar 2
+1: 1 C#5 2; 3 Eb5 2
+2: as in bar 1
+
+Bar 3
+1: 1 D5 2; 3 E5 2
+3: 1 F4 4
+2: as in bar 1
+
+Bar 4
+1: 1 Eb5 2; 3 F5 2
+3: 1 F4 4
+2: as in bar 1
+
+This is reading N. Give it as "since" the next time you read.
+
+> read_music {"from_bar":1,"to_bar":4,"since":N}
+Tracks: 1. Flute, 3. Horn, 2. Piano
+Only what is new or has changed since that reading follows; all else is as you read it.
+
+Unchanged: bars 1 to 4
+
+This is reading N. Give it as "since" the next time you read.
+
+the user changes bar 2 of the flute, its dynamic, and empties bar 3 of the horn
+
+> read_music {"from_bar":1,"to_bar":6,"since":N}
+Tracks: 1. Flute, 3. Horn, 2. Piano
+Only what is new or has changed since that reading follows; all else is as you read it.
+
+Bar 2 (4 quarters long)
+1: 1 G#5 2 [f]; 3 Eb5 2
+
+Bar 3
+3: silent now
+
+Bar 5
+1: 1 E5 2; 3 F#5 2
+3: silent
+2: 1 C3 0.5; 1.5 G3 0.5; 2 C4 0.5; 2.5 G3 0.5; 3 C3 0.5; 3.5 G3 0.5; 4 C4 0.5; 4.5 G3 0.5
+
+Bar 6
+1: 1 C5 2; 3 G5 2
+3: 1 F4 4
+2: as in bar 5
+
+Unchanged: bar 1, bar 4
+
+This is reading N. Give it as "since" the next time you read.
+
+> read_music {"from_bar":1,"to_bar":2,"tracks":[1],"since":N}
+Tracks: 1. Flute
+Only what is new or has changed since that reading follows; all else is as you read it.
+
+Unchanged: bars 1 to 2
+
+This is reading N. Give it as "since" the next time you read.
+
+> read_music {"from_bar":2,"to_bar":2,"tracks":[1],"since":N}
+Ravel no longer knows that reading, so here is everything.
+Tracks: 1. Flute
+A track that isn't listed in a bar is silent there.
+
+Bar 2 (4 quarters long)
+1: 1 G#5 2 [f]; 3 Eb5 2
+
+This is reading N. Give it as "since" the next time you read.
+
+> read_music {"from_bar":7,"to_bar":14,"tracks":[3]}
+Tracks: 3. Horn
+A track that isn't listed in a bar is silent there.
+
+Bars 7 to 14 (4 quarters long)
+silent
+
+This is reading N. Give it as "since" the next time you read.
+
+may write over what it knows to be unchanged: true
+
+> read_music {"from_bar":1,"to_bar":24,"since":N}
+Tracks: 1. Flute, 3. Horn, 2. Piano
+Only what is new or has changed since that reading follows; all else is as you read it.
+
+Unchanged: bars 1 to 24
+
+This is reading N. Give it as "since" the next time you read.
+done

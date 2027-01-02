@@ -18,6 +18,8 @@ Bar 1 (4 quarters long)
 Bar 2
 1: 1 D5 0.5 [pizzicato]; 1.5 C5 0.5 [pizzicato]; 2 B4 1 [pizzicato]; 3 G4 2 [tenuto]
 
+This is reading N. Give it as "since" the next time you read.
+
 > the same again
 Nothing changed: the score is like that already.
 nothing lost true, marked 0, strip: hidden
