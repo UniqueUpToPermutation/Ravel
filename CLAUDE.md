@@ -131,9 +131,11 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Export (`musicxml.js`, pure, also loads in Node) writes MusicXML 4.0 from what `Score.toABC` lays out, with a part for each track, also those that
   share a staff. `exportScore` in `index.html` starts it and `src/export.rs` asks where to save. Basses are written an octave up with `<transpose>`.
   Chords and Roman numerals aren't in the file. `tests/musicxml.js` checks it; with a file name it writes a sample to try in another program.
-- Hearing notes: `hear` in `editor.js` sounds what is written, and each new pitch of what is moved or dragged, with `Sound.tap` (real piano
-  notes in `web/piano.mp3`, made by `scripts/piano-samples.sh`, CC BY: keep the credit). Silent during playback and recording.
+- Hearing notes: `hear` in `editor.js` sounds what is written, and each new pitch of what is moved or dragged, with `Sound.tap`. Silent during playback and recording.
   Never for a mere move of the pointer. `localStorage.hear` is "off" if the user switched it off; `tests/run.sh` does, as tests must make no sound.
+- The piano (`sound.js`) plays takes and ideas (`play`) and what is written (`tap`), from `web/piano.pack`: 30 notes at four loudnesses,
+  made by `scripts/piano-samples.py`, CC BY: keep the credit. Notes are decoded when needed, as all of them would fill 350 MB, so
+  `play` begins a moment later and its `begun` tells when. `read` looks for where each note begins.
 - Settings: key, shortest note, triplets and what's shown belong to the piece, clefs and
   staves to a track. The format (top of `settings.js`) is ours, versioned and the same for
   every host; the script in the host keeps it. Here that is script data on the project and

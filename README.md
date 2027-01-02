@@ -207,6 +207,6 @@ To block merging when a test fails, import `.github/protect-main.json` once unde
 ## Credits
 
 Notation is drawn by [abcjs](https://www.abcjs.net) (MIT; see [its license](web/abcjs-LICENSE.md)).
-The piano that sounds while you enter notes is from the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); see [what was changed](web/piano-LICENSE.md)).
+The piano that you hear while you enter notes, and when Ravel plays a take or an idea, is from the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); see [what was changed](web/piano-LICENSE.md)).
 Singing is heard by [SwiftF0](https://github.com/lars76/swift-f0) (MIT; see [its license](web/pitch-LICENSE.md)), and a piano by [Transkun](https://github.com/Yujia-Yan/Transkun) (MIT; see [its license](piano/Transkun-LICENSE.md)), on your computer.
 Ravel is an independent project, not made by Dreamtonics.
