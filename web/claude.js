@@ -116,7 +116,7 @@ const Claude = (() => {
     return "Done. The user can keep or undo it.";
   }
 
-  const more = Conducting({ Problem, piece, old, number, range, listed, plural, trackAt, nameOf, barsOf, barAt, bigEnough, split, bar, told, done, LONG, Q, harmony: args => TOOLS.read_harmony(args) });
+  const more = Conducting({ Problem, piece, old, number, range, listed, plural, trackAt, nameOf, barsOf, barAt, bigEnough, split, bar, pitch, told, done, LONG, Q, harmony: args => TOOLS.read_harmony(args) });
 
   const TOOLS = {
     ...more.tools,

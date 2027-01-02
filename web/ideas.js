@@ -4,7 +4,9 @@
 //   idea   { v: 1, id, name, made: ISO date, source: score | voice | piano, from: the piece it came from or "",
 //            notes: as in editor.js, from tick 0, meters: as in "meta", length: ticks, in whole bars, bpm, key: sharps or -flats,
 //            directions: [{ from, to, text }] for Claude, in ticks of the idea, used: [{ piece, bar }] where it lies over a score, recording: { type, seconds } if there is one,
-//            heard: what was recognized, in seconds, if it was recorded }
+//            heard: what was recognized, as [start, end, pitch, sure] in seconds of the recording, if it was recorded,
+//            free: true if it was played without a beat and has no bars yet; then 960 ticks are a second, and bpm is 60,
+//            beats: { ticks, seconds } where the user tapped them }
 //   board  { v: 1, places: { id: [x, y] }, texts: [{ id, kind: heading | note, text, x, y }] }
 //
 // Fields this version doesn't know are kept. Claude can read and change the board while its switch is on, as the user asked, but not the recordings.
@@ -46,8 +48,9 @@ const Ideas = (() => {
       .map(n => [n[0], n[1], n[2], typeof n[3] === "string" ? n[3] : "", Array.isArray(n[4]) ? n[4].filter(a => typeof a === "string") : [], -1, typeof n[6] === "number" ? n[6] : null, Array.isArray(n[7]) ? n[7] : null, n[8] ?? null, null]);
     if (!notes.length) return null;
     const meters = Array.isArray(i.meters) && i.meters.length && i.meters.every(m => Array.isArray(m) && m[1] > 0 && m[2] > 0) ? i.meters : [[0, 4, 4]], end = Math.max(...notes.map(n => n[1]));
-    return { ...i, name: typeof i.name === "string" && i.name || "Untitled", notes, meters, bpm: i.bpm > 0 ? i.bpm : 90, key: Number.isInteger(i.key) && Math.abs(i.key) <= 7 ? i.key : Score.detectKey(notes),
-      length: Math.max(i.length || 0, Score.buildMeasures(meters, end - 1).pop().end), used: Array.isArray(i.used) ? i.used : [], directions: (Array.isArray(i.directions) ? i.directions : []).filter(d => d && typeof d.text === "string" && d.text && d.from >= 0 && d.to > d.from), made: typeof i.made === "string" ? i.made : "", source: ICONS[i.source] ? i.source : "score" };
+    const free = i.free === true;
+    return { ...i, ...(free ? { free } : {}), name: typeof i.name === "string" && i.name || "Untitled", notes, meters, bpm: free ? 60 : i.bpm > 0 ? i.bpm : 90, key: Number.isInteger(i.key) && Math.abs(i.key) <= 7 ? i.key : Score.detectKey(notes),
+      length: free ? end : Math.max(i.length || 0, Score.buildMeasures(meters, end - 1).pop().end), used: Array.isArray(i.used) ? i.used : [], directions: (Array.isArray(i.directions) ? i.directions : []).filter(d => d && typeof d.text === "string" && d.text && d.from >= 0 && d.to > d.from), made: typeof i.made === "string" ? i.made : "", source: ICONS[i.source] ? i.source : "score" };
   }
 
   // Something about the ideas is different, here and perhaps over the score.
@@ -106,24 +109,88 @@ const Ideas = (() => {
     return known.size ? keepBars([...known.values()], from, to, bars => ({ name: name || (who ? who + bars : bars[0].toUpperCase() + bars.slice(1)), source: "score", bpm: meta.bpm }), false) : null;
   }
 
+  const metersHere = () => meta ? meta.meters : [[0, 4, 4]];
   // Keeps notes of this piece that lie in whole bars, counted from the first of them. "more" gets the bars in words.
   function keepBars(notes, from, to, more, aloud = true) {
-    const ms = Score.buildMeasures(meta.meters, to - 1), first = ms.findIndex(m => m.start === from), last = ms.length - 1;
+    const ms = Score.buildMeasures(metersHere(), to - 1), first = ms.findIndex(m => m.start === from), last = ms.length - 1;
     const made = notes.sort((a, b) => a[0] - b[0] || a[2] - b[2]).map(n => [n[0] - from, Math.min(n[1], to) - from, n[2], "", n[4], -1, n[6], n[7], n[8], null]);
     const meters = [];
     for (let k = first; k <= last; k++) { const m = ms[k], was = meters[meters.length - 1]; if (!was || was[1] !== m.num || was[2] !== m.den) meters.push([k - first, m.num, m.den]); }
     return keep({ notes: made, meters, length: to - from, key: view ? view.key : undefined, ...more(first === last ? `bar ${first + 1}` : `bars ${first + 1}–${last + 1}`) })
-      .then(idea => { if (idea && aloud) say(`Kept “${idea.name}” on the board of ideas.`, "Show it", () => open(true)); return idea; });
+      .then(idea => { if (idea && aloud) tell(idea); return idea; });
+  }
+
+  function tell(idea) {
+    const text = `Kept “${idea.name}” on the board of ideas.` + (idea.free ? " Tap its beats there to get sheet music." : "");
+    if (room.hidden || opened) return say(text, "Show it", () => open(true));
+    say(text, "Open", () => open(true, idea.id));
+    board.querySelector(".chosen")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   // A take that was sung or played. "take" is as in listen.js, and "notes" are those of its draft. Its sound is kept with it, as the user chose.
   function keepTake(notes, take) {
-    const a = Math.min(...notes.map(n => n[0])), b = Math.max(...notes.map(n => n[0])), ms = Score.buildMeasures(meta.meters, b + 1);
     const source = take.source === "piano" ? "piano" : "voice", count = list.filter(i => i.source === source).length + 1, second = t => Math.round(t * 1000) / 1000;
-    return keepBars(notes, ms.find(m => a < m.end).start, ms[ms.length - 1].end, () => ({ name: (source === "piano" ? "Piano idea " : "Sung idea ") + count, source, bpm: Math.round(take.perSecond / 16),
+    const about = { name: (source === "piano" ? "Piano idea " : "Sung idea ") + count, source,
       heard: take.notes.map(n => [second(n.start - take.offset), second(n.end - take.offset), second(n.pitch), n.sure]), // from the start of the recording
-      ...(take.sound ? { recording: { data: wave(take.sound, take.rate), type: "audio/wav", seconds: take.sound.length / take.rate } } : {}) }));
+      ...(take.sound ? { recording: { data: wave(take.sound, take.rate), type: "audio/wav", seconds: take.sound.length / take.rate } } : {}) };
+    if (take.free && !take.beats) return keep({ ...about, free: true, notes: loose(about.heard) }).then(idea => { if (idea) tell(idea); return idea; });
+    const a = Math.min(...notes.map(n => n[0])), b = Math.max(...notes.map(n => n[0])), ms = Score.buildMeasures(metersHere(), b + 1), from = ms.find(m => a < m.end).start;
+    return keepBars(notes, from, ms[ms.length - 1].end, () => ({ ...about, bpm: Math.round(take.perSecond / 16), ...(take.beats ? { beats: { ticks: take.beats.ticks.map(t => t - from), seconds: take.beats.seconds.map(s => second(s - take.offset)) } } : {}) }));
   }
+  // What was heard, without a beat: 960 ticks for each second, from the first note on.
+  function loose(heard) {
+    const first = heard.reduce((a, n) => Math.min(a, n[0]), Infinity), at = s => Math.round((s - first) * 960);
+    return heard.map(([start, end, pitch]) => [at(start), Math.max(at(start) + 1, at(end)), Math.round(pitch), "", [], -1, null, null, null, null]).sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+  }
+
+  // ---- Beats for what was played freely ----
+
+  // All that depends on where its beats are, as one value, so that it can go back.
+  const TIMED = ["free", "notes", "meters", "length", "bpm", "key", "beats"];
+  const timing = id => { const idea = get(id); return idea ? JSON.stringify(TIMED.map(k => idea[k] ?? null)) : null; };
+  function setTiming(id, was) {
+    const idea = get(id);
+    JSON.parse(was).forEach((v, k) => { if (v === null) delete idea[TIMED[k]]; else idea[TIMED[k]] = v; });
+    changed();
+    return save(idea);
+  }
+  const canTime = idea => Array.isArray(idea.heard) && idea.heard.length > 0 && !!(idea.free || idea.beats);
+  const heardIn = idea => idea.heard.map(([start, end, pitch, sure]) => ({ start, end, pitch, sure }));
+  async function writeDown(idea, found, [num, den]) {
+    const next = proper({ ...idea, free: false, length: 0, key: undefined, meters: [[0, num, den]], bpm: Math.max(1, Math.round(found.perSecond / 16)), beats: found.beats,
+      notes: found.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, null, null]) });
+    if (!next) return false;
+    for (const k of TIMED) idea[k] = next[k];
+    delete idea.free;
+    changed();
+    return (await save(idea)).ok;
+  }
+  // The same from the seconds of the beats, counted from the first note, as Claude gives them.
+  async function timeIt(idea, seconds, meter) {
+    const notes = heardIn(idea), first = notes.reduce((a, n) => Math.min(a, n.start), Infinity), found = Listen.onBeats({ notes, offset: 0, source: idea.source }, seconds.map(s => s + first), { meters: [[0, ...meter]] });
+    return !!found && writeDown(idea, found, meter);
+  }
+  async function tap(idea, meter) {
+    if (Listen.mode && !/^(checking|waiting)$/.test(Listen.mode)) return Editor.message("Stop what you are recording or tapping first.");
+    Sound.stop();
+    let sound;
+    try { sound = idea.recording ? await fetch("/recording/" + idea.id).then(async r => r.ok ? { blob: await r.blob() } : Promise.reject()) : hum(idea); }
+    catch (e) { return Editor.message("The recording couldn’t be played. Its file may have been moved or deleted."); }
+    const found = await Listen.tapBeats({ notes: heardIn(idea), offset: 0, source: idea.source, ...sound }, { meters: [[0, ...meter]] });
+    if (!found || get(idea.id) !== idea) return;
+    const was = timing(idea.id);
+    if (await writeDown(idea, found, meter)) say(`“${idea.name}” is sheet music now.`, "Undo", () => { if (get(idea.id)) setTiming(idea.id, was); });
+  }
+  // Something to tap along with when the recording was deleted: its notes, as plain short tones.
+  function hum(idea) {
+    const rate = 8000, sound = new Float32Array(Math.ceil((idea.heard.reduce((a, n) => Math.max(a, n[1]), 0) + 1) * rate));
+    for (const [start, end, pitch] of idea.heard) {
+      const a = Math.round(start * rate), w = 2 * Math.PI * 440 * 2 ** ((pitch - 69) / 12) / rate, size = Math.min(sound.length - a, Math.round(Math.min(0.7, end - start + 0.1) * rate));
+      for (let k = Math.max(0, -a); k < size; k++) sound[a + k] += 0.15 * Math.sin(w * k) * Math.min(1, k / 40) * Math.exp(-k / rate * 5);
+    }
+    return { sound, rate };
+  }
+
   function wave(sound, rate) {
     const v = new DataView(new ArrayBuffer(44 + sound.length * 2)), words = (at, s) => [...s].forEach((c, k) => v.setUint8(at + k, c.charCodeAt(0)));
     words(0, "RIFF"); v.setUint32(4, 36 + sound.length * 2, true); words(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
@@ -179,6 +246,21 @@ const Ideas = (() => {
     spreadMarks(into);
     return ms.length - last;
   }
+  // Without beats there are no bars to engrave, so the notes are drawn as they fell in time, some seconds in a line.
+  function strip(into, idea, from, seconds, wide, high, marks = false) {
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), a = from * 960, b = (from + seconds) * 960;
+    const low = idea.notes.reduce((m, n) => Math.min(m, n[2]), 127) - 1, top = Math.max(low + 14, idea.notes.reduce((m, n) => Math.max(m, n[2]), 0) + 1), foot = marks ? 16 : 0, step = high / (top - low);
+    const put = (tag, more, text) => { const e = document.createElementNS(NS, tag); for (const k in more) e.setAttribute(k, more[k]); if (text) e.textContent = text; svg.append(e); };
+    svg.setAttribute("width", wide); svg.setAttribute("height", high + foot); svg.setAttribute("class", "strip"); svg.setAttribute("viewBox", `0 0 ${wide} ${high + foot}`);
+    for (let c = Math.ceil(low / 12) * 12; c < top; c += 12) put("line", { x1: 0, x2: wide, y1: (top - c) * step, y2: (top - c) * step });
+    if (marks) for (let s = Math.ceil(from / 5) * 5; s < from + seconds; s += 5) put("text", { x: (s - from) / seconds * wide, y: high + 13 }, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
+    for (const n of idea.notes) if (n[0] < b && n[1] > a) {
+      const x = Math.max(0, (n[0] - a) / (b - a) * wide), end = Math.min(wide, (n[1] - a) / (b - a) * wide);
+      put("rect", { x, y: (top - n[2]) * step - step * 0.45, width: Math.max(2.5, end - x - 1), height: Math.max(2, step * 0.9), rx: 1.5 });
+    }
+    into.append(svg);
+  }
+
   // Cuts the paper to what is drawn on it, and makes that as large as it may be. Returns its width.
   function crop(into, size, widest) {
     const svg = into.querySelector("svg"), b = svg.getBBox(), k = Math.min(size, widest / b.width);
@@ -195,7 +277,7 @@ const Ideas = (() => {
   const barsOf = idea => { const n = Score.buildMeasures(idea.meters, idea.length - 1).length; return n === 1 ? "1 bar" : n + " bars"; };
   function lasts(idea) { const s = Math.round(idea.length / 16 / idea.bpm); return s < 90 ? s + " s" : Math.round(s / 60) + " min"; }
   function about(idea) {
-    const e = make("div", "meta", icon(ICONS[idea.source]), [barsOf(idea), lasts(idea), idea.meters[0].slice(1).join("/"), day(idea.made)].filter(Boolean).join(" · "));
+    const e = make("div", "meta", icon(ICONS[idea.source]), [idea.free ? "no beats yet" : barsOf(idea), lasts(idea), idea.free ? "" : idea.meters[0].slice(1).join("/"), day(idea.made)].filter(Boolean).join(" · "));
     const used = idea.used[idea.used.length - 1];
     if (used) e.append(make("span", "where", `In ${used.piece}, bar ${used.bar}` + (idea.used.length > 1 ? ` and ${idea.used.length - 1} more` : "")));
     return e;
@@ -206,6 +288,8 @@ const Ideas = (() => {
     if (yes && !loaded && !trouble) load();
     if (yes) Laid.cancel();
     if (yes && Listen.mode === "recording") Listen.stop();
+    (yes ? room : el("strip").parentNode).insertBefore(el("take"), yes ? null : el("strip")); // a take can also begin here
+    if (yes) el("boardear").value = el("ear").value;
     room.hidden = !yes; opened = id; drawn = "";
     document.body.classList.toggle("board", yes);
     for (const [b, on] of [["b-score", !yes], ["b-ideas", yes]]) el(b).setAttribute("aria-pressed", on);
@@ -238,11 +322,13 @@ const Ideas = (() => {
     const e = make("article", "card"), notes = make("div", "notes");
     e.dataset.id = idea.id; e.tabIndex = 0; e.setAttribute("aria-label", idea.name);
     e.append(make("h3", "", idea.name), notes, about(idea),
-      make("div", "acts", button("Open", "main", () => open(true, idea.id)), button("Hear it", "outlined", hear(idea)), button("Lay over score", "outlined", () => { open(false); Laid.place(idea.id); })));
+      make("div", "acts", button("Open", "main", () => open(true, idea.id)), button("Hear it", "outlined", hear(idea)), idea.free ? button("Tap the beats", "outlined", () => open(true, idea.id)) : button("Lay over score", "outlined", () => { open(false); Laid.place(idea.id); })));
     e.ondblclick = ev => { if (!ev.target.closest("button")) open(true, idea.id); };
     e.onfocus = () => choose(idea.id);
     return e;
   }
+
+  const meterOf = idea => idea.meters[0].slice(1);
 
   function textCard(t) {
     const e = make("div", "jotting " + (t.kind === "heading" ? "heading" : "note"), t.text);
@@ -255,8 +341,9 @@ const Ideas = (() => {
   function settle(shown) {
     const taken = [];
     for (const e of board.querySelectorAll(".card")) {
-      const idea = get(e.dataset.id), notes = e.querySelector(".notes"), more = engrave(notes, idea, { bars: 4 });
-      const wide = crop(notes, 0.78, 420);
+      const idea = get(e.dataset.id), notes = e.querySelector(".notes"), BEGIN = 12, more = idea.free ? idea.length > BEGIN * 960 : engrave(notes, idea, { bars: 4 });
+      if (idea.free) strip(notes, idea, 0, BEGIN, 380, 74);
+      const wide = idea.free ? 380 : crop(notes, 0.78, 420);
       if (more) e.querySelector(".notes").append(make("span", "more", "…"));
       e.style.width = Math.max(300, Math.ceil(wide) + (more ? 52 : 32)) + "px";
     }
@@ -370,12 +457,25 @@ const Ideas = (() => {
         if (!(await ask("silence", { idea: idea.id })).ok) return;
         Sound.stop(); delete idea.recording; await save(idea); show();
       }));
-    acts.append(button("Delete", "outlined", () => remove(idea)), button("Lay over score", "main", () => { open(false); Laid.place(idea.id); }));
+    acts.append(button("Delete", "outlined", () => remove(idea)));
+    if (canTime(idea)) {
+      const meter = make("select");
+      for (const m of [...new Set(["2/4", "3/4", "4/4", "5/4", "6/8", "9/8", "12/8", meterOf(idea).join("/")])]) meter.add(new Option(m, m));
+      meter.value = meterOf(idea).join("/"); meter.title = "The meter you tap in"; meter.ariaLabel = "Meter";
+      acts.append(meter, Object.assign(button(idea.free ? "Tap the beats" : "Tap again", idea.free ? "main" : "outlined", () => tap(idea, meter.value.split("/").map(Number))), { title: "Hear it and tap along, so that Ravel can write down the rhythm" }));
+    }
+    if (!idea.free) acts.append(button("Lay over score", "main", () => { open(false); Laid.place(idea.id); }));
     sheet.replaceChildren(make("header", "", button("‹ All ideas", "", () => open(true)), name, acts), pages);
     // The beginning, and more on the way down, as an idea can last half an hour.
     const BARS = 32, wide = Math.max(300, sheet.clientWidth - 130);
     let next = 0, left = 1;
+    if (idea.free) pages.append(make("p", "hint", "Ravel has the notes, but not yet the rhythm. Choose the meter, then Tap the beats, and tap along while you hear it."));
     pages.onscroll = () => {
+      while (idea.free && left && pages.scrollHeight - pages.scrollTop - pages.clientHeight < 600) {
+        const paper = make("div", "paper");
+        pages.append(paper); strip(paper, idea, next, 20, wide, 130, true);
+        next += 20; left = next * 960 < idea.length;
+      }
       while (left && pages.scrollHeight - pages.scrollTop - pages.clientHeight < 600) {
         const paper = make("div", "paper");
         pages.append(paper);
@@ -395,12 +495,16 @@ const Ideas = (() => {
 
   el("b-score").onclick = () => open(false); el("b-ideas").onclick = () => open(true);
   el("findidea").oninput = () => show(); el("whichideas").onchange = () => show();
+  const recordNew = () => { if (Listen.mode) Listen.toggle(); else { Sound.stop(); Listen.start({ board: true }); } };
+  el("recordidea").onclick = e => { e.currentTarget.blur(); recordNew(); };
+  el("boardear").onchange = () => { el("ear").value = el("boardear").value; el("ear").dispatchEvent(new Event("change")); };
   el("addheading").onclick = () => add("heading"); el("addnote").onclick = () => add("note");
   el("ideasfolder").onclick = () => Transport.ask("ideas-folder");
   addEventListener("keydown", e => {
     if (room.hidden || e.target.matches("input, select, textarea") || e.target.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
     const idea = get(opened || chosen), text = !opened && texts.find(t => t.id === chosen);
-    if (e.key === "Escape") { e.preventDefault(); if (opened) open(true); else if (chosen) choose(null); else open(false); }
+    if (/^[mM]$/.test(e.key) && !opened) { e.preventDefault(); recordNew(); }
+    else if (e.key === "Escape") { e.preventDefault(); if (opened) open(true); else if (chosen) choose(null); else open(false); }
     else if (/^(Backspace|Delete)$/.test(e.key) && (idea || text)) {
       e.preventDefault();
       if (idea) return remove(idea);
@@ -424,5 +528,5 @@ const Ideas = (() => {
     drawn = ""; save(idea);
   }
 
-  return { erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
+  return { timing, setTiming, timeIt, canTime, erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
 })();

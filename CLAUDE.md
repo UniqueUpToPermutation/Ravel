@@ -154,9 +154,12 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Ideas last up to half an hour, as the user improvises for minutes, so never draw or send a whole one at once. A card shows four bars, an opened
   idea is drawn as it is scrolled, and 16 bars lie over the score until the user chooses others (`part`, in bars). `Laid.list()` gives that part as `idea`,
   and the rest as `idea.whole`. Recordings are saved in pieces. `tests/drivers/long-ideas.js` tries all this.
+- An idea played freely is `free`: its notes are in seconds (960 ticks each), so it is drawn by `strip`, not engraved, and can't lie over a score.
+  `tap` in `ideas.js` gives it beats through `Listen.tapBeats`, always from `heard`, so it can be tapped again. Claude does the same with
+  `set_idea_beats`. Recording on the board (`Listen.start({ board: true })`) is always free. `#take` moves between the score and the board with `Ideas.open`.
 - Directions for Claude (`directMenu` in `laid.js`) are saved with the idea, in its own ticks, so they follow it to other bars and pieces. Claude gets
   them with the notes from `read_idea`, which without `idea` tells only of those over the score, and doesn't count as
-  reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`. Planned next: piano takes, then writing inside an idea.
+  reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`. Planned next: writing inside an idea.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.

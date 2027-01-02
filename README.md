@@ -51,6 +51,9 @@ written on two staves, the higher pair on top. Double basses are written an octa
 Choose **Ideas** at the top left for a board of musical ideas, shared by all your pieces. Arrange the cards as you like, and
 add headings and notes. To make one, select some bars and choose **Keep as idea** in the Home tab, or sing or play one with Record.
 
+To catch an idea quickly, choose **Record** on the board, also with no project open, and play freely. Later, open the idea and choose
+**Tap the beats**: you hear it again and tap along, and Ravel writes it down in bars.
+
 ![Cards with a few bars of music each, under the headings Slow movement and Dance](docs/ideas.png)
 
 **Lay an idea** over your score from any bar. It stands above the instruments in teal, moved to the score's key, while

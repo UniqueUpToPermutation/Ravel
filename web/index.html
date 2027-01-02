@@ -290,7 +290,8 @@
   #laidmenu label { display: flex; align-items: center; justify-content: space-between; margin: 5px 4px; } #laidmenu .choices { display: flex; gap: 6px; margin-bottom: 8px; } #laidmenu .choices button { flex: 1; padding: 0 4px; height: 29px; } #laidmenu .rows { max-height: 300px; overflow: auto; }
   #message { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw);
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
-  #room:has(#take:not([hidden])) ~ #message { bottom: 92px; }
+  #ideas { position: relative; } #ideas #take[data-mode=checking] { display: none; } .strip rect { fill: var(--idea); } .strip line { stroke: var(--line); } .strip text { fill: var(--soft); font-size: 11px; } #idea .hint { margin: 0 0 20px; color: var(--soft); } #idea .acts select { height: 32px; }
+  :is(#room, #ideas):has(#take:not([hidden])) ~ #message { bottom: 92px; }
   #message:empty { display: none; }
   body:has(:is(#laid, #where, #strip):not([hidden])) #message { bottom: 142px; }
   @media (max-width: 800px) { main { margin-top: 12px; } #b-ask { padding: 0 6px; } #b-ask span { display: none; } }
@@ -423,7 +424,7 @@
 <aside id="ask" aria-label="Conversation with Claude" hidden></aside>
 </div>
 <section id="ideas" aria-label="Board of ideas" hidden>
-  <div id="boardtools"><button type="button" id="addheading" class="outlined">Add a heading</button><button type="button" id="addnote" class="outlined">Add a note</button><span class="gap"></span>
+  <div id="boardtools"><button type="button" id="recordidea" class="main" title="Record an idea, without a click (M)">Record</button><select id="boardear" aria-label="What you record"><option value="voice">Voice</option><option value="piano">Piano</option></select><button type="button" id="addheading" class="outlined">Add a heading</button><button type="button" id="addnote" class="outlined">Add a note</button><span class="gap"></span>
     <input id="findidea" type="search" placeholder="Find an idea" aria-label="Find an idea"><select id="whichideas" aria-label="Which ideas to show"><option value="all">All ideas</option><option value="here">This piece</option></select><button type="button" id="ideasfolder" title="Ideas are files on this computer">Show folder</button></div>
   <div id="boarddesk"><div id="noideas" class="empty" hidden><h2></h2><p></p></div><div id="board"></div></div>
   <div id="idea" hidden></div>

@@ -1,7 +1,7 @@
 // More of what Claude can do, besides the notes: settings, chords and keys, and the user's ideas.
 // claude.js calls this with what the tools share. Every change here is one step to undo, and is
 // put back only where the user hasn't chosen something else since.
-const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackAt, nameOf, barsOf, barAt, bigEnough, split, bar, told, done, harmony, LONG, Q }) => {
+const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackAt, nameOf, barsOf, barAt, bigEnough, split, bar, pitch, told, done, harmony, LONG, Q }) => {
   // A value that changed from "was" to "now", for Editor.proposeDone.
   const swap = (get, put, was, now) => i => { if (get(i) !== now) return null; put(was, i); return swap(get, put, now, was); };
   const fire = id => $(id).dispatchEvent(new Event("change"));
@@ -139,7 +139,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     const out = [`The board of ideas, newest first. It belongs to the user and is shared by all pieces.`];
     for (const i of all) {
       const ms = Score.buildMeasures(i.meters, i.length - 1), x = laidAs(i), twins = all.filter(o => o.name === i.name).length > 1, other = i.used.filter(u => !meta || u.piece !== scoreTitle());
-      out.push(`"${i.name}"${twins ? ` (id ${i.id})` : ""}: ${plural(ms.length, "bar")} of ${i.meters[0][1]}/${i.meters[0][2]}, ${Math.round(i.bpm)} quarters a minute, ${Score.KEYS[i.key]} major or its relative minor, ${{ score: "kept from a score", voice: "sung", piano: "played on the piano" }[i.source]}`
+      out.push(`"${i.name}"${twins ? ` (id ${i.id})` : ""}: ${i.free ? `${number(Math.round(i.length / 960))} seconds, played freely, so it has no beats or bars yet` : `${plural(ms.length, "bar")} of ${i.meters[0][1]}/${i.meters[0][2]}, ${Math.round(i.bpm)} quarters a minute`}, ${Score.KEYS[i.key]} major or its relative minor, ${{ score: "kept from a score", voice: "sung", piano: "played on the piano" }[i.source]}`
         + (i.made ? " on " + i.made.slice(0, 10) : "") + (i.recording ? ", with a recording that only the user can hear" : "") + (i.directions.length ? `, ${plural(i.directions.length, "direction")}` : "")
         + (x ? `, lies over this score from bar ${barAt(bigEnough(Math.ceil(x.to / Q)), x.at) + 1}` : "") + (other.length ? `, used in ${listed(other.map(u => `${u.piece}, bar ${u.bar}`))}` : "") + at(places[i.id]));
     }
@@ -150,7 +150,9 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
 
   // A whole idea, in bars of its own.
   async function readBoard(args) {
-    const idea = await ideaAt(args.idea), ms = Score.buildMeasures(idea.meters, idea.length - 1), a = Math.max(0, (args.from_bar || 1) - 1), b = Math.min(ms.length, args.to_bar || Infinity) - 1, levels = {};
+    const idea = await ideaAt(args.idea);
+    if (idea.free) return readLoose(idea, args);
+    const ms = Score.buildMeasures(idea.meters, idea.length - 1), a = Math.max(0, (args.from_bar || 1) - 1), b = Math.min(ms.length, args.to_bar || Infinity) - 1, levels = {};
     if (a > b) throw new Problem(`The idea has ${plural(ms.length, "bar")}.`);
     const inBar = split(idea.notes, ms, a, b), out = [`Idea "${idea.name}" as it is on the board, in bars of its own, ${Score.KEYS[idea.key]} major or its relative minor:`];
     let size = 0;
@@ -162,6 +164,31 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     const at = t => barAt(ms, t) + 1;
     if (idea.directions.length) out.push("The user's directions for it:", ...idea.directions.map(d => `${range("Bar", at(d.from), at(d.to - 1))}: ${d.text}`));
     return out.join("\n");
+  }
+
+  // One without beats, in seconds from its first note. Chords, whose notes never begin quite together, are in one line.
+  function readLoose(idea, { from_second = 0 }) {
+    const out = [`Idea "${idea.name}" as it was ${idea.source === "piano" ? "played" : "sung"}, in seconds: when notes begin, then each note and how long it lasts. It has no beats or bars yet. The user can tap them, or set_idea_beats gives them.`];
+    let size = 0, at = -1, line = [];
+    const flush = () => { if (line.length) { const text = `${at.toFixed(2)}: ${line.join(", ")}`; size += text.length; out.push(text); } line = []; };
+    for (const [start, end, p] of idea.notes.map(n => [n[0] / 960, n[1] / 960, n[2]])) {
+      if (start < from_second) continue;
+      if (!line.length || start - at > 0.05) { flush(); if (size > LONG) { out.push(`Stopped before second ${start.toFixed(2)}, as this is long. Read on with from_second.`); return out.join("\n"); } at = start; }
+      line.push(`${pitch([0, 1, p], idea.key)} ${(end - start).toFixed(2)}`);
+    }
+    flush();
+    return out.join("\n");
+  }
+  async function set_idea_beats({ idea: which, seconds, meter = "4/4" }) {
+    const idea = await ideaAt(which), m = /^(\d{1,2})\/(2|4|8|16)$/.exec(meter);
+    free();
+    if (!idea.free || !Ideas.canTime(idea)) throw new Problem("Only an idea that was played freely and has no beats yet can get them. The user can tap others, or undo.");
+    if (!m || !+m[1]) throw new Problem('meter must be written like "3/4".');
+    if (!Array.isArray(seconds) || seconds.length < 2 || !seconds.every((s, k) => Number.isFinite(s) && (!k || s > seconds[k - 1]))) throw new Problem("seconds must be at least two times, each later than the one before.");
+    const was = Ideas.timing(idea.id);
+    if (!await Ideas.timeIt(idea, seconds, [+m[1], +m[2]])) throw new Problem("The notes couldn't be written down with these beats.");
+    const now = Ideas.timing(idea.id);
+    return done(titled("found the beats of", idea), [swap(() => Ideas.timing(idea.id), v => Ideas.setTiming(idea.id, v), was, now)]) + " Read it with read_idea to see whether the rhythm is plausible.";
   }
 
   const titled = (word, idea) => `${word} the idea “${idea.name}”`;
@@ -193,6 +220,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
 
   async function lay_idea({ idea: which, bar: k, beat, semitones, speed, idea_from_bar, idea_to_bar, off }) {
     const p = await needsPiece(), idea = await ideaAt(which), x = laidAs(idea), was = laidNow(); free();
+    if (idea.free) throw new Problem("This idea was played freely and has no bars yet. The user can tap its beats on the board, or set_idea_beats gives them.");
     if (off) {
       if (!x) throw new Problem("It doesn't lie over the score.");
       layAll(JSON.stringify(Settings.ideas().filter(o => o.id !== idea.id)));
@@ -284,6 +312,6 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     return "Refreshed. Read the music again.";
   }
 
-  return { tools: { change_settings, correct_harmony, look_at_ideas, keep_idea, change_idea, lay_idea, direct_idea, copy_idea, arrange_board, show_ideas, print_score, refresh },
+  return { tools: { change_settings, correct_harmony, look_at_ideas, set_idea_beats, keep_idea, change_idea, lay_idea, direct_idea, copy_idea, arrange_board, show_ideas, print_score, refresh },
     readBoard, hearIdea: async name => { const i = await ideaAt(name); Sound.play(i.notes, i.bpm); return i; } };
 };

@@ -1,0 +1,53 @@
+yes the board has a Record button
+yes the take shows on the board
+offers: Hear me, Again, Discard, Keep as idea
+yes and is gone once it is kept
+said: Kept “Piano idea 1” on the board of ideas. Tap its beats there to get sheet music.Open
+idea: {"free":true,"bpm":60,"length":2246,"recording":{"type":"audio/wav","seconds":4}} 0-0.24:60 0.01-0.24:64 0.26-0.51:61 0.27-0.51:65 0.53-0.79:62 0.54-0.79:66 0.81-1.08:63 0.82-1.08:67 1.1-1.38:64 1.11-1.38:68 1.4-1.69:65 1.41-1.69:69 1.71-2.01:66 1.72-2.01:70 2.03-2.34:67 2.04-2.34:71
+yes its card draws notes without staves
+card: no beats yet · 2 s · today
+yes opened, it offers beats but not the score
+yes it can't lie over the score yet
+yes the recording is there to tap to
+tapped: {"bpm":207,"meters":[[0,3,4]],"length":8640} 0-1:60 0-1:64 1-2:61 1-2:65 2-3:62 2-3:66 3-4:63 3-4:67 4-5:64 4-5:68 5-6:65 5-6:69 6-7:66 6-7:70 7-8:67 7-8:71
+yes sheet music now
+yes saved
+yes undone, it is free again
+yes the taps show on the board
+yes given up, nothing changes
+
+> look_at_ideas {}
+The board of ideas, newest first. It belongs to the user and is shared by all pieces.
+"Piano idea 1": 2 seconds, played freely, so it has no beats or bars yet, G major or its relative minor, played on the piano on …, with a recording that only the user can hear
+
+> read_idea {"idea":"Piano idea 1"}
+Idea "Piano idea 1" as it was played, in seconds: when notes begin, then each note and how long it lasts. It has no beats or bars yet. The user can tap them, or set_idea_beats gives them.
+0.00: C4 0.24, E4 0.23
+0.26: C#4 0.25, F4 0.24
+0.53: D4 0.26, F#4 0.25
+0.81: D#4 0.27, G4 0.26
+1.10: E4 0.28, G#4 0.27
+1.40: F4 0.29, A4 0.28
+1.71: F#4 0.30, Bb4 0.29
+2.03: G4 0.31, B4 0.30
+
+> lay_idea {"idea":"Piano idea 1","bar":1}
+error: This idea was played freely and has no bars yet. The user can tap its beats on the board, or set_idea_beats gives them.
+
+> set_idea_beats {"idea":"Piano idea 1","seconds":[1,0.5]}
+error: seconds must be at least two times, each later than the one before.
+
+> set_idea_beats {"idea":"Piano idea 1","seconds":[0,0.26,0.53,0.81,1.1,1.4,1.71,2.03]}
+Done. The user can keep or undo it. Read it with read_idea to see whether the rhythm is plausible.
+
+> read_idea {"idea":"Piano idea 1"}
+Idea "Piano idea 1" as it is on the board, in bars of its own, G major or its relative minor:
+Bar 1: 1 C4+E4 1; 2 C#4+F4 1; 3 D4+F#4 1; 4 D#4+G4 1
+Bar 2: 1 E4+G#4 1; 2 F4+A4 1; 3 F#4+Bb4 1; 4 G4+B4 1
+
+> take_back {}
+Took back: found the beats of the idea “Piano idea 1”. Look at the piece again before you change more.
+yes taken back
+yes its notes sound instead
+yes nothing went wrong
+yes the take's place is beside the score again

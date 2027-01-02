@@ -258,7 +258,8 @@ const Listen = (() => {
       strong.textContent = "Your take";
       what.append(strong, words("soft", ` · ${clockText(long)} · ${many((take.raw || take.notes).length, "note")}${take.raw && take.spot ? " · too long for the score, but an idea can hold it" : ""}`));
       const tap = button("Tap the beats", tapTake, take.raw ? "outlined" : "main", "Hear your take again and tap along, so that Ravel can write down the rhythm"), idea = button("Keep as idea", keepAsIdea, "main", "Put it on the board of ideas with its recording");
-      box.append(words("sign", ""), what, ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), button("Again", again), button("Discard", discard), ...(take.free ? [tap] : []), ...(take.raw ? [idea] : []));
+      box.append(words("sign", ""), what, ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), button("Again", again), button("Discard", discard), ...(take.free && take.spot ? [tap] : []), idea); // the board offers it for its own
+      if (!take.raw && take.spot) idea.className = "outlined";
     }
     else if (mode === "checking") {
       const list = Editor.drafted(), check = doubtful().length, a = Math.min(...list.map(n => n[0])), b = Math.max(...list.map(n => n[1])), from = barAt(a), to = barAt(b - 1);
@@ -470,15 +471,21 @@ const Listen = (() => {
         tap() { taps.push(player.now() + what.offset); const dot = el("take").querySelector(".beats"); if (dot) { dot.replaceChildren(words("on", String(taps.length))); } },
         restart() { player.stop(); taps.length = 0; player = begin(); show(); },
         end(well) {
-          player.stop(); tapping = null; mode = was;
-          const beats = well && findBeats(what, taps, from, meters);
-          if (!beats) { show(); if (well) Editor.message("Ravel needs at least two beats. Tap along with your take, then press Done."); return done(null); }
-          const r = { ...what, beats, spot, late: 0, perSecond: (beats.ticks[beats.ticks.length - 1] - beats.ticks[0]) / (beats.seconds[beats.seconds.length - 1] - beats.seconds[0]) };
-          done({ notes: Rhythm.write(what.notes, { ...options(r, what.notes), from }).notes, beats, perSecond: r.perSecond });
+          player.stop(); tapping = null; mode = was; show();
+          const found = well && onBeats(what, taps, { from, meters, spot });
+          if (!found && well) Editor.message("Ravel needs at least two beats. Tap along with your take, then press Done.");
+          done(found || null);
         }
       };
       show();
     });
+  }
+  // What was heard, written down by the seconds of its beats. Null if there are too few.
+  function onBeats(what, taps, { from = 0, meters, spot = null }) {
+    const beats = findBeats(what, taps, from, meters);
+    if (!beats) return null;
+    const r = { ...what, beats, spot, late: 0, perSecond: (beats.ticks[beats.ticks.length - 1] - beats.ticks[0]) / (beats.seconds[beats.seconds.length - 1] - beats.seconds[0]) };
+    return { notes: Rhythm.write(what.notes, { ...options(r, what.notes), from }).notes, beats, perSecond: r.perSecond };
   }
   function findBeats(what, taps, from, meters) {
     const seconds = Rhythm.tapped(taps, what.notes.map(n => n.start).sort((a, b) => a - b));
@@ -514,7 +521,7 @@ const Listen = (() => {
   function dropTake() { hush(); take = null; if (el("doubt").matches(":popover-open")) el("doubt").hidePopover(); }
   function leave(add) { dropTake(); mode = ""; Editor.endDraft(add); show(); }
   const keep = () => leave(true);
-  const written = () => take.raw || Editor.drafted();
+  const written = () => take.raw || (Editor.drafting ? Editor.drafted() : []); // none as long as a free take has no beats
   // To the board of ideas instead of the score, with its sound. It only leaves the score once it is safe there.
   async function keepAsIdea() { const kept = take, idea = await Ideas.keepTake(written(), kept); if (idea && take === kept) discard(); }
   const discard = () => leave(false);
@@ -565,5 +572,5 @@ const Listen = (() => {
   fits();
   el("delay").onclick = () => { el("delay").blur(); measure(); };
 
-  return { toggle, start, stop, check, tapBeats, heard: msg => hears && hears(msg), source: null, get mode() { return mode; }, get take() { return take; } };
+  return { toggle, start, stop, check, tapBeats, onBeats, heard: msg => hears && hears(msg), source: null, get mode() { return mode; }, get take() { return take; } };
 })();

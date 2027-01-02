@@ -82,6 +82,11 @@
           "minimum": 1,
           "description": "First bar to read: of the score, or with \"idea\", of the idea itself. Leave out to begin at the start."
         },
+        "from_second": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to begin in an idea that has no beats yet, and so no bars"
+        },
         "to_bar": {
           "type": "integer",
           "minimum": 1,
@@ -608,6 +613,22 @@
     "description": "Lists the user's musical ideas: names, lengths, keys, how they were made and where they are used, with the headings and notes that lie between them on the board. All pieces share the board. Read an idea's notes with read_idea.",
     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
     "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "set_idea_beats",
+    "title": "Set the beats of an idea",
+    "description": "Gives an idea that the user played or sang freely its beats, so that Ravel can write it down in bars. Until then read_idea gives its notes in seconds; read them first. The user can also do this by tapping along, which is surer, as you can't hear the recording; so do it only when asked, and say that they can tap the beats instead.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idea": { "type": "string", "description": "Its name on the board, or its id where several have the same name" },
+        "seconds": { "type": "array", "items": { "type": "number" }, "minItems": 2, "description": "When every beat falls, in seconds as in read_idea, from the first beat of a bar to the end. The tempo may change freely." },
+        "meter": { "type": "string", "description": "Such as 3/4. A beat of 6/8, 9/8 or 12/8 is a dotted quarter. Leave out for 4/4." }
+      },
+      "required": ["idea", "seconds"],
+      "additionalProperties": false
+    },
+    "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
   },
   {
     "name": "keep_idea",

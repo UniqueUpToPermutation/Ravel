@@ -10,7 +10,7 @@ const Laid = (() => {
 
   // Those that can be shown, as some may have been deleted, or made on another computer.
   // "idea" is only the part that is shown, with its notes from tick 0 and "start" as where it begins in the whole idea.
-  const list = () => !meta ? [] : Settings.ideas().map(x => ({ ...x, idea: partOf(Ideas.get(x.id), x.part) })).filter(x => x.idea).map(x => ({ ...x, to: x.at + Math.round(x.idea.length / x.speed) })).sort((a, b) => a.at - b.at);
+  const list = () => !meta ? [] : Settings.ideas().map(x => ({ ...x, idea: partOf(Ideas.get(x.id), x.part) })).filter(x => x.idea && !x.idea.free).map(x => ({ ...x, to: x.at + Math.round(x.idea.length / x.speed) })).sort((a, b) => a.at - b.at);
   const picked = () => list().find(x => x.id === chosen);
   const BEGIN = 16; // bars that are shown of a long idea until the user chooses others
   const cut = new Map();
@@ -148,6 +148,7 @@ const Laid = (() => {
   function place(id) {
     const idea = Ideas.get(id);
     if (!idea) return;
+    if (idea.free) { Ideas.open(true, id); return Editor.message(NOBEATS); }
     if (!meta) return Editor.message("Open a project in Instrument X first. Then choose Lay over score again.");
     if (!Editor.attached()) return Editor.message("Ravel shows a pasted score, and ideas can’t lie over that.");
     if (!el("panorama").checked) el("panorama").click();
@@ -167,7 +168,9 @@ const Laid = (() => {
   }
 
   const clashing = (id, at, to) => list().find(x => x.id !== id && at < x.to && to > x.at);
+  const NOBEATS = "Tap the beats of this idea first, so that Ravel knows its bars. Then you can lay it over your score.";
   function lay(id, at) {
+    if (Ideas.get(id).free) return place(id);
     const idea = asLaid(id), before = list().find(x => x.id === id), other = clashing(id, at, at + idea.length / (before ? before.speed : 1));
     cancel();
     if (other) return Editor.message(`“${other.idea.name}” already lies there. Take it off first, or choose another bar.`);
