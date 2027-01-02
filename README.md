@@ -134,8 +134,10 @@ Mac, the Xcode command line tools.
 | `tests/run.sh` | Run every check, without opening a window (on Windows, only on a CI machine) |
 | `tests/run.sh --readme` | Take the pictures on this page again (Mac only) |
 | `scripts/bundle.sh` | Build the app into `dist/` |
+| `scripts/build-and-open.sh` | Build the app and open it, once Ravel and Instrument X are closed (Mac only) |
 
 In VS Code, the same things are under **Run and Debug** and **Terminal > Run Task**.
+Cmd+Shift+B builds the app and opens it.
 
 | Folder | What's in it |
 |---|---|

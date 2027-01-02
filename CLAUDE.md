@@ -16,6 +16,8 @@ script that runs inside Instrument X.
   `tests/expected`; read the diff before committing it.
 - `scripts/install-panel.sh`: copy the panel script into Instrument X.
 - `scripts/bundle.sh`: build `dist/Ravel.app` and a zip, or on Windows a zip with `Ravel.exe`.
+- `scripts/build-and-open.sh`: wait until Ravel and Instrument X are closed, bundle, then open the app.
+  It opens a window, so leave it to the user.
 - `cargo check --target x86_64-pc-windows-msvc --bins --examples`: type-check the Windows code on a Mac.
 - `scripts/icon.swift <folder.iconset>` then `iconutil -c icns <folder> -o assets/icon.icns`.
 
