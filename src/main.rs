@@ -114,16 +114,22 @@ fn install_panel() -> Option<&'static str> {
     }
 }
 
-/// WebKit slows timers in hidden pages to one a second, which would stall tests.
-/// The switch is private, so release builds leave it out.
+/// macOS slows timers down in hidden pages and in apps without a window ("App Nap"), which
+/// would stall tests. The switches are private, so release builds leave them out.
 #[cfg(all(target_os = "macos", debug_assertions))]
 fn keep_awake(webview: &wry::WebView) {
     use objc2::{msg_send, sel};
+    use objc2_foundation::{NSActivityOptions, NSProcessInfo, ns_string};
     use wry::WebViewExtMacOS;
+    // Lasts until the app quits, as nothing ends it.
+    std::mem::forget(NSProcessInfo::processInfo().beginActivityWithOptions_reason(NSActivityOptions::UserInitiated, ns_string!("Running a check")));
     let settings = unsafe { webview.webview().configuration().preferences() };
-    let can: bool = unsafe { msg_send![&settings, respondsToSelector: sel!(_setHiddenPageDOMTimerThrottlingEnabled:)] };
-    if can {
+    let can = |switch| -> bool { unsafe { msg_send![&settings, respondsToSelector: switch] } };
+    if can(sel!(_setHiddenPageDOMTimerThrottlingEnabled:)) {
         let _: () = unsafe { msg_send![&settings, _setHiddenPageDOMTimerThrottlingEnabled: false] };
+    }
+    if can(sel!(_setPageVisibilityBasedProcessSuppressionEnabled:)) {
+        let _: () = unsafe { msg_send![&settings, _setPageVisibilityBasedProcessSuppressionEnabled: false] };
     }
 }
 

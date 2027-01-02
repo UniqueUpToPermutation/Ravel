@@ -82,7 +82,7 @@ JS
   for i in $(seq "${wait_for:-70}"); do sleep 0.5; kill -0 $pid 2>/dev/null || break; done
   if kill $pid 2>/dev/null; then
     # On CI, tell a slow machine from a check that is stuck.
-    [ -z "${CI:-}" ] || [ -n "$windows" ] || { uptime; ps -Aro %cpu,etime,comm | head -8; } >> "$dir/$2.out"
+    [ -z "${CI:-}" ] || [ -n "$windows" ] || { sw_vers -productVersion; uptime; ps -Aro %cpu,etime,comm | sed -n 1,6p; } >> "$dir/$2.out"
     echo "TIMEOUT" >> "$dir/$2.out"
   fi
   wait $pid 2>/dev/null
