@@ -372,7 +372,7 @@
   {
     "name": "show_music",
     "title": "Show music",
-    "description": "Scrolls Ravel to some bars and selects them, so that the user sees what you mean. It can also show one track alone, or all again.",
+    "description": "Scrolls Ravel to some bars and selects them, so that the user sees what you mean. It can also color the music of one chord, or show one track alone, or all again.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -392,6 +392,16 @@
             "minimum": 1
           },
           "description": "Select only these tracks. Leave out for all."
+        },
+        "chord": {
+          "type": "object",
+          "properties": {
+            "bar": {"type": "integer", "minimum": 1},
+            "quarter": {"type": "number", "minimum": 1, "description": "Where in the bar, as in read_harmony. Leave out for its start."}
+          },
+          "required": ["bar"],
+          "additionalProperties": false,
+          "description": "Colors the music of the chord that sounds there, as when the user clicks it in the harmony bar. Needs Roman numerals to be on."
         },
         "only": {
           "type": "string",

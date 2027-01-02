@@ -25,6 +25,19 @@ addEventListener("load", async () => {
   zoomTo("fit", 0, 0, false); await sleep(200);
   check("kept in the project", await settled(() => meta.settings && meta.settings.show && meta.settings.show.harmony));
 
+  // Clicking a chord colors its music, in the staves below too, until a click in the score.
+  set("staveson", true); await sleep(200);
+  const tints = () => [...document.querySelectorAll(".tint")], press = e => e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  const covered = () => { const b = document.querySelector(".harmony .picked").getBoundingClientRect(); return tints().every(t => { const r = t.getBoundingClientRect(); return Math.abs(r.left - b.left) < 1 && Math.abs(r.width - b.width) < 1 && r.height > 40; }); };
+  blocks()[2].click(); await sleep(100);
+  log("colored " + tints().map(t => t.className + " in " + t.parentNode.id).join(", "));
+  check("as wide as the chord", covered() && getComputedStyle(tints()[0]).backgroundColor === getComputedStyle(document.querySelector("main .tint")).backgroundColor);
+  press($("paper")); Numerals.close(); await sleep(50); check("stays when the menu closes", tints().length === 2);
+  check("steady with colors while zooming", await steady("1.2", ".tint") && covered());
+  zoomTo("fit", 0, 0, false); await sleep(200); check("still there", tints().length === 2 && covered());
+  press($("paper")); check("gone after a click in the score", !tints().length && !document.querySelector(".picked"));
+  set("staveson", false); await sleep(150);
+
   // Choose another reading for the second chord.
   blocks()[1].click(); await sleep(100);
   log("menu " + $("reading").querySelector("h3").textContent + ", " + [...$("reading").querySelectorAll(".option")].filter(b => !b.textContent.startsWith("Ask Claude")).length + " readings");
@@ -50,6 +63,10 @@ addEventListener("load", async () => {
   const strips = [...document.querySelectorAll("#stage .harmony")], tops = [...$("paper").querySelectorAll(".abcjs-staff-wrapper")].map(g => g.getBoundingClientRect());
   check("a strip for each line", strips.length === tops.length && $("harmony").hidden);
   check("clear of the notes", strips.every((s, i) => Math.max(...[...s.children].map(c => c.getBoundingClientRect().bottom)) <= tops[i].top + 1));
+  blocks()[1].click(); Numerals.close();
+  const own = tints().map(t => t.getBoundingClientRect()), staff = $("paper").querySelector(".abcjs-staff").getBoundingClientRect();
+  check("colored on its line", own.length === 1 && own[0].top < staff.top && own[0].bottom > staff.bottom);
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); check("gone after Escape", !tints().length);
   $("panorama").click(); await sleep(200);
   set("harmonybar", false); await sleep(150);
   check("off again", $("harmony").hidden && !blocks().length);

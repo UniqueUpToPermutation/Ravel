@@ -2344,7 +2344,7 @@ const Editor = (() => {
   const growth = () => paperWidth() / wide;
   function grownLines() {
     const k = growth();
-    return timeline.map(s => ({ ...s, line: s.line.map(([t, x]) => [t, x * k]),
+    return timeline.map(s => ({ ...s, top: s.top * k, bottom: s.bottom * k, line: s.line.map(([t, x]) => [t, x * k]),
       staff: { ...s.staff, left: s.staff.left * k, right: s.staff.right * k, bars: s.staff.bars.map(x => x * k) } }));
   }
   // Every staff on every line.

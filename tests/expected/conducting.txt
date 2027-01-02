@@ -98,6 +98,16 @@ error: quarter must lie in the bar, which is 4 quarters long.
 The user sees bar 2 of 1. Oboe, selected.
 selected {"from":1,"to":1,"tracks":[0]}
 
+> show_music {"chord":{"bar":1}}
+error: The user sees chords only while Roman numerals are on, in change_settings.
+
+> show_music {"chord":{"bar":2,"quarter":2}}
+The user sees the music of bar 2, beat 2 in the color of its chord, G/B.
+colored 1
+
+> show_music {"chord":{"bar":2,"quarter":9}}
+error: Bar 2 has no quarter 9.
+
 > show_music {"only":"1"}
 Done.
 shown 0

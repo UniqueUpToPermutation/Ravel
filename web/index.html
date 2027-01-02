@@ -171,6 +171,10 @@
   .numeral .figure { margin-left: 1px; font-size: .62em; font-weight: 700; vertical-align: .55em; }
   .numeral .two { display: inline-block; margin-block: -.95em; line-height: .95; vertical-align: middle; position: relative; top: -.14em; }
   .numeral .two i { display: block; font-style: normal; }
+  /* The music under the chord that was clicked. */
+  .tint { position: absolute; pointer-events: none; color-scheme: light; mix-blend-mode: multiply; }
+  #staves .tint { top: 0; bottom: 0; left: 0; }
+  .tint.tonic { background: var(--rest); } .tint.subdominant { background: var(--away); } .tint.dominant { background: var(--pull); } .tint.unsure { background: #e7e9ed; }
   #reading { inset: auto; width: 300px; padding: 13px; border-radius: 12px; }
   #reading h3 { margin: 0; font-size: 14px; } #reading p { margin: 1px 0 9px; color: var(--soft); }
   #reading .option { display: flex; width: 100%; align-items: center; justify-content: space-between; } #reading .hint { color: var(--soft); }
@@ -296,7 +300,7 @@
   #message:empty { display: none; }
   body:has(:is(#laid, #where, #strip):not([hidden])) #message { bottom: 142px; }
   @media (max-width: 800px) { main { margin-top: 12px; } #b-ask { padding: 0 6px; } #b-ask span { display: none; } }
-  @media print { #top, #ask, #strip, #take, #trace, #harmony, #staves, #overlay, #playhead, #names, #message, #lanes, #aim, #laid, #where, #said, #ideas, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
+  @media print { #top, #ask, #strip, #take, #trace, #harmony, #staves, #overlay, #playhead, #names, #message, .tint, #lanes, #aim, #laid, #where, #said, #ideas, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
     #room, #sheet { display: block; } #desk { overflow: visible; } #table { width: auto; padding: 0; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>

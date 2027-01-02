@@ -40,6 +40,9 @@ addEventListener("load", async () => {
   await show("play", { bar: 2, quarter: 3 }); log("plays from bar 2 " + (pos.at >= 3840 + 1900)); await show("play", { action: "stop" }); await show("play", { action: "move", bar: 1 }); log("at " + pos.at);
   await show("play", { bar: 1, quarter: 7 });
   await show("show_music", { from_bar: 2, tracks: [1] }); log("selected " + JSON.stringify(Editor.selection().bars));
+  await show("show_music", { chord: { bar: 1 } });
+  const bar = $("harmonybar").checked; if (!bar) $("harmonybar").click(); await show("show_music", { chord: { bar: 2, quarter: 2 } }); log("colored " + document.querySelectorAll(".tint").length);
+  await show("show_music", { chord: { bar: 2, quarter: 9 } }); Numerals.select(null); if (!bar) $("harmonybar").click();
   await show("show_music", { only: "1" }); log("shown " + view.ids); await show("show_music", { only: "all" }); log("shown " + view.ids);
   await show("undo", { steps: 2 }); await show("undo", { steps: 2, redo: true }); state();
   await show("choose_sound", { track: 1 });
