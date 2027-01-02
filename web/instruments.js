@@ -12,6 +12,7 @@ const Instruments = (() => {
     Saxophones: ["Alto Saxophone", "Tenor Saxophone"]
   };
   const ALSO = { "french horn": "horn", "contrabass": "double bass", "string bass": "double bass", "violoncello": "cello", "alto sax": "alto saxophone", "tenor sax": "tenor saxophone" };
+  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
   const SOUND = '<svg class="i" viewBox="0 0 20 20" role="img" aria-label="Copies the sound of yours"><path class="f" d="M3 8v4h3l4 3.500v-11L6 8z"/><path d="M13 7.500a3.500 3.500 0 010 5M15.300 5a7 7 0 010 10"/></svg>';
   const box = document.getElementById("instruments");
   let working = false, steps = 0, mute = [], said = "", problem = false, added = null;
@@ -25,12 +26,13 @@ const Instruments = (() => {
   const silentTrack = i => mute.includes(meta.tracks[i].name);
   const sources = name => mates(name).sort((a, b) => silentTrack(a) - silentTrack(b));
 
-  // "Violin" is followed by "Violin 2", and "Horn 3" by "Horn 4".
+  // "Violin" is followed by "Violin 2", and "Violin I" by "Violin II". Voices, such as "Violin I.2", don't count.
   function nextName(name) {
     const same = mates(name);
     if (!same.length) return name;
-    const numbers = same.map(i => +(/(\d+)\)?$/.exec(meta.tracks[i].name.trim()) || [])[1] || 0);
-    return Score.baseName(meta.tracks[same[0]].name) + " " + (Math.max(same.length, ...numbers) + 1);
+    const said = same.map(i => Score.parseName(meta.tracks[i].name));
+    const next = Math.max(said.filter(n => !n.voice).length, ...said.map(n => n.part)) + 1;
+    return said[0].base + " " + (said.some(n => n.roman) && ROMAN[next] || next);
   }
 
   async function run(work, done) {
@@ -43,7 +45,7 @@ const Instruments = (() => {
   }
 
   function add(wanted) {
-    const like = sources(wanted)[0] ?? null, quiet = like === null || silentTrack(like), from = like === null ? "" : nameOf(like), name = /\d\)?$/.test(wanted) ? wanted : nextName(wanted);
+    const like = sources(wanted)[0] ?? null, quiet = like === null || silentTrack(like), from = like === null ? "" : nameOf(like), said = Score.parseName(wanted), name = said.part || said.voice ? wanted : nextName(wanted);
     return run(() => Editor.addTrack(name, like), () => {
       steps++; added = name;
       if (quiet) mute.push(name);
@@ -63,7 +65,7 @@ const Instruments = (() => {
     const count = meta.tracks.length; // hosts add tracks at the end, so that is where one comes back
     return run(() => Editor.undo(), () => {
       steps--; added = meta.tracks.length > count ? meta.tracks[meta.tracks.length - 1].name : null;
-      return added ? `${added} is back, as the last track.` : "Undone.";
+      return added ? `${added} is back.` : "Undone.";
     });
   }
 

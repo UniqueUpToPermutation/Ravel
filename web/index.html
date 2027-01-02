@@ -248,7 +248,7 @@
     <div class="group"><div class="items grid">
       <label>Key <select id="key"><option value="auto">Auto</option></select></label>
       <label>Clef <select id="clef"><option value="auto">Auto</option><option value="treble">Treble</option><option value="bass">Bass</option><option value="alto">Alto</option><option value="tenor">Tenor</option><option value="grand">Grand staff</option></select></label>
-      <label style="justify-content:flex-start" title="Tracks named alike, such as Violin and Violin 2, become voices on one staff"><input type="checkbox" id="combine" checked> Combine same instruments</label>
+      <label style="justify-content:flex-start" title="Wind players such as Horn 1 and Horn 2 share a staff, and so do voices such as Violin I and Violin I.2"><input type="checkbox" id="combine" checked> Combine players and voices</label>
     </div><div class="title">Staff</div></div>
     <div class="group"><div class="items grid">
       <label>Shortest note <select id="grid"><option value="480">8th</option><option value="240" selected>16th</option><option value="120">32nd</option></select></label>
@@ -393,7 +393,11 @@ function updateParts() {
   if (sel.selectedIndex < 0) sel.value = "all";
 }
 
-const order = () => meta.tracks.map((t, i) => i).sort((a, b) => meta.tracks[a].order - meta.tracks[b].order);
+// Tracks from the top of the score to the bottom, wherever the host has them.
+function order() {
+  const host = meta.tracks.map((t, i) => i).sort((a, b) => meta.tracks[a].order - meta.tracks[b].order);
+  return Score.scoreOrder(host.map(i => meta.tracks[i].name || "")).map(k => host[k]);
+}
 
 function render() {
   if (!meta) return;

@@ -31,8 +31,8 @@ addEventListener("load", async () => {
   setClef("alto"); await kept(() => meta.tracks[0].settings.staves.length === 1);
   log("violin: " + clefs() + " " + plain(meta.tracks.map(t => t.settings)) + " msg=" + msg());
   $("part").value = "1"; $("part").dispatchEvent(new Event("change"));
-  setClef("tenor"); await kept(() => meta.tracks[1].settings.staves); log("flute alone: " + clefs());
-  setClef("auto"); await kept(() => !meta.tracks[1].settings.staves); log("flute auto: " + clefs() + " " + plain(meta.tracks[1].settings));
+  setClef("tenor"); await kept(() => meta.tracks[1].settings.staves); log("second alone: " + clefs());
+  setClef("auto"); await kept(() => !meta.tracks[1].settings.staves); log("second auto: " + clefs() + " " + plain(meta.tracks[1].settings));
   $("part").value = "all"; $("part").dispatchEvent(new Event("change"));
 
   // Settings follow a track that moves, and a copied track gets its own id.

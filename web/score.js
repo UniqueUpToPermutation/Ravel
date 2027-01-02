@@ -624,34 +624,88 @@
     return [{ clef: at(0.5) < 57 ? "bass" : "treble", notes }];
   }
 
-  // What a track's name says it plays, without its number, or "" if it says nothing.
-  const NUMBER = /(?:[\s._#(-]*\d+|[\s._#(-]+[ivx]{1,4})\)?$/i, COPY = /[\s_(-]+copy[\s\d)]*$/i;
-  const ORDINAL = /^(?:1st|2nd|3rd|[4-9]th|first|second|third|fourth)\s+/i;
-  const baseName = name => String(name).trim().replace(COPY, "").replace(NUMBER, "").replace(ORDINAL, "").trim();
+  // What a track's name says: "Violin II.2" is { base: "Violin", part: 2, voice: 2 }, the
+  // second voice of the second violins. Part and voice are 0 if the name has none.
+  const NUMBER = /(?:[\s._#(-]*(\d+)|[\s._#(-]+([ivx]{1,4}))\)?$/i, COPY = /[\s_(-]+copy[\s\d)]*$/i;
+  const VOICE = /^(.*(?:\d|[\s._#(-][ivx]{1,4}))\)?(?:\s*\.\s*(\d+)|\s*\((\d+)\)|\s*([a-d]))$/i;
+  const ORDINAL = /^(1st|2nd|3rd|[4-9]th|first|second|third|fourth)\s+/i;
+  const fromRoman = s => [...s.toLowerCase()].map(c => ({ i: 1, v: 5, x: 10 })[c]).reduce((sum, v, i, all) => sum + (v < all[i + 1] ? -v : v), 0);
+  function parseName(name) {
+    let base = String(name).trim().replace(COPY, ""), part = 0, voice = 0, roman = false;
+    const first = ORDINAL.exec(base);
+    if (first) {
+      base = base.slice(first[0].length);
+      part = parseInt(first[1]) || ["first", "second", "third", "fourth"].indexOf(first[1].toLowerCase()) + 1;
+    }
+    const v = !first && VOICE.exec(base);
+    if (v) { base = v[1]; voice = +(v[2] || v[3]) || "abcd".indexOf(v[4].toLowerCase()) + 1; }
+    const n = NUMBER.exec(base);
+    if (n) {
+      const number = n[1] ? +n[1] : fromRoman(n[2]);
+      base = base.slice(0, n.index);
+      if (first) voice = number; else { part = number; roman = !n[1]; }
+    }
+    return { base: base.trim(), part, voice, roman };
+  }
+  const baseName = name => parseName(name).base;
   function instrument(name) {
     const base = baseName(name).toLowerCase().replace(/([^s])s$/, "$1");
     return /^(?:(?:new|unnamed|untitled|midi|audio)\s*)*(?:track|group|instrument)?$/.test(base) ? "" : base;
   }
 
-  // Puts tracks of the same instrument together, up to four: [{ name, notes, clef }]
-  // becomes [[index, ...], ...]. One that needs a grand staff keeps it to itself.
+  // Instruments from the top of an orchestral score to the bottom. The first that
+  // matches counts, so the special ones of a family are looked for before the rest.
+  const SCORE_ORDER = [
+    [1, /piccolo(?! trumpet)/], [3, /(alto|bass) flute/], [2, /flute/], [4, /recorder|whistle/],
+    [6, /oboe d|cor anglais|english horn/], [5, /oboe/], [9, /basset/], [10, /bass clarinet/], [8, /clarinet/],
+    [11, /soprano sax/], [12, /alto sax/], [13, /tenor sax/], [14, /bari\w* sax/], [15, /sax/],
+    [17, /contra ?bassoon|double bassoon/], [16, /bassoon/], [18, /wood ?wind|\bwinds?\b/],
+    [20, /\bhorns?\b/], [21, /trumpet/], [22, /cornet|fl[uü]gel/], [24, /bass trombone/], [23, /trombone/], [25, /euphonium/], [26, /tuba/], [27, /brass/],
+    [30, /timpani/], [31, /drum|percussion|cymbal|triangle|tambourine|gong|tam-tam/], [32, /glockenspiel|xylophone|vibraphone|marimba|bells|chimes|crotales/],
+    [34, /harp(?!si)/], [35, /guitar|lute|mandolin/], [36, /celesta/], [37, /piano|harpsichord|organ|keyboard|synth/],
+    [40, /soprano/], [41, /mezzo/], [42, /\balto\b/], [43, /\btenor\b/], [44, /baritone/], [45, /choir|chorus|voice|vocal/],
+    [50, /violin/], [51, /viola/], [52, /cello/], [53, /\bbass\b|contrabass/], [54, /string/]];
+  // names, in the host's order, become their indexes from the top staff to the bottom one.
+  // Those that don't say what they play come last, as the host has them.
+  function scoreOrder(names) {
+    const keys = names.map(name => {
+      const what = instrument(name), found = what && SCORE_ORDER.find(([, like]) => like.test(what));
+      return found ? { at: found[0], what, ...parseName(name) } : { at: 99 };
+    });
+    return keys.map((k, i) => i).sort((i, j) => {
+      const a = keys[i], b = keys[j];
+      return a.at - b.at || (a.at === 99 ? 0 : (a.what > b.what) - (a.what < b.what) || a.part - b.part || a.voice - b.voice) || i - j;
+    });
+  }
+
+  // Puts tracks on shared staves, up to four on each: [{ name, notes, clef }] becomes
+  // [[index, ...], ...]. Players of a wind instrument go together. Others have a staff for each
+  // part, such as Violin I and Violin II, which a voice such as Violin I.2 shares. One that
+  // needs a grand staff keeps it to itself.
   function group(tracks) {
-    const out = [], open = new Map();
+    const out = [], open = new Map(), said = tracks.map(t => ({ what: instrument(t.name), ...parseName(t.name) }));
     tracks.forEach((t, i) => {
-      const staves = splitStaves(t.name, t.notes, t.clef), what = staves.length > 1 ? "" : instrument(t.name), mates = what && open.get(what);
+      const { what, part } = said[i];
+      // "Violin" is the first violins, unless there is a "Violin I" beside it.
+      const number = part || (said.some(o => o.what === what && o.part === 1 && !o.voice) ? 0 : 1);
+      const key = !what || splitStaves(t.name, t.notes, t.clef).length > 1 ? "" : isWind(t.name) ? what : what + " " + number;
+      const mates = key && open.get(key);
       if (mates && mates.length < 4) return mates.push(i);
       const fresh = [i];
-      out.push(fresh); open.set(what, fresh);
+      out.push(fresh); open.set(key, fresh);
     });
     return out;
   }
 
-  // "Horn 1" and "Horn 2" share the name "Horn 1, 2".
+  // "Horn 1" and "Horn 2" share the name "Horn 1, 2"; "Violin I" and "Violin I.2" are "Violin I".
   function groupName(names) {
     if (names.length < 2) return names[0];
-    const numbers = names.map(n => (NUMBER.exec(n.trim().replace(COPY, "")) || [""])[0].replace(/[\s._#()-]/g, ""));
-    const base = baseName(names[0]);
-    return !numbers.every(Boolean) ? base : base + " " + (names.length > 2 ? numbers[0] + "–" + numbers[numbers.length - 1] : numbers.join(", "));
+    const said = names.map(parseName), numbers = [...new Set(said.map(n => n.part))];
+    if (numbers.length < 2) {
+      const main = said.findIndex(n => !n.voice), name = names[Math.max(main, 0)].trim().replace(COPY, "");
+      return main < 0 && !ORDINAL.test(name) ? VOICE.exec(name)[1] : name;
+    }
+    return !numbers.every(Boolean) ? said[0].base : said[0].base + " " + (numbers.length > 2 ? numbers[0] + "–" + numbers[numbers.length - 1] : numbers.join(", "));
   }
 
   // parts: [{name, notes}] or, for tracks that share staves, [{name, tracks: [{id, notes}]}]; opts: {meters, bpm, grid, triplets, key, lyrics, title}
@@ -766,5 +820,5 @@
     });
   }
 
-  root.Score = { buildMeasures, quantize, setStems, group, groupName, baseName, instrument, isHorn, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
+  root.Score = { buildMeasures, quantize, setStems, group, groupName, scoreOrder, parseName, baseName, instrument, isHorn, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
 })(typeof module === "object" ? module.exports : window);
