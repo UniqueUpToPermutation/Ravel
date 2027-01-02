@@ -28,6 +28,19 @@ const home = "C3 G3 C4 E4 | F3 A3 C4 F4 | G2 F3 B3 D4 | C3 G3 C4 E4 | ", away = 
 check("new key", keys(run(play(home + home + away + away + home + home))), "0 major, 7 major, 0 major");
 check("short visit", keys(run(play(home + "D3 F#3 C4 A4 | G2 G3 B3 D4 | " + home))), "0 major");
 
+// Chords that lean on others don't make a new key, also where the piece has only begun.
+const A7 = "A2 C#4 E4 G4 | A2 C#4 E4 G4 | ", Dm = "D3 F4 A4 D5 | D3 F4 A4 D5 | ", G7 = "G2 B3 D4 F4 | G2 B3 D4 F4 | ", C = "C3 E4 G4 C5 | C3 E4 G4 C5 | ";
+for (const up of [0, 3, 10]) for (const [name, text, want] of [["opening", C + A7 + Dm + G7 + C + C, "I V7/ii ii V7 I"], ["longer opening", C + A7 + Dm + Dm + G7 + C, "I V7/ii ii V7 I"],
+  ["going round", C + A7 + Dm + G7 + C + A7 + Dm + G7 + C, "I V7/ii ii V7 I V7/ii ii V7 I"]]) {
+  const r = run(play(text + "C3 E4 G4 C5", 2, up));
+  check(name + " +" + up, keys(r) + ": " + words(r), up + " major: " + want);
+}
+check("minor first", keys(run(play(Dm + A7 + Dm + "G2 Bb3 D4 G4 | G2 Bb3 D4 G4 | " + A7 + Dm + C + "F3 A3 C4 F4 | F3 A3 C4 F4 | " + G7 + C + G7 + C))).split(",")[0], "2 minor");
+
+// A bass that rocks between root and fifth is one chord; the six-four of a cadence is its own.
+check("rocking bass", words(run(play("C3 E4 G4 C5 | G2 E4 G4 C5 | F2 A3 C4 F4 | C3 A3 C4 F4 | C3 E4 G4 C5 | G2 E4 G4 C5"))), "I IV I");
+check("six-four", words(run(play("F2 A3 C4 F4 | C3 E4 G4 C5 | G2 E4 G4 C5 | G2 D4 F4 B4 | C3 E4 G4 C5 | C3 E4 G4 C5"))), "IV I I64 V7 I");
+
 // What the user chose is kept, and shows when the notes under it changed.
 const notes = play(plain), readings = [{ from: 1920, to: 3840, root: 0, quality: "major", sum: Harmony.sum([{ name: "", notes }], 1920, 3840) }, { from: 3840, to: 5760, none: true }];
 const mine = run(notes, { readings });

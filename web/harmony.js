@@ -34,7 +34,7 @@
 
   // How much evidence things need. Tuned on Bach chorales that experts had analyzed.
   const COST = { chord: 0.42, weak: 0.35, key: 1, applied: 0.38, borrowed: 0.5, other: 1.3, outside: 1.5, seventh: 0.07, ninth: 0.2 };
-  const GAIN = { cadence: 0.7, tonic: 0.15, home: 0.3, signature: 3 };
+  const GAIN = { cadence: 0.7, tonic: 0.15, home: 0.3, end: 0.3, signature: 3 };
   const BARS = 3; // a visit to another key is a new key from this length
 
   // What an applied chord leans on, in semitones above the tonic, or null.
@@ -133,7 +133,7 @@
           if (best[k] - change > v) { v = best[k] - change; step = bestAt[k]; }
           if (B[at] && lean[k] - change + GAIN.cadence > v) { v = lean[k] - change + GAIN.cadence; step = leanAt[k]; }
           if (all - change - COST.key > v) { v = all - change - COST.key; step = allAt; }
-        } else if (TONIC[at]) v = GAIN.home;
+        } else if (TONIC[at]) v = back ? GAIN.end : GAIN.home; // pieces mostly begin and end at home
         now[at] = v + (silent ? 0 : fits[i][j] + FIT[at]) + allowed(i, k, j);
         if (steps) steps[at] = step;
       }
@@ -141,7 +141,8 @@
       if (s % 8 === 7) yield;
     }
     let at = 0;
-    for (let x = 0; x < N; x++) if (sums[0][n - 1][x] > sums[0][n - 1][at]) at = x;
+    const ending = x => sums[0][n - 1][x] + TONIC[x] * GAIN.end;
+    for (let x = 0; x < N; x++) if (ending(x) > ending(at)) at = x;
     const path = [];
     for (let i = n - 1; i >= 0; i--) { path[i] = at; at = from[i][at]; }
     for (let i = 0; i < n; i++) {
@@ -198,10 +199,18 @@
     for (;;) {
       const parts = runs(beats, (x, y) => x.key === y.key);
       if (parts.length < 2) return;
-      const length = p => p[p.length - 1].b - p[0].a, bar = p => ms[p[0].bar].end - ms[p[0].bar].start;
+      // Chords that lead into a visit and are at home in the key before it, or after it at
+      // the start of a piece, don't count: C, A7, Dm in C major is no visit to D minor yet.
+      const length = (p, i) => {
+        const { key } = (parts[i - 1] || parts[i + 1])[0], own = x => x.bass !== null && (TONIC[x.key * C + x.chord]
+          || relation(KEYS[key].mode, mod(CHORDS[x.chord].root - KEYS[key].tonic, 12), CHORDS[x.chord].quality));
+        return p[p.length - 1].b - (p.find(own) || p[0]).a;
+      };
+      // A piece that begins on the tonic of its second key is in that key, unless the first one lasts.
+      const enough = i => !i && TONIC[parts[1][0].key * C + parts[0][0].chord] ? 2 * BARS : BARS, bar = p => ms[p[0].bar].end - ms[p[0].bar].start;
       const confirmed = p => p.some((x, i) => i && DOMINANT[p[i - 1].key * C + p[i - 1].chord] && TONIC[x.key * C + x.chord]);
-      const weak = parts.map((p, i) => ({ p, i })).filter(({ p }) => !p.some(x => x.keyChosen) && (length(p) < BARS * bar(p) || !confirmed(p)))
-        .sort((x, y) => length(x.p) - length(y.p))[0];
+      const weak = parts.map((p, i) => ({ p, i })).filter(({ p, i }) => !p.some(x => x.keyChosen) && (length(p, i) < enough(i) * bar(p) || !confirmed(p)))
+        .sort((x, y) => length(x.p, x.i) / enough(x.i) - length(y.p, y.i) / enough(y.i))[0];
       if (!weak) return;
       const { p, i } = weak, near = [parts[i - 1], parts[i + 1]].filter(Boolean).map(q => within(p, q[0].key, allowed));
       const won = near.reduce((a, b) => b.score > a.score ? b : a);
@@ -285,6 +294,12 @@
       const inside = x => x.bass !== null && CHORDS[x.chord].pcs.includes(x.bass), parts = [];
       for (const p of runs(run, (x, y) => x.bass === y.bass || !inside(y))) {
         if (parts.length && (p.length < 2 || run[0].silent || run[0].chosen && run[0].chosen.none)) parts[parts.length - 1].push(...p); else parts.push(p);
+      }
+      // Nor does one that rocks between the root and the fifth, unless it is the six-four of a cadence.
+      for (let i = 1; i < parts.length; i++) {
+        const fifth = p => CHORDS[p[0].chord].pcs[2] === p[0].bass, next = beats[run[run.length - 1].i + 1];
+        const cadence = i === parts.length - 1 && parts[i][0].strong && next && next.bass === parts[i][0].bass && DOMINANT[next.key * C + next.chord];
+        if (fifth(parts[i]) && !cadence && parts[i - 1].some(x => x.bass === CHORDS[x.chord].root)) parts[i - 1].push(...parts.splice(i--, 1)[0]);
       }
       for (const p of parts) {
         const { chosen, silent } = p[0], span = { from: p[0].a, to: p[p.length - 1].b, key: keyAt(p[0].a), chosen: !!chosen,
