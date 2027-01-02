@@ -80,6 +80,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   rest is drawn, as whole-bar rests stand mid-bar.
 - Dragging a note (`dragNote`, `drawMove`) draws only the moving notes, in the overlay, and edits
   once on release through `move`, as redrawing a long orchestral score takes most of a second.
+- A press that turns editing on draws the page again, so the browser sends no click for it:
+  `released` finishes it. Test presses on the notehead itself, as `tests/drivers/delete.js` does.
+- During note input, Delete with nothing selected takes back the note before the caret.
 - Settings: key, shortest note, triplets and what's shown belong to the piece, clefs and
   staves to a track. The format (top of `settings.js`) is ours, versioned and the same for
   every host; the script in the host keeps it. Here that is script data on the project and
