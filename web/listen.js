@@ -33,7 +33,7 @@ const Listen = (() => {
     NotAllowedError: windows ? "Ravel isn't allowed to use the microphone. Allow it in Windows Settings > Privacy & security > Microphone, then try again."
       : "Ravel isn't allowed to use the microphone. Allow it in System Settings > Privacy & Security > Microphone, then open Ravel again.",
     NotFoundError: "Ravel can't find a microphone. Connect one, or choose one in the computer's sound settings, then try again.",
-    missing: "This copy of Ravel can't use the microphone. Open the Ravel app itself, rather than running it from its source code.",
+    missing: "This copy of Ravel can't use the microphone. Quit it and open the Ravel app instead. In VS Code, Cmd+Shift+B builds and opens it.",
     NotReadableError: "The microphone is in use by another program. Close that program, then try again."
   };
   async function open() {

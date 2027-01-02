@@ -301,7 +301,7 @@ const Staves = (() => {
     tag.style.left = Math.max(8, x) + "px"; tag.style.fontSize = Math.max(9, Math.min(14, gap * 1.8)) + "px";
     const line = box.querySelector(".playing");
     line.hidden = head === null;
-    if (head !== null) line.style.transform = `translateX(${x + head * Editor.growth()}px)`;
+    if (head !== null) line.style.transform = `translateX(${x + head}px)`;
   }
 
   // ---- Selecting ----

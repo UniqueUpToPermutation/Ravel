@@ -50,8 +50,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
   (`resizePaper`), and markers are measured again once it settles. Measuring a big score
-  takes too long for each step, so until then most markers are hidden, and the numeral bar and harmony
-  staves (`zoom` in each) follow along on `Editor.grownLines`, the last measurements scaled. A right-click that
+  takes too long for each step, so until then everything beside the notes follows along (`zoom` in `editor.js`, `numerals.js`
+  and `staves.js`), from the last measurements scaled. Nothing may hide while zooming: the user sees that as flicker. A right-click that
   doesn't drag opens `#menu` for that bar.
 - Past the edges: `#table` keeps empty room (`around`) about the paper, so the paper's start is at
   `scrollLeft === around.x`, not 0. Only panning and zooming by hand go there. Any other scrolling
@@ -154,6 +154,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Ideas: the board (`ideas.js`) belongs to no piece and works while the host is closed. `src/ideas.rs` keeps one file per idea, in
   `RAVEL_IDEAS` or the user's application data; the format is at the top of `ideas.js`. `Ideas.keep` takes one from anywhere. Deleted
   ones can come back until Ravel is opened again. Claude can read and change the board while its switch is on, as the user asked, but never gets recordings or `heard`. `sound.js` plays notes without the host.
+- Headings, notes and folders are added from the board's right-click menu (`boardMenu`), where it was clicked, by request.
 - Folders on the board are `folders` and `homes` (which idea is in which) in its file. Each is a board of its own, and `places` count from its top left,
   so `moveTo` gives what it moves a new place. Searching (`flow`) shows ideas of all folders in rows and must not save places. Deleting a folder keeps what is in it.
   `layout` and `setLayout` are the whole arrangement, for one step to undo. `tests/drivers/folders.js` tries it.
@@ -197,6 +198,9 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - `write_music` takes whole bars in the words of `read_music`. `web/writing.js` reads them and matches them with the old
   notes, which keep what the words leave out. Claude must have read a bar with notes as it is now (`seen` in `claude.js`).
   `tests/drivers/writing.js` goes through all of it.
+- Reading is what the user waits for, so keep answers short and steps few. `look_at_piece` brings the selected bars and where each track plays.
+  Each `read_music` has a number (`readings` in `claude.js`), and with `since` the next one holds only what changed. Several conversations share
+  the page, so never leave out something only because `seen` has it. `tests/drivers/reading.js` checks it.
 - Changes other than notes are `{ k: "do", run }` steps in `undo` (`proposeDone`), or `track-…` ones (`proposeTracks`). They show in `#strip`
   and count as Claude's changes too. `tests/drivers/conducting.js` and `managing.js` check them.
   A step puts a value back only if it is still what Claude set (`swap` in `conducting.js`).
@@ -309,7 +313,7 @@ Not yet confirmed in the real Instrument X:
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
 - recording a piano with a real microphone, tapping the beats, and Fix delay, all tried only in Chromium with made-up takes. The user has reported a delay after recording on the Mac, so the microphone itself seems to work, in
-  `Ravel.app` (`cargo run` has no usage text)
+  `Ravel.app`. Debug builds carry `assets/source-Info.plist` inside, so that `cargo run` has a microphone too; that is untried on a Mac
 - directions for an idea, and how well Claude orchestrates one
 - ideas: the folder, sound in the web view, and whether laid ideas are saved with the project
 - Claude adding and naming instruments, changing settings and chords, and working on the board of ideas

@@ -43,6 +43,14 @@ addEventListener("load", async () => {
   desk.scrollLeft = around.x; $("b-edit").click(); await sleep(150); wheel(-60); await sleep(250); await until(() => !stage.classList.contains("zooming")); desk.scrollLeft = around.x;
   pick(1920);
   check("clicking a note works when zoomed", JSON.stringify(Editor._state.sel.map(n => n[0])) === "[1920]");
+  {
+    const row = Editor._layout().find(e => e.measure === 1), r = stage.getBoundingClientRect(), at = { clientX: r.left + row.staff.bars[1] - 4, clientY: r.top + row.staff.top + 1, bubbles: true };
+    stage.dispatchEvent(new MouseEvent("click", at)); await sleep(100);
+    desk.scrollLeft += 200; pos = { ...pos, t: "pos", at: 5000, playing: false }; showPosition(); await sleep(100);
+    check("a selected bar stays in sight while zooming", await steady("1.5", "#overlay .bar") && await steady("0.7", "#overlay .bar"));
+    check("so do the names and the playhead", await steady("1.2", "#names div, #playhead") && await steady("0.9", "#names div, #playhead"));
+    zoomTo("1", 0, 0); await sleep(200);
+  }
   $("pages").click(); await sleep(200); was = $("stage").offsetWidth; wheel(-100); await sleep(250); await until(() => !stage.classList.contains("zooming"));
   check("pages zoom too", $("stage").offsetWidth > was * 1.1);
   check("pages have no scroll bars", bars());

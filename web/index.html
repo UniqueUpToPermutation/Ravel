@@ -70,8 +70,8 @@
   .dyn { font: italic 700 18px/1 var(--serif); }
   [popover] { position: fixed; inset: 142px 16px auto auto; margin: 0; padding: 16px; color: var(--ink);
     background: var(--bar); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 36px #0003; }
-  #menu { inset: auto; padding: 5px; border-radius: 9px; }
-  #menu:popover-open { display: flex; flex-direction: column; } #menu button { height: 28px; justify-content: flex-start; }
+  :is(#menu, #boardmenu) { inset: auto; padding: 5px; border-radius: 9px; }
+  :is(#menu, #boardmenu):popover-open { display: flex; flex-direction: column; } :is(#menu, #boardmenu) button { height: 28px; justify-content: flex-start; }
   #b-play { min-width: 64px; }
   #instruments { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; color: var(--ink); background: var(--bar);
     border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 70px #0006; overflow: hidden; }
@@ -137,7 +137,7 @@
   #desk { flex: 1; min-height: 0; overflow: hidden; overflow-anchor: none; }
   #table { box-sizing: content-box; width: max-content; min-width: 100%; min-height: 100%; padding: var(--aroundy, 0) var(--aroundx, 0); } /* room to pan past the paper */
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
-  .zooming :is(#lanes, #overlay, #trace, #playhead, #names) { visibility: hidden; }
+  .zooming #trace { visibility: hidden; }
 
   /* Keys and Roman numerals. Three colors say what a chord does in its key. */
   :root { --rest: light-dark(#cbe2fb, #1f3a57); --on-rest: light-dark(#1b4f86, #b5d8fb); --away: light-dark(#c6e9d3, #1b4231); --on-away: light-dark(#1c6a45, #a5e0bf);
@@ -241,7 +241,7 @@
   #overlay :is(.ghost, .next).second { color: #1f8f4e; } #overlay :is(.ghost, .next).third { color: #b8620f; } #overlay :is(.ghost, .next).fourth { color: #a8328c; }
   #overlay :is(.ghost, .next) svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; fill: currentColor; font: italic 600 10px var(--serif); }
   /* The bar that is a piano roll: what is engraved there gives way to bars as long as the notes. */
-  #stage:not(.zooming) #paper .rolled { visibility: hidden; }
+  #paper .rolled { visibility: hidden; }
   #overlay .roll { inset: 0; } #stage.stretch { cursor: ew-resize; } #stage.held { cursor: grabbing; }
   #overlay .roll svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; color: #2557d6; }
   .roll .second { color: #1f8f4e; } .roll .third { color: #b8620f; } .roll .fourth { color: #a8328c; }
@@ -436,12 +436,13 @@
 <aside id="ask" aria-label="Conversation with Claude" hidden></aside>
 </div>
 <section id="ideas" aria-label="Board of ideas" hidden>
-  <div id="boardtools"><button type="button" id="recordidea" class="main" title="Record an idea, without a click (M)">Record</button><select id="boardear" aria-label="What you record"><option value="voice">Voice</option><option value="piano">Piano</option></select><button type="button" id="addheading" class="outlined">Add a heading</button><button type="button" id="addnote" class="outlined">Add a note</button><button type="button" id="addfolder" class="outlined">New folder</button><span class="gap"></span>
+  <div id="boardtools"><button type="button" id="recordidea" class="main" title="Record an idea, without a click (M)">Record</button><select id="boardear" aria-label="What you record"><option value="voice">Voice</option><option value="piano">Piano</option></select><span class="gap"></span>
     <input id="findidea" type="search" placeholder="Find an idea" aria-label="Find an idea"><select id="whichideas" aria-label="Which ideas to show"><option value="all">All ideas</option><option value="here">This piece</option></select><button type="button" id="ideasfolder" title="Ideas are files on this computer">Show files</button></div>
   <nav id="boardpath" aria-label="Folder" hidden></nav>
   <div id="boarddesk"><div id="noideas" class="empty" hidden><h2></h2><p></p></div><div id="board"></div></div>
   <div id="idea" hidden></div>
 </section>
+<div id="boardmenu" popover="manual" role="menu" aria-label="Board"><button type="button" role="menuitem" id="addheading">Add a heading</button><button type="button" role="menuitem" id="addnote">Add a note</button><button type="button" role="menuitem" id="addfolder">New folder</button></div>
 <div id="foldermenu" popover role="dialog" aria-label="Move to a folder"></div>
 <div id="said" role="status"></div>
 <div id="message" role="alert"></div>
@@ -725,14 +726,14 @@ function zoomTo(value, x, y, byHand = true) {
   const stage = $("stage"), paper = $("paper"), a = paper.getBoundingClientRect(); // the stage can be wider than the music
   const fx = (x - a.left) / a.width, fy = (y - a.top) / a.height;
   localStorage[zoomKey()] = value;
-  resizePaper();
+  resizePaper(); Laid.draw();
   const b = paper.getBoundingClientRect();
   scrollDesk(b.left + fx * b.width - x, b.top + fy * b.height - y, true);
   if (!byHand) keepSight(true)();
   showZoom();
   Numerals.close(); Staves.close();
-  Numerals.zoom(); Staves.zoom();
-  stage.classList.add("zooming"); // markers are placed again once it settles
+  Editor.zoom(b.width / a.width); Numerals.zoom(); Staves.zoom(); showPosition();
+  stage.classList.add("zooming"); // everything beside the notes is drawn again once it settles
   clearTimeout(settling);
   settling = setTimeout(() => { stage.classList.remove("zooming"); Editor.draw(); Laid.draw(); Numerals.draw(); showPosition(); }, 100);
 }

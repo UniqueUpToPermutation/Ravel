@@ -9,6 +9,7 @@ yes the menu keeps the bar it is on
 cards: Violin, bar 1, Violin, bar 2
 yes they don't overlap
 yes dragging a card moves it, and it stays
+yes the heading is where the click was
 yes a heading stays, an empty note doesn't
 found: Violin, bar 1
 yes an idea opens and takes a new name

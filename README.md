@@ -49,9 +49,9 @@ written on two staves, the higher pair on top. Double basses are written an octa
 ### Keep your ideas
 
 Choose **Ideas** at the top left for a board of musical ideas, shared by all your pieces. Arrange the cards as you like, and
-add headings and notes. To make one, select some bars and choose **Keep as idea** in the Home tab, or sing or play one with Record.
+right-click an empty spot to add a heading, a note or a folder there. To make one, select some bars and choose **Keep as idea** in the Home tab, or sing or play one with Record.
 
-Choose **New folder** to sort them. Drag a card onto a folder, or choose **Move to** on it, and double-click the folder to open it.
+Folders keep them sorted. Drag a card onto a folder, or choose **Move to** on it, and double-click the folder to open it.
 Folders can lie in folders. **Find an idea** looks in all of them, and deleting a folder keeps its ideas.
 
 To catch an idea quickly, choose **Record** on the board, also with no project open, and play freely. Later, open the idea and choose

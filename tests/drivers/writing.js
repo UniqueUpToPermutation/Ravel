@@ -16,7 +16,7 @@ addEventListener("load", async () => {
   tell("before looking", line(await write("added notes", [2, 1, "1 C5 1"])));
   await call("look_at_piece");
   tell("bar not read", line(await write("changed the violin", [1, 1, "1 G4 4"])));
-  const first = await call("read_music", { from_bar: 1, to_bar: 2, tracks: [1] }); tell("read", first);
+  const first = await call("read_music", { from_bar: 1, to_bar: 2, tracks: [1] }); tell("read", first.replace(/reading \d+/, "reading N"));
 
   // What was read can be written back without changing anything, down to the details the words leave out.
   const own = k => first.split(`\nBar ${k}`)[1].split("\n")[1].replace(/^1: /, "");
