@@ -247,6 +247,7 @@ function readMeta() {
     "protocol": 2, // 2: our own articulation names, and settings
     "storage": typeof project.setScriptData == "function",
     "explore": true,
+    "seek": true,
     "arrange": typeof project.addTrack == "function" && typeof project.removeTrack == "function" ? 2 : 0, // 2: can rename in the same step
     "settings": readSettings(project),
     "file": String(project.getFileName() || "").split(/[\/\\]/).pop(),
@@ -529,6 +530,10 @@ function applyOp(op) {
   if(op.k == "open") { // shows a track; not in the docs
     var opened = sameTrack(op.i, op.name), editor = SV.getMainEditor();
     if(typeof editor.setCurrentTrack == "function") editor.setCurrentTrack(opened);
+    return;
+  }
+  if(op.k == "seek") { // playback carries on from there, if it was on
+    SV.getPlayback().seek(SV.getProject().getTimeAxis().getSecondsFromBlick(toBlicks(op.at)));
     return;
   }
   if(op.k == "play") {

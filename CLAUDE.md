@@ -178,7 +178,7 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 
 - Out: `@@IXS{json}IXS@@`, ASCII only. `t` is `meta`, `track`, `pos`, `link`, `diag` or `ack`.
 - In: `@@IXE{"id","ops","reply"}IXE@@`; `reply` is `print` or `clipboard`. Ops: `set {i,from,to}`,
-  `del {i,from}`, `add {i,to}`, `play {at?}`, `stop`, `read`, `open {i,name}` (shows that track),
+  `del {i,from}`, `add {i,to}`, `play {at?}`, `seek {at}` (if `meta.seek`), `stop`, `read`, `open {i,name}` (shows that track),
   `settings {was,piece,tracks:[{i,was,settings}]}`; `was` is the id it replaces, or null.
   `track-new {name,like?,likeName?,rename?: {i,was,to}}`, `track-del {i,key,name,notes}` and `track-back {key}` are sent alone; the ack's `at` is the
   track's number. `like` is a track to copy without its notes. `meta.arrange` says whether the host can do this (2: also `rename`).

@@ -27,9 +27,11 @@ addEventListener("load", async () => {
 
   $("b-edit").click(); await sleep(150);
   point(Editor.place(7680).x, yAt(0, 34)); check("nothing outside note input", !ghost() && !tag());
-  key("n"); check("shown as note input starts", !!ghost() && !tag());
+  const cursor = () => getComputedStyle($("stage")).cursor;
+  check("mouse pointer as usual outside note input", cursor() !== "none");
+  key("n"); check("shown as note input starts", !!ghost() && !tag()); check("mouse pointer hidden behind it", cursor() === "none");
   await write("start of an empty bar", 0, 7680, 35);
-  point(Editor.place(7680).x, yAt(0, 35)); check("gone over the note just written", !ghost() && $("stage").classList.contains("taken"));
+  point(Editor.place(7680).x, yAt(0, 35)); check("gone over the note just written", !ghost() && $("stage").classList.contains("taken")); check("mouse pointer back there", cursor() === "pointer");
   await undo();
   await write("second beat of an empty bar", 0, 8640, 36, -3); await undo();
   await write("last beat of an empty bar", 1, 10560, 29, 3); await undo();
@@ -52,12 +54,13 @@ addEventListener("load", async () => {
   key("+"); check("a natural after it", signs(8640, 32) === 1); await undo();
 
   // Typing goes to the caret, whatever the pointer is over.
-  key("c"); await settle(); check("typing: a tag on the caret instead", !ghost() && !!tag());
+  key("c"); await settle(); check("typing: a tag on the caret instead", !ghost() && !!tag()); check("mouse pointer back while typing", cursor() === "crosshair");
   const top = tag().getBoundingClientRect(), caret = document.querySelector("#overlay .caret").getBoundingClientRect();
   check("the tag sits on the caret", Math.abs(top.left - caret.left) < 1 && Math.abs(top.bottom - caret.top) < 1);
   point(Editor.place(11520).x, yAt(0, 34)); check("back once the pointer moves", !!ghost() && !tag());
   document.body.dispatchEvent(new MouseEvent("mousemove", { clientX: 1, clientY: 1, bubbles: true })); check("the tag once it leaves", !ghost() && !!tag());
-  await undo(); key("Escape"); check("gone after Escape", !ghost() && !tag());
+  await undo(); point(Editor.place(11520).x, yAt(0, 34)); key("Escape"); check("gone after Escape", !ghost() && !tag()); check("mouse pointer back after it", cursor() !== "none");
+  key("n"); $("b-edit").click(); await sleep(100); check("mouse pointer back after editing", cursor() !== "none"); $("b-edit").click(); await sleep(100);
 
   // On pages, and on a grand staff, where the pitch decides the staff.
   $("b-edit").click(); $("pages").click(); await sleep(200); $("b-edit").click(); await sleep(150); key("n");

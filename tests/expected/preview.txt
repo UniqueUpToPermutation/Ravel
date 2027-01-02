@@ -1,8 +1,11 @@
 yes nothing outside note input
+yes mouse pointer as usual outside note input
 yes shown as note input starts
+yes mouse pointer hidden behind it
 yes start of an empty bar: drawn where it was shown
   7680/8640/72 voice 1
 yes gone over the note just written
+yes mouse pointer back there
 yes second beat of an empty bar: drawn where it was shown
   8640/9600/74 voice 1
 yes last beat of an empty bar: drawn where it was shown
@@ -28,10 +31,13 @@ yes sharp: drawn where it was shown
 yes no sharp again in that bar
 yes a natural after it
 yes typing: a tag on the caret instead
+yes mouse pointer back while typing
 yes the tag sits on the caret
 yes back once the pointer moves
 yes the tag once it leaves
 yes gone after Escape
+yes mouse pointer back after it
+yes mouse pointer back after editing
 yes on a page: drawn where it was shown
   7680/8640/69 voice 1
 staves treble,treble,bass
