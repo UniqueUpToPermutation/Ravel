@@ -157,7 +157,7 @@ failed=0
 if [ $# -eq 0 ]; then
   cargo test --quiet --workspace > "$out/cargo.out" 2>&1 && echo "ok   cargo test" || { echo "FAIL cargo test (see $out/cargo.out)"; failed=1; }
   for f in fuzz marks-fuzz musicxml harmony reduction order listen; do node "tests/$f.js" > "$out/$f.out" 2>&1 && echo "ok   $f" || { echo "FAIL $f (see $out/$f.out)"; failed=1; }; done
-  set -- live clipboard entry delete markings dynamics hairpins accidentals panorama playback playhead navigate menu select voices settings combine spacing switch harmony staves instruments claude reading chat writing conducting managing preview drag roll listen ideas directions long-ideas free-ideas folders hear ribbon bass export
+  set -- live clipboard entry delete markings dynamics hairpins accidentals panorama playback playhead navigate menu select voices settings combine spacing switch harmony staves instruments claude reading chat writing conducting managing preview drag roll listen ideas directions long-ideas free-ideas folders sketch hear ribbon bass export
 fi
 # Three at a time: macOS slows hidden windows down when many run together. On
 # Windows one at a time, as they share the clipboard.

@@ -160,7 +160,7 @@ const Instruments = (() => {
   }
 
   // Why tracks can't be changed now, or "". "level" is what the host must be able to do, as in meta.arrange.
-  const missing = level => !Editor.attached() ? "A pasted score is view-only, so its instruments can't be changed."
+  const missing = level => Sketch.on ? "An idea has one part. Go back to the score to change its instruments." : !Editor.attached() ? "A pasted score is view-only, so its instruments can't be changed."
     : !meta || connection === "closed" || connection === "opening" ? "Open a project in Instrument X first."
     : Editor.outdated() || !(meta.arrange >= level) ? Editor.RESCAN
     : Editor.blocked() ? "Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X." : "";

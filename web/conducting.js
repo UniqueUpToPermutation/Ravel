@@ -332,7 +332,8 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     const found = idea === undefined ? null : await ideaAt(idea);
     if (!found) await board();
     if (found) Ideas.open(true, found.id); else Ideas.shelves.go(null);
-    return found ? `The user sees the idea "${found.name}".` : "The user sees the board of ideas.";
+    if (found && !found.free && Sketch.id !== found.id) throw new Problem(Editor.drafting ? Editor.WAITING : "The user is recording or changing something. Try again in a moment.");
+    return found ? `The user sees the idea "${found.name}".` + (found.free ? "" : " It is open like a score of its own: look_at_piece, read_music, write_music, mark_music, play and the others are about it now, until show_music with score.") : "The user sees the board of ideas.";
   }
 
   async function print_score() {

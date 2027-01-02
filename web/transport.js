@@ -2,7 +2,7 @@
 // dropped there and replayed once it says "ready".
 const Transport = (() => {
   const waiting = new Map();
-  let next = 1, listener = null;
+  let next = 1, listener = null, standing = null;
   const post = message => window.ipc.postMessage(JSON.stringify(message));
   const request = message => new Promise(done => { waiting.set(next, done); post({ ...message, id: next++ }); });
   const base64 = bytes => { const words = []; for (let k = 0; k < bytes.length; k += 32768) words.push(String.fromCharCode(...bytes.subarray(k, k + 32768))); return btoa(words.join("")); };
@@ -11,7 +11,8 @@ const Transport = (() => {
     start(onMessage) { listener = onMessage; post({ do: "ready" }); },
     receive(message) { if (listener) listener(message); },
     request,
-    edit: ops => request({ do: "edit", ops }),
+    edit: ops => standing ? standing(ops) : request({ do: "edit", ops }),
+    stand(answer) { standing = answer; }, // what answers edits in place of the host, or null; see sketch.js
     reply(id, result) { waiting.get(id)?.(result); waiting.delete(id); },
     ask: what => post({ do: what }),
     answer: (id, ok, text) => post({ do: "claude", id, ok, text }),

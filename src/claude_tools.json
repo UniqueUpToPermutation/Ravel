@@ -376,10 +376,14 @@
   {
     "name": "show_music",
     "title": "Show music",
-    "description": "Scrolls Ravel to some bars and selects them, so that the user sees what you mean. It can also color the music of one chord, or show one track alone, or all again.",
+    "description": "Scrolls Ravel to some bars and selects them, so that the user sees what you mean. It can also color the music of one chord, or show one track alone, or all again, or go back to the score from an idea or the board.",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "score": {
+          "type": "boolean",
+          "description": "true to leave the board or the idea that is open and go back to the score first"
+        },
         "from_bar": {
           "type": "integer",
           "minimum": 1
@@ -1049,7 +1053,7 @@
   {
     "name": "show_ideas",
     "title": "Show the board of ideas",
-    "description": "Opens the board of ideas in Ravel for the user, or one idea or folder on it. show_music goes back to the score.",
+    "description": "Opens the board of ideas in Ravel for the user, or one idea or folder on it. An idea with beats opens like a score of its own, with one track: look_at_piece, read_music, write_music, mark_music, change_settings, play, print_score and take_back then are about the idea, and its bars count from its start. That is how to change the notes of an idea. show_music with score goes back to the score.",
     "inputSchema": {
       "type": "object",
       "properties": {

@@ -1,10 +1,8 @@
 yes the recording arrives whole, in pieces
 yes its card is small and shows only the beginning
 card: 894 bars · 30 min · 4/4 · today
-yes opened, only the beginning is drawn
-yes and more on the way down
-yes its lines are numbered, on through the pages
-yes it plays
+yes opened, all of it is there, in panorama
+yes it plays from any bar
 yes so does the recording
 laid: 0/16/894 over ticks 3840 to 65280, 192 notes
 strip: Half an hour from bar 2 · bars 1–16 of 894 · moved down 5 semitones

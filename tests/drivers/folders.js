@@ -43,7 +43,7 @@ addEventListener("load", async () => {
   check("dragging onto the way back", await drag(cardOf(names[0]), $("boardpath").querySelector("button"))); log("inside: " + seen());
   key("Escape"); await sleep(50); log("top: " + seen());
   const places = JSON.stringify((await disk()).places); await find("n"); log("found everywhere: " + seen()); check("with their folders", /· Quartet/.test(cardOf(names[1]).textContent)); check("searching moves nothing", JSON.stringify((await disk()).places) === places); await find("");
-  Ideas.open(true, Ideas.all().find(i => i.name === names[1]).id); key("Escape"); await sleep(50); check("an open idea goes back to its folder", path() === "All ideas › Quartet"); key("Escape"); if (path()) key("Escape"); await sleep(50);
+  Ideas.open(true, Ideas.all().find(i => i.name === names[1]).id); await settle(); document.querySelector("#ideabar button").click(); await sleep(50); check("an open idea goes back to its folder", path() === "All ideas › Quartet"); key("Escape"); if (path()) key("Escape"); await sleep(50);
   cardOf("Quartet").focus(); key("Delete"); await sleep(50); log("folder deleted: " + seen() + " | " + $("said").textContent); check("no idea is lost", Ideas.all().length === 3);
   press("#said", "Undo"); await sleep(50); log("back: " + seen());
 

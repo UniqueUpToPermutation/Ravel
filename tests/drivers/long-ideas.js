@@ -17,15 +17,10 @@ addEventListener("load", async () => {
   const card = document.querySelector(`.card[data-id="${idea.id}"]`);
   check("its card is small and shows only the beginning", card.offsetWidth < 520 && card.offsetHeight < 260 && !!card.querySelector(".more") && card.querySelectorAll(".abcjs-note").length < 60, [card.offsetWidth, card.offsetHeight]);
   log("card: " + card.querySelector(".meta").textContent);
-  press(`.card[data-id="${idea.id}"]`, "Open"); await sleep(100);
-  const page = document.querySelector("#idea main"), first = q("#idea .paper").length;
-  check("opened, only the beginning is drawn", first <= 2, first);
-  for (let k = 0; k < 3; k++) { page.scrollTop = page.scrollHeight; await sleep(150); }
-  check("and more on the way down", q("#idea .paper").length > first);
-  const lines = q("#idea .abcjs-bar-number").map(e => +e.textContent);
-  check("its lines are numbered, on through the pages", lines.length > 9 && lines.every((n, k) => !k || n > lines[k - 1] && n - lines[k - 1] < 12), lines);
-  press("#idea", "Hear it"); await sleep(200); check("it plays", Sound.on); Sound.stop();
-  press("#idea", "Hear the recording"); await sleep(600); check("so does the recording", Sound.on, msg()); Sound.stop();
+  press(`.card[data-id="${idea.id}"]`, "Open"); await settle(); await sleep(300);
+  check("opened, all of it is there, in panorama", Sketch.on && view.measures.at(-1).start >= (BARS - 1) * 3840 && q("#paper .abcjs-notehead").length === notes.length, [view.measures.length, q("#paper .abcjs-notehead").length]);
+  Editor.playFrom(view.measures[600].start); await sleep(400); check("it plays from any bar", Sound.on && pos.playing && pos.m === 600, pos); Sound.stop();
+  press("#ideabar", "Hear the recording"); await sleep(600); check("so does the recording", Sound.on, msg()); Sound.stop();
 
   $("b-score").click(); Laid.lay(idea.id, 3840); await settle(); await sleep(150);
   const bars = () => { const x = Laid.list()[0]; return x.idea.bars.join("/") + " over ticks " + x.at + " to " + x.to + ", " + x.idea.notes.length + " notes"; };
