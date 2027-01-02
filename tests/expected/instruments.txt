@@ -1,21 +1,21 @@
 yes an edit to undo later
 yes opens
-Violin, Flute, Violin 2 | Added Violin 2, with the sound of Violin.
+Violin, Flute, Violin 2 | Added Violin 2 as a copy of Violin, so it has the same sound.
 yes starts empty and stays selected nowhere
 yes shares the staff of the first
-Violin, Flute, Violin 2, Oboe | Added Oboe. In Instrument X, choose the sound of Oboe.
-Violin, Flute, Violin 2, Oboe, Cello | Added Cello. In Instrument X, choose the sound of Oboe and Cello.
+Violin, Flute, Violin 2, Oboe | Added Oboe. Now choose the sound of Oboe in Instrument X.
+Violin, Flute, Violin 2, Oboe, Cello | Added Cello. Now choose the sound of Oboe and Cello in Instrument X.
 yes an empty cello has a bass clef
-Violin, Flute, Violin 2, Oboe, Cello, Harp | Added Harp. In Instrument X, choose the sound of Oboe, Cello, and Harp.
-Violin, Flute, Violin 2, Oboe, Cello | Undone. In Instrument X, choose the sound of Oboe and Cello.
-Flute, Violin 2, Oboe, Cello | Removed Violin and its 8 notes. In Instrument X, choose the sound of Oboe and Cello.
+Violin, Flute, Violin 2, Oboe, Cello, Harp | Added Harp. Now choose the sound of Oboe, Cello, and Harp in Instrument X.
+Violin, Flute, Violin 2, Oboe, Cello | Undone. Now choose the sound of Oboe and Cello in Instrument X.
+Flute, Violin 2, Oboe, Cello | Removed Violin and its 8 notes. Now choose the sound of Oboe and Cello in Instrument X.
 yes its notes went with it
 Violin 2 | Removed Cello.
 yes the last one stays
 yes no editing behind the window
 yes closes
-Violin 2, Cello, Cello 2 | Added Cello 2. In Instrument X, choose the sound of Cello and Cello 2.
-Violin 2, Cello, Cello 2 | Cello 2 is back, as the last track. In Instrument X, choose the sound of Cello and Cello 2.
+Violin 2, Cello, Cello 2 | Added Cello 2. Now choose the sound of Cello and Cello 2 in Instrument X.
+Violin 2, Cello, Cello 2 | Cello 2 is back, as the last track. Now choose the sound of Cello and Cello 2 in Instrument X.
 Violin 2, Cello, Oboe, Flute
 Violin 2, Cello, Oboe, Flute, Violin
 yes the violin is back with every note
@@ -30,5 +30,10 @@ Flute, Violin 2, Oboe, Cello, Violin | Instrument X refused the change: the trac
 yes still undoable
 yes its notes are right again
 yes the same track is still shown
+yes the new track is selected
+yes also on a shared staff
+yes lists functions
+yes reads what is about instruments
+yes holds no names of tracks
 read-only: false Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X.
 done

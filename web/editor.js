@@ -776,6 +776,22 @@ const Editor = (() => {
     fitLayer(view.voices[S.bar.voice]);
   }
 
+  // Selects the first bar of a track and brings its staff into view.
+  function goTo(track) {
+    const k = view ? view.voices.findIndex(v => v.tracks.includes(track)) : -1;
+    if (k < 0) return;
+    if (!S.on) toggle();
+    const at = view && view.voices.findIndex(v => v.tracks.includes(track));
+    if (!S.on || !(at >= 0)) return;
+    const v = view.voices[at], own = [0, 1, 2, 3, 4, 5, 6, 7].find(layer => trackOf(v, layer) === track && holds(v, layer));
+    selectBar(at, 0, false);
+    if (v.tracks.length > 1) { plain(); S.sel = []; } // the bar also holds the other tracks' notes
+    if (own !== undefined) { S.layer = own; S.track = track; }
+    draw();
+    const mark = el("overlay").querySelector(".bar, .caret");
+    if (mark) reveal(mark);
+  }
+
   // Dragging draws a box and selects the notes in it, on the staff where it began.
   function startDrag(event) {
     if (event.button || !view) return;
@@ -1372,5 +1388,5 @@ const Editor = (() => {
     if (mark) reveal(mark);
   }
 
-  return { get on() { return S.on; }, keyName, draw, lines, select, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || queue.length > 0 };
+  return { get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || queue.length > 0 };
 })();

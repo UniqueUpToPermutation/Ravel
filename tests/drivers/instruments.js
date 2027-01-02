@@ -69,6 +69,18 @@ addEventListener("load", async () => {
   $("part").value = String(at); $("part").dispatchEvent(new Event("change"));
   key("i"); await press("Remove Flute"); await press("Done");
   check("the same track is still shown", meta.tracks[+$("part").value].name === "Violin" && view.voices.length === 1);
+  // Closing goes to the staff of what was added.
+  $("part").value = "all"; $("part").dispatchEvent(new Event("change")); $("b-edit").click(); await sleep(100);
+  key("i"); await press("Add Tuba"); await press("Done");
+  check("the new track is selected", Editor.on && same(Editor._state.bar && Editor.selection().bars.tracks.map(i => meta.tracks[i].name), ["Tuba"]));
+  key("i"); await press("Add Violin"); await press("Done");
+  check("also on a shared staff", meta.tracks[Editor._state.track].name === "Violin 3" && !Editor.selection().notes.length);
+  // What scripts can do, without any music in it.
+  $("explore").click(); await until(() => !$("found").hidden);
+  const list = JSON.parse($("found").value);
+  check("lists functions", list.functions.track.includes("getMixer") === false && list.functions.project.includes("addTrack") && list.functions.reference.includes("getTarget"));
+  check("reads what is about instruments", list.values["track0.getInstrument"] !== undefined);
+  check("holds no names of tracks", !/Oboe|Edit Test/.test($("found").value));
   Editor.linked({ t: "link", allow: false }); key("i"); log("read-only: " + box.open + " " + msg());
   log("done"); post({ do: "quit" });
 });
