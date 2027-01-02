@@ -101,14 +101,20 @@ const Claude = (() => {
     },
 
     // Only ideas that lie over the score. The rest of the board is none of Claude's business, by the user's choice.
-    async read_idea() {
+    async read_idea(args = {}) {
       const list = Laid.list(), { key } = await piece(), signature = view ? view.key : key;
       if (!list.length) throw new Problem("No idea lies over the score. The user can lay one there with Lay an idea in Ravel's Home tab.");
+      const first = (args.from_bar || 1) - 1, last = (args.to_bar || Infinity) - 1;
+      let size = 0;
       const out = ["These are the user's own sketches. They lie over the score but aren't part of it: no instrument plays them."];
       for (const x of list) {
         const [a, b] = span(x), bars = bigEnough(b), inBar = split(Laid.notesOf(x), bars, a, b), levels = {};
-        out.push("", `Idea "${x.idea.name}", over ${over(x)}` + (x.shift ? `, moved ${x.shift > 0 ? "up" : "down"} ${Math.abs(x.shift)} semitones from how it was made` : "") + ":");
-        for (let k = a; k <= b; k++) out.push(`Bar ${k + 1}: ` + (inBar[k].length ? bar(inBar[k], bars[k], signature, x.id, levels) : "silent"));
+        out.push("", `Idea "${x.idea.name}", over ${over(x)}` + (x.shift ? `, moved ${x.shift > 0 ? "up" : "down"} ${Math.abs(x.shift)} semitones from how it was made` : "") + (x.idea.bars[1] - x.idea.bars[0] < x.idea.bars[2] ? `. These are bars ${x.idea.bars[0] + 1} to ${x.idea.bars[1]} of its ${x.idea.bars[2]}, which the user chose to show` : "") + ":");
+        for (let k = Math.max(a, first); k <= Math.min(b, last); k++) {
+          const text = `Bar ${k + 1}: ` + (inBar[k].length ? bar(inBar[k], bars[k], signature, x.id, levels) : "silent");
+          if (size && size + text.length > LONG) { out.push(`Stopped before bar ${k + 1}, as this is long. Read on with from_bar ${k + 1}.`); break; }
+          size += text.length; out.push(text);
+        }
         const said = x.idea.directions.map(d => { const [c, e] = Laid.barsIn(x, d); return `${range("Bar", c + 1, e + 1)}: ${d.text}`; });
         out.push(...(said.length ? ["The user's directions for it:", ...said] : ["The user wrote no directions for it."]));
       }

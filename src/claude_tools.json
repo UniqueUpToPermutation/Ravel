@@ -41,7 +41,14 @@
     "name": "read_idea",
     "title": "Read the idea over the score",
     "description": "Reads the musical ideas that the user laid over the score, such as something they sang or played on the piano, with the user's directions for what to do with them, by bar. Notes are written as in read_music, where they lie over the score and in its key. An idea is a sketch that no instrument plays. To orchestrate one, read the music around it, give its lines to instruments that are in the score, within their ranges and in keeping with the directions, and write all parts in one call of write_music, or a few bars for each call if the idea is long or the orchestra large, as one change holds at most 500 notes. Reading an idea isn't reading the score: bars that already have notes must be read with read_music before you write in them. Don't move or change the idea's harmony unless the directions ask for it. You can't add instruments; if a direction needs one that is missing, say so.",
-    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from_bar": { "type": "integer", "minimum": 1, "description": "First bar of the score to read the ideas over. Leave out to begin with the first idea." },
+        "to_bar": { "type": "integer", "minimum": 1, "description": "Last bar to read, included. Leave out to read to the end." }
+      },
+      "additionalProperties": false
+    },
     "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
   },
   {

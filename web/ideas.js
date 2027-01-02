@@ -64,15 +64,23 @@ const Ideas = (() => {
     const idea = proper({ v: VERSION, id: makeId(), made: new Date().toISOString(), from: title(), used: [], ...what });
     if (!idea) return null;
     if (recording) {
-      const bytes = new Uint8Array(recording.data);
-      let text = "";
-      for (let k = 0; k < bytes.length; k += 32768) text += String.fromCharCode(...bytes.subarray(k, k + 32768));
-      if ((await ask("record", { idea: idea.id, type: recording.type, data: btoa(text) })).ok) idea.recording = { type: recording.type, seconds: recording.seconds };
+      if (await record(idea.id, recording)) idea.recording = { type: recording.type, seconds: recording.seconds };
     }
     if (!(await save(idea)).ok) return null;
     list.push(idea); chosen = idea.id;
     changed();
     return idea;
+  }
+
+  // In pieces of 3 MB, as half an hour of sound is too much for one message.
+  async function record(id, { data, type }) {
+    const SIZE = 3 << 20, bytes = new Uint8Array(data);
+    for (let at = 0; at === 0 || at < bytes.length; at += SIZE) {
+      const piece = bytes.subarray(at, at + SIZE), words = [];
+      for (let k = 0; k < piece.length; k += 32768) words.push(String.fromCharCode(...piece.subarray(k, k + 32768)));
+      if (!(await ask("record", { idea: id, type, data: btoa(words.join("")), at, more: at + SIZE < bytes.length })).ok) return false;
+    }
+    return true;
   }
 
   // What is selected in the score becomes an idea, from the start of its first bar.
@@ -100,11 +108,11 @@ const Ideas = (() => {
       .then(idea => { if (idea) say(`Kept “${idea.name}” on the board of ideas.`, "Show it", () => open(true)); return idea; });
   }
 
-  // A take that was sung. "take" is as in listen.js, and "notes" are those of its draft. Its sound is kept with it, as the user chose.
+  // A take that was sung or played. "take" is as in listen.js, and "notes" are those of its draft. Its sound is kept with it, as the user chose.
   function keepTake(notes, take) {
     const a = Math.min(...notes.map(n => n[0])), b = Math.max(...notes.map(n => n[0])), ms = Score.buildMeasures(meta.meters, b + 1);
-    const count = list.filter(i => i.source === "voice").length + 1, second = t => Math.round(t * 1000) / 1000;
-    return keepBars(notes, ms.find(m => a < m.end).start, ms[ms.length - 1].end, () => ({ name: "Sung idea " + count, source: "voice", bpm: Math.round(take.perSecond / 16),
+    const source = take.source === "piano" ? "piano" : "voice", count = list.filter(i => i.source === source).length + 1, second = t => Math.round(t * 1000) / 1000;
+    return keepBars(notes, ms.find(m => a < m.end).start, ms[ms.length - 1].end, () => ({ name: (source === "piano" ? "Piano idea " : "Sung idea ") + count, source, bpm: Math.round(take.perSecond / 16),
       heard: take.notes.map(n => [second(n.start - take.offset), second(n.end - take.offset), second(n.pitch), n.sure]), // from the start of the recording
       ...(take.sound ? { recording: { data: wave(take.sound, take.rate), type: "audio/wav", seconds: take.sound.length / take.rate } } : {}) }));
   }
@@ -142,16 +150,19 @@ const Ideas = (() => {
 
   // ---- Showing them ----
 
-  // Draws the notes of an idea as wide as they come. Returns how many bars were left out.
-  function engrave(into, idea, { bars = Infinity, width = 0 } = {}) {
-    const ms = Score.buildMeasures(idea.meters, idea.length - 1), end = ms[Math.min(bars, ms.length) - 1].end, small = bars < Infinity;
-    const notes = idea.notes.filter(n => n[0] < end).map(n => [n[0], Math.min(n[1], end), n[2], "", small ? n[4].filter(a => a === "slur") : n[4], -1, n[6], n[7], n[8], null]);
+  // Draws the notes of an idea as wide as they come, or in lines of a width, from a bar on. Returns how many bars are left after them.
+  function engrave(into, idea, { bars = Infinity, width = 0, first = 0 } = {}) {
+    const ms = Score.buildMeasures(idea.meters, idea.length - 1), from = ms[first].start, last = Math.min(first + bars, ms.length), end = ms[last - 1].end - from, small = !width;
+    const meters = idea.meters.filter((m, k, l) => !l[k + 1] || l[k + 1][0] > first).map(m => [Math.max(0, m[0] - first), m[1], m[2]]);
+    const notes = idea.notes.filter(n => n[0] < end + from && n[1] > from).map(n => [Math.max(0, n[0] - from), Math.min(n[1] - from, end), n[2], "", small ? n[4].filter(a => a === "slur") : n[4], -1, n[6], n[7], n[8], null]);
     if (!notes.length) notes.push([0, 1, 60, "", [], -1, null, null, null, null]); // too short to be drawn
-    const v = Score.toABC([{ name: "", notes, clef: "auto" }], { panorama: !width, meters: idea.meters, bpm: small ? 0 : idea.bpm, grid: finest(notes), triplets: true, key: idea.key, dynamics: !small, minEnd: end - 1, title: "" });
-    ABCJS.renderAbc(into, v.abc, { add_classes: true, afterParsing: tune => Score.setStems(tune, v), staffwidth: width || Math.round(Math.max(150, v.width * 0.82 - 110)), paddingtop: 2, paddingbottom: 2, paddingleft: 2, paddingright: 2,
-      format: { stretchlast: !width, measurenb: 0, tempofont: "Palatino 14", annotationfont: "Palatino 14 italic" } });
+    const v = Score.toABC([{ name: "", notes, clef: "auto" }], { panorama: !width, meters, bpm: small || first ? 0 : idea.bpm, grid: finest(notes), triplets: true, key: idea.key, dynamics: !small, minEnd: end - 1, title: "" });
+    let abc = last < ms.length ? v.abc.replace(/\|\]/g, "|") : v.abc; // it goes on
+    if (!small) abc = abc.replace(/^K:/m, `%%barnumbers 0\n%%setbarnb ${first + 1}\nK:`);
+    ABCJS.renderAbc(into, abc, { add_classes: true, afterParsing: tune => Score.setStems(tune, v), staffwidth: width || Math.round(Math.max(150, v.width * 0.82 - 110)), paddingtop: 2, paddingbottom: 2, paddingleft: 2, paddingright: 2,
+      format: { stretchlast: !width || last < ms.length, measurenb: 0, tempofont: "Palatino 14", annotationfont: "Palatino 14 italic" } });
     spreadMarks(into);
-    return ms.length - Math.min(bars, ms.length);
+    return ms.length - last;
   }
   // Cuts the paper to what is drawn on it, and makes that as large as it may be. Returns its width.
   function crop(into, size, widest) {
@@ -167,8 +178,9 @@ const Ideas = (() => {
     return isNaN(d) ? "" : ago === 0 ? "today" : ago === 1 ? "yesterday" : d.toLocaleDateString("en", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
   };
   const barsOf = idea => { const n = Score.buildMeasures(idea.meters, idea.length - 1).length; return n === 1 ? "1 bar" : n + " bars"; };
+  function lasts(idea) { const s = Math.round(idea.length / 16 / idea.bpm); return s < 90 ? s + " s" : Math.round(s / 60) + " min"; }
   function about(idea) {
-    const e = make("div", "meta", icon(ICONS[idea.source]), [barsOf(idea), idea.meters[0].slice(1).join("/"), day(idea.made)].filter(Boolean).join(" · "));
+    const e = make("div", "meta", icon(ICONS[idea.source]), [barsOf(idea), lasts(idea), idea.meters[0].slice(1).join("/"), day(idea.made)].filter(Boolean).join(" · "));
     const used = idea.used[idea.used.length - 1];
     if (used) e.append(make("span", "where", `In ${used.piece}, bar ${used.bar}` + (idea.used.length > 1 ? ` and ${idea.used.length - 1} more` : "")));
     return e;
@@ -318,20 +330,35 @@ const Ideas = (() => {
 
   function showIdea(idea) {
     if (!idea) return open(true);
-    const name = make("input"), paper = make("div", "paper");
+    const name = make("input"), pages = make("main", "", about(idea));
     name.value = idea.name; name.setAttribute("aria-label", "Name of the idea"); name.maxLength = 80;
     name.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") name.blur(); if (e.key === "Escape") { name.value = idea.name; name.blur(); } };
     name.onblur = () => { const to = name.value.trim(); if (to && to !== idea.name) { idea.name = to; save(idea); drawn = ""; document.dispatchEvent(new Event("ideas")); } name.value = idea.name; };
     const acts = make("div", "acts", button("Hear it", "outlined", hear(idea)));
-    if (idea.recording) acts.append(button("Hear the recording", "outlined", b => hearing(b, done => fetch("/recording/" + idea.id).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(x => Sound.playFile(x, done))
+    if (idea.recording) acts.append(button("Hear the recording", "outlined", b => hearing(b, done => fetch("/recording/" + idea.id).then(r => r.ok ? r.blob() : Promise.reject()).then(x => Sound.playFile(x, done))
       .catch(() => { done(); Editor.message("The recording couldn’t be played. Its file may have been moved or deleted."); }))), button("Delete the recording", "outlined", async () => {
         if (!(await ask("silence", { idea: idea.id })).ok) return;
         Sound.stop(); delete idea.recording; await save(idea); show();
       }));
     acts.append(button("Delete", "outlined", () => remove(idea)), button("Lay over score", "main", () => { open(false); Laid.place(idea.id); }));
-    sheet.replaceChildren(make("header", "", button("‹ All ideas", "", () => open(true)), name, acts), make("main", "", paper, about(idea)));
-    engrave(paper, idea, { width: 760 });
-    crop(paper, 1.3, Math.max(300, sheet.clientWidth - 130));
+    sheet.replaceChildren(make("header", "", button("‹ All ideas", "", () => open(true)), name, acts), pages);
+    // The beginning, and more on the way down, as an idea can last half an hour.
+    const BARS = 32, wide = Math.max(300, sheet.clientWidth - 130);
+    let next = 0, left = 1;
+    pages.onscroll = () => {
+      while (left && pages.scrollHeight - pages.scrollTop - pages.clientHeight < 600) {
+        const paper = make("div", "paper");
+        pages.append(paper);
+        left = engrave(paper, idea, { width: 760, bars: BARS, first: next });
+        // Ends with a full line, so that the next page goes on where this one stops.
+        const begun = left && +[...paper.querySelectorAll(".abcjs-bar-number")].pop()?.textContent - 1, bars = begun > next ? begun - next : BARS;
+        if (bars !== BARS) left = engrave(paper, idea, { width: 760, bars, first: next });
+        if (next && !idea.meters.some(m => m[0] === next)) paper.querySelectorAll(".abcjs-time-signature").forEach(e => e.remove());
+        next += bars;
+        crop(paper, 1.3, wide);
+      }
+    };
+    pages.onscroll();
   }
 
   // ---- Wiring ----

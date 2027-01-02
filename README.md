@@ -54,7 +54,8 @@ add headings and notes. To make one, select some bars and choose **Keep as idea*
 ![Cards with a few bars of music each, under the headings Slow movement and Dance](docs/ideas.png)
 
 **Lay an idea** over your score from any bar. It stands above the instruments in teal, moved to the score's key, while
-you write the parts below it. You can change its key and speed, or copy all of it or just one line to an instrument.
+you write the parts below it. You can change its key and speed, or copy all of it or just one line to an instrument. Of a long improvisation, only the beginning shows. Choose **Bars** for
+another passage.
 
 ![A piano idea in teal above the last four bars of a small orchestral score](docs/idea-over-score.png)
 

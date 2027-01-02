@@ -134,8 +134,11 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   ones can come back until Ravel is opened again. Claude can't read the board. `sound.js` plays notes without the host.
 - An idea over the score (`laid.js`) is drawn by abcjs as a part with `idea` set, first in `Score.toABC`, so its notes stand over the
   score's beats. `view.voices` and `view.map` leave it out, so nothing that edits or counts tracks sees it; `view.over` has it, and
-  `view.drawn` has all voices as abcjs counts them. `dress` then cuts its staves to its bars. Only in panorama. The piece's settings keep `{ id, at, shift, speed }`,
+  `view.drawn` has all voices as abcjs counts them. `dress` then cuts its staves to its bars. Only in panorama. The piece's settings keep `{ id, at, shift, speed, part }`,
   never notes. All ideas share these staves, so they can't overlap. Teal is the user's own: ideas and takes.
+- Ideas last up to half an hour, as the user improvises for minutes, so never draw or send a whole one at once. A card shows four bars, an opened
+  idea is drawn as it is scrolled, and 16 bars lie over the score until the user chooses others (`part`, in bars). `Laid.list()` gives that part as `idea`,
+  and the rest as `idea.whole`. Recordings are saved in pieces. `tests/drivers/long-ideas.js` tries all this.
 - Directions for Claude (`directMenu` in `laid.js`) are saved with the idea, in its own ticks, so they follow it to other bars and pieces. Claude gets
   them with the notes from `read_idea`, which tells only of ideas over the score, never of the board or recordings, and doesn't count as
   reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`. Planned next: piano takes, then writing inside an idea.

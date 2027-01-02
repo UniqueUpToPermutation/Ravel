@@ -1,6 +1,7 @@
 // Ideas that lie over the score, from a bar on. They are drawn by abcjs on staves of their own at the top, so that
 // their notes stand over the beats of the score, but they are no track: the host doesn't know them. Which ones, and
-// where, is in the piece's settings, by id alone: { id, at: tick, shift: semitones, speed }. Only in panorama.
+// where, is in the piece's settings, by id alone: { id, at: tick, shift: semitones, speed, part: [bar, count] }. "part" says which
+// bars of the idea are shown, as it may last for minutes; without it, all are. Only in panorama.
 const Laid = (() => {
   const el = id => document.getElementById(id), stage = el("stage"), strip = el("laid"), pop = el("laidmenu");
   const make = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); if (tag === "button") e.type = "button"; return e; };
@@ -8,8 +9,26 @@ const Laid = (() => {
   let chosen = null, placing = null, drag = null;
 
   // Those that can be shown, as some may have been deleted, or made on another computer.
-  const list = () => !meta ? [] : Settings.ideas().map(x => ({ ...x, idea: Ideas.get(x.id) })).filter(x => x.idea).map(x => ({ ...x, to: x.at + Math.round(x.idea.length / x.speed) })).sort((a, b) => a.at - b.at);
+  // "idea" is only the part that is shown, with its notes from tick 0 and "start" as where it begins in the whole idea.
+  const list = () => !meta ? [] : Settings.ideas().map(x => ({ ...x, idea: partOf(Ideas.get(x.id), x.part) })).filter(x => x.idea).map(x => ({ ...x, to: x.at + Math.round(x.idea.length / x.speed) })).sort((a, b) => a.at - b.at);
   const picked = () => list().find(x => x.id === chosen);
+  const BEGIN = 16; // bars that are shown of a long idea until the user chooses others
+  const cut = new Map();
+  const measuresOf = idea => Score.buildMeasures(idea.meters, idea.length - 1);
+  function partOf(whole, part) {
+    if (!whole) return null;
+    let c = cut.get(whole.id);
+    if (!c || c.notes !== whole.notes || c.part !== String(part)) {
+      const ms = measuresOf(whole), a = part ? Math.max(0, Math.min(ms.length - 1, part[0])) : 0, b = part ? Math.min(ms.length, a + Math.max(1, part[1])) : ms.length, from = ms[a].start, to = ms[b - 1].end;
+      c = { notes: whole.notes, part: String(part), bars: [a, b, ms.length], start: from, length: to - from, meters: [[0, ms[a].num, ms[a].den]],
+        shown: b - a === ms.length ? whole.notes : whole.notes.filter(n => n[0] < to && n[1] > from).map(n => [Math.max(0, n[0] - from), Math.min(n[1], to) - from, ...n.slice(2)]) };
+      cut.set(whole.id, c);
+    }
+    return { ...whole, whole, notes: c.shown, start: c.start, length: c.length, bars: c.bars, meters: c.meters, directions: whole.directions.filter(d => d.from < c.start + c.length && d.to > c.start) };
+  }
+  // As it lies over the score, or as it would.
+  const asLaid = id => { const x = list().find(x => x.id === id), idea = Ideas.get(id); return x ? x.idea : idea && partOf(idea, beginning(idea)); };
+  const beginning = idea => measuresOf(idea).length > BEGIN ? [0, BEGIN] : undefined;
   const showing = () => !!(view && view.over);
   const barOf = (t, ms = view ? view.measures : Score.buildMeasures(meta.meters, t + 1)) => Math.max(0, ms.findIndex(m => t < m.end));
 
@@ -27,7 +46,7 @@ const Laid = (() => {
     const low = new Set(all.flatMap(x => { const own = new Set(x.staves.filter(s => s.clef === "bass").flatMap(s => s.notes)); return x.notes.filter((_, k) => own.has(x.from[k])); }));
     return { name: "", idea: true, notes, low };
   }
-  const key = () => JSON.stringify(list().map(x => [x.id, x.at, x.to]));
+  const key = () => JSON.stringify(list().map(x => [x.id, x.at, x.to, x.part]));
 
   // ---- The staves, in the finished drawing ----
 
@@ -116,7 +135,7 @@ const Laid = (() => {
   }
 
   // The bars of the score, from 0, where a direction lies.
-  const barsIn = (x, d) => [barOf(x.at + Math.round(d.from / x.speed)), barOf(Math.min(x.to, x.at + Math.round(d.to / x.speed)) - 1)];
+  const barsIn = (x, d) => [barOf(x.at + Math.round(Math.max(0, d.from - x.idea.start) / x.speed)), barOf(Math.min(x.to, x.at + Math.round((d.to - x.idea.start) / x.speed)) - 1)];
 
   function choose(id) {
     if (chosen !== id) pop.matches(":popover-open") && pop.hidePopover();
@@ -149,10 +168,10 @@ const Laid = (() => {
 
   const clashing = (id, at, to) => list().find(x => x.id !== id && at < x.to && to > x.at);
   function lay(id, at) {
-    const idea = Ideas.get(id), before = list().find(x => x.id === id), other = clashing(id, at, at + idea.length / (before ? before.speed : 1));
+    const idea = asLaid(id), before = list().find(x => x.id === id), other = clashing(id, at, at + idea.length / (before ? before.speed : 1));
     cancel();
     if (other) return Editor.message(`“${other.idea.name}” already lies there. Take it off first, or choose another bar.`);
-    change(id, { at, shift: fitting(idea, at), ...(before ? { speed: before.speed } : { speed: 1 }) });
+    change(id, { at, shift: fitting(idea, at), ...(before ? { speed: before.speed } : { speed: 1, part: beginning(idea.whole) }) });
     chosen = id; draw();
     const lane = el("lanes").querySelector(".lane.chosen");
     if (lane) { const r = lane.getBoundingClientRect(); if (r.left < 30 || r.right > desk.clientWidth) desk.scrollLeft += r.left - desk.clientWidth * 0.2; if (r.top < desk.getBoundingClientRect().top + 30) desk.scrollTop = 0; }
@@ -175,7 +194,7 @@ const Laid = (() => {
   // Shows which bars an idea would cover, at the pointer.
   function aim(e, id = placing) {
     el("aim").hidden = true;
-    const bar = e && Editor.measureAt(e.clientX, e.clientY), idea = bar && Ideas.get(id);
+    const bar = e && Editor.measureAt(e.clientX, e.clientY), idea = bar && asLaid(id);
     if (!idea) return null;
     const x = list().find(x => x.id === id), lines = Editor.lines()[0], end = bar.start + idea.length / (x ? x.speed : 1) - 1;
     const a = view.measures.indexOf(bar), b = Math.min(view.measures.length - 1, end >= view.measures[view.measures.length - 1].end ? Infinity : barOf(end)), s = lines.staff;
@@ -232,13 +251,14 @@ const Laid = (() => {
     const x = showing() && picked();
     strip.hidden = !x; stage.classList.toggle("laidon", !!x);
     if (!x) { telling = ""; if (pop.matches(":popover-open")) pop.hidePopover(); return; }
-    const now = JSON.stringify([x.id, x.at, x.shift, x.speed, x.idea.name]);
+    const now = JSON.stringify([x.id, x.at, x.shift, x.speed, x.part, x.idea.name]);
     if (now === telling) return;
     telling = now;
     const bar = barOf(x.at), m = view.measures[bar], own = x.idea.meters[0], other = own[1] * m.den !== m.num * own[2] ? `its ${own[1]}/${own[2]} runs on over ${m.num}/${m.den}` : "";
-    strip.replaceChildren(make("span", "what", make("b", "", x.idea.name), ` from bar ${bar + 1}`, make("span", "soft", " · " + [moved(x.shift), PACE[x.speed], other].filter(Boolean).join(" · "))),
+    const [a, b, all] = x.idea.bars, some = b - a < all ? `${b - a === 1 ? "bar " + b : `bars ${a + 1}–${b}`} of ${all}` : "";
+    strip.replaceChildren(make("span", "what", make("b", "", x.idea.name), ` from bar ${bar + 1}`, make("span", "soft", " · " + [some, moved(x.shift), PACE[x.speed], other].filter(Boolean).join(" · "))),
       button("Hear it", "outlined", b => Ideas.hearing(b, done => Sound.play(notesOf(x).map(n => [n[0] - x.at, n[1] - x.at, ...n.slice(2)]), meta.bpm, done))),
-      button("Key and speed", "outlined", b => open(b, fitMenu)), button("Copy to instrument…", "outlined", b => open(b, copyMenu)), button("Directions for Claude", "main", b => open(b, directMenu, null)), button("✕", "off", () => takeOff(x)));
+      ...(all > 1 ? [button("Bars", "outlined", b => open(b, partMenu))] : []), button("Key and speed", "outlined", b => open(b, fitMenu)), button("Copy to instrument…", "outlined", b => open(b, copyMenu)), button("Directions for Claude", "main", b => open(b, directMenu, null)), button("✕", "off", () => takeOff(x)));
     strip.lastChild.title = "Take it off the score"; strip.lastChild.setAttribute("aria-label", "Take it off the score");
   }
 
@@ -259,6 +279,24 @@ const Laid = (() => {
     pop.style.top = Math.max(8, up ? r.top - pop.offsetHeight - 12 : Math.min(innerHeight - pop.offsetHeight - 8, r.bottom + 8)) + "px";
   }
   addEventListener("mousedown", e => { if (pop.matches(":popover-open") && !pop.contains(e.target) && !strip.contains(e.target)) pop.hidePopover(); }, true);
+
+  // Which bars of the idea are shown.
+  function partMenu() {
+    const x = picked(), [a, b, all] = x.idea.bars, n = b - a, field = (v, label) => Object.assign(make("input"), { type: "number", min: 1, max: all, value: v, ariaLabel: label });
+    const from = field(a + 1, "First bar"), to = field(b, "Last bar"), ms = measuresOf(x.idea.whole);
+    for (const e of [from, to]) e.onkeydown = k => { k.stopPropagation(); if (k.key === "Escape") pop.hidePopover(); else if (k.key === "Enter") e.blur(); };
+    const set = (a, b) => {
+      a = Math.max(0, Math.min(all - 1, a || 0)); b = Math.max(a + 1, Math.min(all, b || 0));
+      const other = clashing(x.id, x.at, x.at + (ms[b - 1].end - ms[a].start) / x.speed);
+      if (other) { Editor.message(`There is no room for that before “${other.idea.name}”.`); return partMenu(); }
+      change(x.id, { part: b - a < all ? [a, b - a] : undefined }); draw(); partMenu(); settle();
+    };
+    from.onchange = () => set(from.value - 1, Math.max(from.value, from.value - 1 + n)); to.onchange = () => set(a, +to.value);
+    const back = button("← Earlier", "outlined", () => set(Math.max(0, a - n), Math.max(0, a - n) + n)), on = button("Later →", "outlined", () => set(Math.min(a + n, all - n), Math.min(a + n, all - n) + n));
+    back.disabled = !a; on.disabled = b === all;
+    pop.replaceChildren(make("h3", "", `Which of its ${all} bars`), make("div", "row", make("span", "soft", "Bars"), from, make("span", "soft", "to"), to), make("div", "row", back, on),
+      ...(n < all ? [make("p", "soft", "The whole idea stays on the board.")] : []));
+  }
 
   function fitMenu() {
     const x = picked(), fit = fitting(x.idea, x.at), m = view.measures[barOf(x.at)], beat = 3840 / m.den;
@@ -322,13 +360,15 @@ const Laid = (() => {
     from.onchange = () => { if (+to.value < +from.value) to.value = from.value; }; to.onchange = () => { if (+to.value < +from.value) from.value = to.value; };
     words.placeholder = all.length ? "Another direction" : "Strings alone, very soft"; words.value = was ? was.text : ""; words.maxLength = 500; words.ariaLabel = "Direction";
     words.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); put(); } else if (e.key === "Escape") { e.preventDefault(); pop.hidePopover(); } };
-    const set = list => { Ideas.direct(x.id, list); draw(); directMenu(null); };
+    const set = list => { Ideas.direct(x.id, list.concat(x.idea.whole.directions.filter(d => !all.includes(d))).sort((p, q) => p.from - q.from || q.to - p.to)); // also those of bars that aren't shown
+      draw(); directMenu(null); };
     const put = () => {
       const text = words.value.trim().replace(/\s+/g, " ");
       if (!text) return words.focus();
-      const ms = view.measures, at = t => Math.max(0, Math.min(x.idea.length, Math.round((t - x.at) * x.speed)));
-      const d = { from: at(ms[+from.value].start), to: at(ms[+to.value].end), text };
-      set((was ? all.map(o => o === was ? d : o) : [...all, d]).sort((p, q) => p.from - q.from || q.to - p.to));
+      const ms = view.measures, at = t => x.idea.start + Math.max(0, Math.min(x.idea.length, Math.round((t - x.at) * x.speed)));
+      // One that runs on past the bars that are shown still does.
+      const d = { from: was && +from.value === near[0] ? was.from : at(ms[+from.value].start), to: was && +to.value === near[1] ? was.to : at(ms[+to.value].end), text };
+      set(was ? all.map(o => o === was ? d : o) : [...all, d]);
     };
     const go = button("Orchestrate…", "main", () => { if (words.value.trim()) put(); const now = picked(); pop.hidePopover(); choose(null); orchestrate(now); });
     pop.replaceChildren(make("h3", "", "Directions for Claude"), ...(all.length ? [rows] : []), words, make("div", "row", make("span", "soft", "Bars"), from, make("span", "soft", "to"), to, add),
