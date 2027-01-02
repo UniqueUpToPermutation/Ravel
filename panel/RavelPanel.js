@@ -10,7 +10,7 @@ function getClientInfo() {
     "name": SCRIPT_TITLE,
     "category": "Utilities",
     "author": "Local",
-    "versionNumber": 7,
+    "versionNumber": 8,
     "minEditorVersion": 65537,
     "type": "SidePanelSection"
   };
@@ -514,6 +514,11 @@ function explore() {
 function applyOp(op) {
   if(op.k == "read" || op.k == "explore") return;
   if(op.k == "settings") return writeSettings(op);
+  if(op.k == "open") { // shows a track; not in the docs
+    var opened = sameTrack(op.i, op.name), editor = SV.getMainEditor();
+    if(typeof editor.setCurrentTrack == "function") editor.setCurrentTrack(opened);
+    return;
+  }
   if(op.k == "play") {
     if(typeof op.at == "number") {
       var axis = SV.getProject().getTimeAxis();
@@ -601,7 +606,7 @@ function checkForEdits() {
           try {
             if(op.k == "settings") settings = true;
             var arranges = /^track-/.test(op.k);
-            if(op.i !== undefined || op.k == "settings" || arranges) {
+            if((op.i !== undefined && op.k != "open") || op.k == "settings" || arranges) {
               if(!undo) SV.getProject().newUndoRecord();
               undo = true;
             }

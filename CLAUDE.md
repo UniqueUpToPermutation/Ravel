@@ -137,7 +137,7 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 
 - Out: `@@IXS{json}IXS@@`, ASCII only. `t` is `meta`, `track`, `pos`, `link`, `diag` or `ack`.
 - In: `@@IXE{"id","ops","reply"}IXE@@`; `reply` is `print` or `clipboard`. Ops: `set {i,from,to}`,
-  `del {i,from}`, `add {i,to}`, `play {at?}`, `stop`, `read`,
+  `del {i,from}`, `add {i,to}`, `play {at?}`, `stop`, `read`, `open {i,name}` (shows that track),
   `settings {was,piece,tracks:[{i,was,settings}]}`; `was` is the id it replaces, or null.
   `track-new {name,like?,likeName?}`, `track-del {i,key,name,notes}` and `track-back {key}` are sent alone; the ack's `at` is the
   track's number. `like` is a track to copy without its notes. `meta.arrange` says whether the host can do this.
@@ -157,10 +157,11 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - Bundle id `com.dreamtonics.instx.pro`. After changing the script, choose Rescan.
 - The panel script doesn't run until the scripts tab has been shown (seen by the user). The
   docs give no autostart, so the app asks for it.
-- A new track says "Select an instrument…" until the user does (seen by the user). `explore` lists the functions scripts
-  really have, for **Shortcuts > Troubleshooting**, as the docs leave some out.
-- Scripts can add, copy, name and remove tracks, but the docs show no way to choose a track's instrument, nor its place in
-  the list. Copies keep the voice in Synthesizer V, so `track-new` copies a track of the same instrument if there is one.
+- **Scripts can't choose a track's instrument.** The user listed every function in the real app with `explore`
+  (**Shortcuts > Troubleshooting**): none does it, and `getVoice()` holds only `singers` and `performanceDirection`.
+  A new track says "Select an instrument…". Copies keep the voice in Synthesizer V, so `track-new` copies a track of the
+  same instrument if there is one. Scripts can't set a track's place in the list either.
+- Not in the docs but there: `setCurrentTrack` and `setCurrentGroup` on the editor, `SV.performanceDirections`.
 - Notes can't be added to a track's main group; they go in library groups with an
   offset. Linked copies of a group all change together.
 - Dynamics reported by the app: ppp .075, pp .2, p .3, mp .4, mf .5, f .625, ff .775,

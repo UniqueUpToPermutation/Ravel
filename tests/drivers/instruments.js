@@ -75,6 +75,8 @@ addEventListener("load", async () => {
   check("the new track is selected", Editor.on && same(Editor._state.bar && Editor.selection().bars.tracks.map(i => meta.tracks[i].name), ["Tuba"]));
   key("i"); await press("Add Violin"); await press("Done");
   check("also on a shared staff", meta.tracks[Editor._state.track].name === "Violin 3" && !Editor.selection().notes.length);
+  key("i"); await press("Add Piccolo"); await press("Add Trumpet"); await press("Go to Instrument X");
+  check("opens the first without a sound", await until(() => meta.tracks[meta.current].name === "Piccolo"));
   // What scripts can do, without any music in it.
   $("explore").click(); await until(() => !$("found").hidden);
   const list = JSON.parse($("found").value);
