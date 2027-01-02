@@ -1,0 +1,10 @@
+> Export: Edit Test.musicxml, Violin, Line, 4 bars in all | Saved the score as Edit Test.musicxml.
+> Export: Edit Test.musicxml, Violin, Line, 4 bars in all | Saved the score as Edit Test.musicxml.
+> Export: Edit Test.musicxml, Violin, Line, 4 bars in all | Saved the score as Edit Test.musicxml.
+> export_score: error: The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window. | nothing sent
+> export_score: Ravel is asking the user where to save the MusicXML file. Nothing is saved until they choose a place. | Edit Test.musicxml
+canceled: 
+failed: The disk is full.
+a title that can't be a file name: Op. 1- a-b-.musicxml
+empty: This project has no notes to export yet.
+loading: Ravel is still loading the tracks. Try again in a moment.

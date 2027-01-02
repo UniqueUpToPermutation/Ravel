@@ -41,6 +41,7 @@
     { "name": "arrange_folders", "description": "Folders on the board, and what is in them" },
     { "name": "show_ideas", "description": "Opens the board of ideas" },
     { "name": "print_score", "description": "Opens the print window" },
+    { "name": "export_score", "description": "Saves the score as MusicXML, where you choose" },
     { "name": "refresh", "description": "Gets the score from Instrument X again" }
   ],
   "compatibility": { "platforms": ["PLATFORM"] }

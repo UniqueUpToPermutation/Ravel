@@ -102,7 +102,8 @@ Right-click a bar and choose **Play from here**. The playhead glides along with 
 
 ### Pages or panorama
 
-Work on one endless staff, or switch to pages and print them.
+Work on one endless staff, or switch to pages and print them. **Export** in the Home tab saves the score as MusicXML,
+which MuseScore, Sibelius, Dorico and most other notation programs open.
 
 ![The same score laid out as a printed page with its title](docs/pages.png)
 

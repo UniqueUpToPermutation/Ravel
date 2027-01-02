@@ -1074,6 +1074,13 @@
     "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
   },
   {
+    "name": "export_score",
+    "title": "Export to MusicXML",
+    "description": "Saves the whole score as a MusicXML file, which MuseScore, Sibelius, Dorico and most other notation programs open. Ravel asks the user where to save it. Each track becomes a part, with the notes, markings, key and clefs as Ravel shows them. You don't get the file or its contents.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
     "name": "refresh",
     "title": "Refresh the score",
     "description": "Gets the score from Instrument X again. Only needed when Ravel isn't live, which reading the music tells you.",

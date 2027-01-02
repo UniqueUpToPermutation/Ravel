@@ -8,6 +8,7 @@ mod claude;
 #[cfg_attr(windows, path = "clipboard_windows.rs")]
 mod clipboard;
 mod config;
+mod export;
 mod frames;
 mod holder;
 mod ideas;
@@ -39,6 +40,7 @@ enum Task {
     Tell(Value),
     Reply(Value, Value),
     Print,
+    Export(Value),
     Picture(String),
     Quit,
 }
@@ -47,6 +49,7 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
     let (kind, body): (&str, &'static [u8]) = match path {
         "/" => ("text/html; charset=utf-8", include_bytes!("../web/index.html")),
         "/score.js" => ("text/javascript", include_bytes!("../web/score.js")),
+        "/musicxml.js" => ("text/javascript", include_bytes!("../web/musicxml.js")),
         "/harmony.js" => ("text/javascript", include_bytes!("../web/harmony.js")),
         "/listen.js" => ("text/javascript", include_bytes!("../web/listen.js")),
         "/capture.js" => ("text/javascript", include_bytes!("../web/capture.js")),
@@ -216,6 +219,7 @@ fn main() {
     let piano = piano::Piano::new(move |message| drop(player.send_event(Task::Tell(message))));
     let ideas = std::sync::Arc::new(ideas::Ideas::new(config::ideas_folder()));
     let recordings = ideas.clone();
+    let saver = events.create_proxy();
     let proxy = events.create_proxy();
     // Windows would otherwise put the page's own files next to the program.
     let mut context = WebContext::new(if cfg!(windows) { std::env::var_os("LOCALAPPDATA").map(|f| std::path::Path::new(&f).join("Ravel")) } else { None });
@@ -283,6 +287,7 @@ fn main() {
                 Some("show") => process::show(),
                 Some("relaunch") => link.relaunch(),
                 Some("print") => drop(proxy.send_event(Task::Print)),
+                Some("export") => drop(proxy.send_event(Task::Export(message))),
                 Some("log") if cfg!(debug_assertions) => println!("{}", message["text"].as_str().unwrap_or("")),
                 Some("picture") if cfg!(debug_assertions) => {
                     drop(proxy.send_event(Task::Picture(message["file"].as_str().unwrap_or("").into())))
@@ -310,6 +315,10 @@ fn main() {
                 let _ = webview.evaluate_script(&format!("Transport.reply({id},{result})"));
             }
             Event::UserEvent(Task::Picture(file)) => picture(&webview, file),
+            Event::UserEvent(Task::Export(message)) => {
+                let (saver, id) = (saver.clone(), message["id"].clone());
+                export::save(&window, &message, move |result| drop(saver.send_event(Task::Reply(id, result))));
+            }
             Event::UserEvent(Task::Print) => drop(webview.print()),
             Event::UserEvent(Task::Quit) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 conversation.end();

@@ -89,6 +89,11 @@ pub fn ideas_folder() -> PathBuf {
     PathBuf::from(setting("RAVEL_IDEAS", &base.join("Ravel").join("Ideas").to_string_lossy()))
 }
 
+/// Where an exported score goes without asking, for tests (debug builds only).
+pub fn export_file() -> Option<PathBuf> {
+    Some(setting("RAVEL_EXPORT", "")).filter(|f| !f.is_empty()).map(PathBuf::from)
+}
+
 /// Run without showing a window or taking focus (debug builds only).
 pub fn hidden() -> bool {
     !setting("RAVEL_HIDDEN", "").is_empty()

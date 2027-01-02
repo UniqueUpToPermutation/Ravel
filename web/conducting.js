@@ -343,6 +343,14 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     return "The print window is open. The user chooses the printer there, or saves a PDF.";
   }
 
+  async function export_score() {
+    await piece();
+    const problem = nothing();
+    if (problem) throw new Problem(problem);
+    exportScore();
+    return "Ravel is asking the user where to save the MusicXML file. Nothing is saved until they choose a place.";
+  }
+
   async function refresh() {
     await piece();
     if (connection !== "clipboard") return "Ravel is live with Instrument X, so the score is up to date.";
@@ -350,6 +358,6 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     return "Refreshed. Read the music again.";
   }
 
-  return { tools: { change_settings, correct_harmony, look_at_ideas, set_idea_beats, keep_idea, change_idea, lay_idea, direct_idea, copy_idea, arrange_board, arrange_folders, show_ideas, print_score, refresh },
+  return { tools: { change_settings, correct_harmony, look_at_ideas, set_idea_beats, keep_idea, change_idea, lay_idea, direct_idea, copy_idea, arrange_board, arrange_folders, show_ideas, print_score, export_score, refresh },
     readBoard, hearIdea: async name => { const i = await ideaAt(name); Sound.play(i.notes, i.bpm); return i; } };
 };
