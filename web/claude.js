@@ -57,7 +57,11 @@ const Claude = (() => {
   let met = false, seen = new Map();
   const startingIn = (notes, m) => notes.filter(n => tidy(n[0]) >= m.start && tidy(n[0]) < m.end);
   const remember = (i, k, m) => seen.set(i + "|" + k, JSON.stringify(startingIn(tracks[i], m)));
-  const forget = () => { met = false; seen = new Map(); };
+  // What a conversation has read, by a number that it gives back, as several may go on at once. Begins anywhere,
+  // so that a number from before Ravel was opened again means nothing.
+  const readings = new Map();
+  let reading = 1000 + Math.floor(Math.random() * 8000);
+  const forget = () => { met = false; seen = new Map(); readings.clear(); };
   const acquainted = () => { if (!met) throw new Problem("Use look_at_piece first: the user opened another project, or its tracks changed, since you last looked."); };
 
   const levelsNow = () => meta.levels || Score.LEVELS;
@@ -73,19 +77,19 @@ const Claude = (() => {
       : "Done. The user sees it marked in the score, can play it, and can keep or undo it."];
     const p = await piece();
     for (const key of before) { const [i, k] = key.split("|").map(Number); if (p.bars[k]) remember(i, k, p.bars[k]); else seen.delete(key); }
-    if (b - a < 12 && a < p.bars.length) out.push("These bars now:", music(p, list, a, Math.min(b, p.bars.length - 1)));
+    if (b - a < 12 && a < p.bars.length) out.push("These bars now:", music(p, list, a, Math.min(b, p.bars.length - 1)).text);
     return out.join("\n");
   }
 
   const listed = names => new Intl.ListFormat("en").format(names);
   const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-  function listTracks({ all, key }) {
+  function listTracks({ all, bars, key }) {
     if (!all.length) return ["Tracks: none yet"];
     const silent = Instruments.silent();
     return ["Tracks:", ...order().map(i => {
       const by = all[i].slice().sort((a, b) => a[2] - b[2]);
-      return nameOf(i) + (by.length ? `: ${by.length} notes, ${pitch(by[0], key)} to ${pitch(by[by.length - 1], key)}` : ": no notes")
+      return nameOf(i) + (by.length ? `: ${by.length} notes, ${pitch(by[0], key)} to ${pitch(by[by.length - 1], key)}, ${passages(by, bars)}` : ": no notes")
         + (silent.includes(meta.tracks[i].name) ? ", no sound chosen yet" : "");
     })];
   }
@@ -132,6 +136,12 @@ const Claude = (() => {
       out.push("", "Selected in Ravel: " + (whole ? `${range("bar", whole.from + 1, whole.to + 1)} of ${whole.tracks.map(nameOf).join(", ")}`
         : notes.length ? notes.map(({ track, notes: sel }) => `${sel.length} ${sel.length === 1 ? "note" : "notes"} of ${nameOf(track)}, `
           + range("bar", barAt(bars, sel[0][0]) + 1, barAt(bars, sel[sel.length - 1][0]) + 1)).join("; ") : "nothing"));
+      const chosen = whole ? { tracks: whole.tracks, a: whole.from, b: Math.min(whole.to, bars.length - 1) }
+        : notes.length ? { tracks: notes.map(x => x.track), a: Math.min(...notes.map(x => barAt(bars, x.notes[0][0]))), b: Math.max(...notes.map(x => barAt(bars, x.notes[x.notes.length - 1][0]))) } : null;
+      if (chosen && chosen.a <= chosen.b && chosen.b - chosen.a < 16) { // saves Claude a step, as the question is mostly about these
+        const before = new Map(seen), { text } = music(p, chosen.tracks, chosen.a, chosen.b);
+        if (text.length < 8000) out.push("These bars, as read_music gives them:", text, ""); else seen = before;
+      }
       for (const x of Laid.list()) out.push(`An idea of the user, "${x.idea.name}", lies over ${over(x)}. Read it${x.idea.directions.length ? " and the user's directions" : ""} with read_idea. If you don't have that tool, ask the user to add Ravel to the Claude app again, in Ravel's Ask Claude panel.`);
       if (pos) out.push(`Playhead: bar ${barAt(bars.length ? bars : [{ end: Infinity }], pos.at) + 1}` + (pos.playing ? ", playing" : ""));
       const { undo, redo } = Editor.steps();
@@ -266,7 +276,12 @@ const Claude = (() => {
     async read_music(args) {
       const p = await piece(), [a, b] = barsOf(p, args);
       met = true;
-      return music(p, args.tracks && args.tracks.length ? args.tracks.map(trackAt) : order(), a, b) + old();
+      const was = args.since === undefined ? null : readings.get(args.since);
+      const { text, now } = music(p, args.tracks && args.tracks.length ? [...new Set(args.tracks.map(trackAt))] : order(), a, b, was);
+      readings.set(++reading, now);
+      if (readings.size > 40) readings.delete(readings.keys().next().value);
+      return (args.since !== undefined && !was ? "Ravel no longer knows that reading, so here is everything.\n" : "") + text
+        + (stale ? "" : `\n\nThis is reading ${reading}. Give it as "since" the next time you read.`) + old();
     },
 
     // Claude gives the whole new content of some bars of some tracks.
@@ -385,23 +400,61 @@ const Claude = (() => {
     return out;
   }
 
-  // Some bars of some tracks, in words.
-  function music(p, wanted, a, b) {
-    const inBar = new Map(wanted.map(i => [i, split(p.all[i], p.bars, a, b)])), levels = {};
-    const out = ["Tracks: " + wanted.map(nameOf).join(", "), "A track that isn't listed in a bar is silent there."];
-    let size = 0, meter = "";
+  // Some bars of some tracks, in words. "was" is what this conversation has read already, from "readings": what is
+  // still the same is then only named. Returns the text, and what has been read now.
+  function music(p, wanted, a, b, was = null) {
+    const inBar = new Map(wanted.map(i => [i, split(p.all[i], p.bars, a, b)])), levels = {}, now = new Map(was || []), before = {}, first = {};
+    const out = ["Tracks: " + wanted.map(nameOf).join(", "), was ? "Only what is new or has changed since that reading follows; all else is as you read it." : "A track that isn't listed in a bar is silent there."];
+    let size = 0, meter = "", silent = null, same = [];
+    const hush = () => { if (silent) out.push(`\n${range("Bar", silent[0] + 1, silent[1] + 1)}${silent[2]}\nsilent`); silent = null; };
+    for (const i of wanted) before[i] = p.all[i].reduce((m, n) => tidy(n[0]) < p.bars[a].start && (!m || n[0] >= m[0]) ? n : m, null)?.[6];
     for (let k = a; k <= b; k++) {
-      const m = p.bars[k], length = number((m.end - m.start) / Q), lines = [];
+      const m = p.bars[k], length = number((m.end - m.start) / Q), lines = [], read = [];
+      let kept = 0;
       for (const i of wanted) {
-        const here = inBar.get(i)[k];
-        if (here.length) lines.push(`${i + 1}: ` + bar(here, m, p.key, i, levels));
+        const here = inBar.get(i)[k], id = i + "|" + k, text = here.length ? bar(here, m, p.key, i, levels) : "";
+        // A bar without a dynamic goes on as loud as before, so a change of that is a change here too.
+        const print = JSON.stringify([length, p.key, $("lyrics").checked, here.length ? before[i] : null, here]);
+        const last = here.filter(Array.isArray).reduce((m, n) => !m || n[0] >= m[0] ? n : m, null);
+        if (last) before[i] = last[6];
+        read.push([id, print]);
+        if (was && was.get(id) === print) { kept++; continue; }
+        const twin = first[i + text]; // an ostinato is written out once
+        if (text) lines.push(`${i + 1}: ` + (twin !== undefined && text.length > 24 ? `as in bar ${twin + 1}` : text));
+        else if (was && was.has(id)) lines.push(`${i + 1}: silent now`);
+        else if (was) lines.push(`${i + 1}: silent`);
+        if (twin === undefined) first[i + text] = k;
       }
-      const text = `\nBar ${k + 1}` + (length !== meter ? ` (${length} quarters long)` : "") + "\n" + (lines.join("\n") || "silent");
-      if (size && size + text.length > LONG) { out.push(`\nStopped before bar ${k + 1}, as this is long. Read on from there.`); break; }
-      out.push(text); size += text.length; meter = length;
+      const long = length !== meter ? ` (${length} quarters long)` : "", text = `\nBar ${k + 1}${long}\n` + lines.join("\n");
+      if (size && size + text.length > LONG) { hush(); out.push(`\nStopped before bar ${k + 1}, as this is long. Read on from there.`); break; }
+      for (const [id, print] of read) now.set(id, print);
       wanted.forEach(i => remember(i, k, m));
+      if (kept === wanted.length) { hush(); same.push(k); continue; }
+      if (long || lines.length) hush();
+      meter = length;
+      if (!lines.length) { silent ? silent[1] = k : silent = [k, k, long]; continue; }
+      out.push(text); size += text.length;
     }
-    return out.join("\n");
+    hush();
+    if (same.length) out.push("\nUnchanged: " + runs(same).map(([a, b]) => range("bar", a + 1, b + 1)).join(", "));
+    return { text: out.join("\n"), now };
+  }
+
+  // Numbers in order, as runs of them: [1, 2, 3, 7] gives [[1, 3], [7, 7]].
+  const runs = list => list.reduce((out, k) => { const last = out[out.length - 1]; last && last[1] === k - 1 ? last[1] = k : out.push([k, k]); return out; }, []);
+
+  // Where a track plays. Rests of a bar don't count, and of more than six passages the closest are joined.
+  function passages(notes, bars) {
+    const on = new Set();
+    for (const n of notes) for (let k = barAt(bars, tidy(n[0])); k < bars.length && bars[k].start < tidy(n[1]); k++) on.add(k);
+    const out = runs([...on].sort((a, b) => a - b));
+    for (;;) {
+      let at = 0, least = Infinity;
+      for (let x = 1; x < out.length; x++) { const gap = out[x][0] - out[x - 1][1] - 1; if (gap < least) { least = gap; at = x; } }
+      if (!at || (least > 1 && out.length <= 6)) break;
+      out.splice(at - 1, 2, [out[at - 1][0], out[at][1]]);
+    }
+    return out.length === 1 && !out[0][0] && out[0][1] === bars.length - 1 ? "throughout" : out.map(([a, b]) => range("bar", a + 1, b + 1)).join(", ");
   }
 
   // One track's bar on a line, such as "1 D4+F#4 2 [mf, slur]; 3 A4 2".

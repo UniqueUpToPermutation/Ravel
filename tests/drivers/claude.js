@@ -14,7 +14,7 @@ addEventListener("load", async () => {
 
   // A piece with more in it: flats, 6/8, a chord, a tie over the bar, a triplet and a slightly early note.
   const N = (on, off, p, more = {}) => [on, off, p, "", more.arts || [], 1, more.dyn ?? null, more.swell || null, null, more.voice || null];
-  Transport.answer = (id, ok, text) => id ? send(id, ok, text) : log((ok ? "" : "error: ") + text); // those with an id came from the client
+  Transport.answer = (id, ok, text) => id ? send(id, ok, text) : log((ok ? "" : "error: ") + text.replace(/reading \d+/, "reading N")); // those with an id came from the client
   receive({ ...meta, file: "More.ixp", settings: { v: 1, id: "more", key: -3 }, current: 0, meters: [[0, 4, 4], [1, 6, 8]], tracks: ["Piano", "Viola"].map((name, order) => ({ name, order, settings: null })) });
   receive({ t: "track", i: 0, notes: [N(0, 1920, 60, { dyn: 0.3 }), N(0, 1920, 63, { dyn: 0.3 }), N(0, 1920, 67, { arts: ["accent"], dyn: 0.3 }), N(3835, 6720, 68, { swell: [0, 4.2, -2] })] });
   receive({ t: "track", i: 1, notes: [N(1920, 2240, 70), N(2240, 2560, 68), N(2560, 2880, 67), N(2880, 4800, 65, { voice: 2 })] });

@@ -16,7 +16,7 @@ async function call(name, args = {}) {
   const { result, error } = await ask("tools/call", { name, arguments: args });
   return error ? "refused: " + error.message : (result.isError ? "error: " : "") + result.content[0].text;
 }
-const show = async (name, args) => console.log(`\n> ${name} ${JSON.stringify(args || {})}\n${await call(name, args)}`);
+const show = async (name, args) => console.log(`\n> ${name} ${JSON.stringify(args || {})}\n${(await call(name, args)).replace(/reading \d+/, "reading N")}`);
 setTimeout(() => { console.log("TIMEOUT"); helper.kill(); process.exit(1); }, 60000);
 
 (async () => {

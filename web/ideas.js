@@ -339,7 +339,7 @@ const Ideas = (() => {
     el("noideas").hidden = !loaded || !!board.children.length;
     el("noideas").querySelector("h2").textContent = all ? "No idea matches" : inside ? "This folder is empty" : "No ideas yet";
     el("noideas").querySelector("p").textContent = all ? "Change the words you search for, or choose All ideas." : inside ? "Drag an idea onto a folder, or choose Move to on its card. What you record here stays here."
-      : "Select some bars in your score and choose Keep as idea in the Home tab. It becomes a card here, to use in any piece.";
+      : "Select some bars in your score and choose Keep as idea in the Home tab. It becomes a card here, to use in any piece. Right-click the board to add a heading, a note or a folder.";
     choose(chosen);
   }
 
@@ -409,7 +409,7 @@ const Ideas = (() => {
     e.onkeydown = k => { k.stopPropagation(); if (k.key === "Escape") e.textContent = f.name; if (/^(Escape|Enter)$/.test(k.key)) { k.preventDefault(); e.blur(); } };
     e.onblur = () => { e.onblur = e.onkeydown = null; f.name = e.textContent.trim().slice(0, 80) || f.name; redraw(); };
   }
-  function addFolder() { if (flow) go(inside); const f = makeFolder("New folder"); chosen = f.id; redraw(); christen(f.id); }
+  function addFolder([x, y]) { if (flow) go(inside); const f = makeFolder("New folder"); places[f.id] = [x, y]; chosen = f.id; redraw(); christen(f.id); }
 
   function moveMenu(from, id) {
     const pop = el("foldermenu"), here = homeOf(id), rows = make("div", "rows"), to = (name, where, deep) => {
@@ -490,7 +490,7 @@ const Ideas = (() => {
   let drag = null;
   desk.addEventListener("mousedown", e => {
     const on = e.target.closest(".card, .jotting");
-    if (e.button === 2) { drag = { pan: true, x: e.clientX, y: e.clientY }; return; }
+    if (e.button === 2) { drag = { pan: true, x: e.clientX, y: e.clientY, empty: !on, moved: false }; return; }
     if (e.button || e.target.closest("button, [contenteditable=plaintext-only]")) return;
     if (!on) return choose(null);
     choose(on.dataset.id || on.dataset.text);
@@ -501,7 +501,11 @@ const Ideas = (() => {
     if (!drag) return;
     if (!(e.buttons & (drag.pan ? 2 : 1))) return drop();
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (drag.pan) { desk.scrollLeft -= dx; desk.scrollTop -= dy; drag.x = e.clientX; drag.y = e.clientY; return; }
+    if (drag.pan) {
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true; desk.scrollLeft -= dx; desk.scrollTop -= dy; drag.x = e.clientX; drag.y = e.clientY;
+      return;
+    }
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     if (!drag.moved) { drag.moved = true; drag.on.classList.add("held"); board.append(drag.on); }
     put(drag.on, Math.max(8, drag.left + dx), Math.max(8, drag.top + dy));
@@ -512,6 +516,7 @@ const Ideas = (() => {
   function aimAt(e) { if (e === target) return; target?.classList.remove("aimed"); target = e; target?.classList.add("aimed"); }
   const drop = e => {
     const was = drag, into = target; drag = null; aimAt(null);
+    if (was && was.pan && was.empty && !was.moved && e && e.type === "mouseup") return boardMenu(e.clientX, e.clientY);
     if (!was || was.pan || !was.moved) return;
     was.on.classList.remove("held");
     if (into && e && e.type === "mouseup") { chosen = null; return shift(was.on.dataset.id || was.on.dataset.text, into.dataset.into || into.dataset.id || null); }
@@ -523,10 +528,29 @@ const Ideas = (() => {
 
   // ---- Headings and notes ----
 
-  function add(kind) {
+  // A right-click on the empty board adds something there.
+  const adding = el("boardmenu");
+  let spot = null;
+  const closeBoardMenu = () => { if (adding.matches(":popover-open")) adding.hidePopover(); };
+  function boardMenu(x, y) {
+    const r = board.getBoundingClientRect();
+    spot = [Math.max(8, Math.round(x - r.left)), Math.max(8, Math.round(y - r.top))];
+    adding.showPopover();
+    adding.style.left = Math.max(4, Math.min(x, innerWidth - adding.offsetWidth - 4)) + "px"; adding.style.top = Math.max(4, Math.min(y, innerHeight - adding.offsetHeight - 4)) + "px";
+    adding.firstChild.focus({ preventScroll: true });
+  }
+  adding.addEventListener("keydown", e => {
+    e.stopPropagation();
+    if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const all = [...adding.children]; all[(all.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus(); }
+    if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); closeBoardMenu(); }
+  });
+  addEventListener("mousedown", e => { if (!adding.contains(e.target)) closeBoardMenu(); }, true);
+  addEventListener("blur", closeBoardMenu);
+  for (const [id, run] of [["addheading", at => add("heading", at)], ["addnote", at => add("note", at)], ["addfolder", addFolder]]) el(id).onclick = () => { closeBoardMenu(); run(spot); };
+
+  function add(kind, [x, y]) {
     el("findidea").value = ""; el("whichideas").value = "all"; show();
-    const taken = [...board.children].map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })).map(t => ({ ...t, x: t.x - desk.scrollLeft, y: t.y - desk.scrollTop }));
-    const [x, y] = free(taken, 200, kind === "heading" ? 30 : 70, Math.max(700, desk.clientWidth - 30)), t = { id: makeId(), kind, text: "", x: x + desk.scrollLeft, y: y + desk.scrollTop, in: inside };
+    const t = { id: makeId(), kind, text: "", x, y, in: inside };
     texts.push(t); drawn = ""; show();
     write(board.querySelector(`[data-text="${t.id}"]`), t);
   }
@@ -617,7 +641,6 @@ const Ideas = (() => {
   const recordNew = () => { if (Listen.mode) Listen.toggle(); else { Sound.stop(); Listen.start({ board: true }); } };
   el("recordidea").onclick = e => { e.currentTarget.blur(); recordNew(); };
   el("boardear").onchange = () => { el("ear").value = el("boardear").value; el("ear").dispatchEvent(new Event("change")); };
-  el("addheading").onclick = () => add("heading"); el("addnote").onclick = () => add("note"); el("addfolder").onclick = addFolder;
   el("ideasfolder").onclick = () => Transport.ask("ideas-folder");
   addEventListener("keydown", e => {
     if (room.hidden || e.target.matches("input, select, textarea") || e.target.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
