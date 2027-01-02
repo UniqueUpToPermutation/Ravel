@@ -98,6 +98,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   `draft` in `editor.js` has its own undo steps, `send` keeps changes to its notes and refuses others, and Claude and the Instruments window have to wait.
 - `Rhythm.write` finds how late and how uneven the singer was from the take itself, and moves it by octaves to where the part lies.
   `localStorage.late` remembers the lateness of this computer. `tests/listen.js` tests hearing and rhythm with made-up singing.
+- Hearing notes: `hear` in `editor.js` sounds what is written, and each new pitch of what is moved or dragged, with `Sound.tap` (real piano
+  notes in `web/piano.mp3`, made by `scripts/piano-samples.sh`, CC BY: keep the credit). Silent during playback and recording.
+  Never for a mere move of the pointer. `localStorage.hear` is "off" if the user switched it off; `tests/run.sh` does, as tests must make no sound.
 - Settings: key, shortest note, triplets and what's shown belong to the piece, clefs and
   staves to a track. The format (top of `settings.js`) is ours, versioned and the same for
   every host; the script in the host keeps it. Here that is script data on the project and

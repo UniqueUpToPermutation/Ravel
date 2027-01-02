@@ -55,6 +55,7 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
         "/editor.js" => ("text/javascript", include_bytes!("../web/editor.js")),
         "/ideas.js" => ("text/javascript", include_bytes!("../web/ideas.js")),
         "/laid.js" => ("text/javascript", include_bytes!("../web/laid.js")),
+        "/piano.mp3" => ("audio/mpeg", include_bytes!("../web/piano.mp3")),
         "/sound.js" => ("text/javascript", include_bytes!("../web/sound.js")),
         "/transport.js" => ("text/javascript", include_bytes!("../web/transport.js")),
         "/abcjs-basic-min.js" => ("text/javascript", include_bytes!("../web/abcjs-basic-min.js")),

@@ -51,11 +51,53 @@ const Sound = (() => {
     playing = null; clearTimeout(was.timer); was.hush(); was.ended();
   }
 
+  // A short piano note, or several at once, to hear what is being written. Each one cuts the last off,
+  // and none sounds while something else plays here.
+  let piano = null, last = null, taps = 0, idle = 0;
+  async function tap(pitches) {
+    if (playing || !pitches.length) return;
+    const mine = ++taps, asked = performance.now();
+    wake();
+    let notes;
+    try { notes = await ready(); } catch (e) { piano = null; return console.warn("The piano could not be loaded", e); }
+    if (mine !== taps || playing || performance.now() - asked > 700) return; // too late to belong to the note
+    const now = context.currentTime, out = context.createGain();
+    if (last) last.gain.setTargetAtTime(0, now, 0.025);
+    last = out; out.gain.value = 0.6 / Math.sqrt(pitches.length);
+    out.connect(context.destination);
+    for (const p of pitches) {
+      const k = Math.max(0, Math.min(29, Math.round((p - 21) / 3))), tone = context.createBufferSource();
+      tone.buffer = notes.sound; tone.playbackRate.value = 2 ** ((p - 21 - 3 * k) / 12);
+      tone.connect(out); tone.start(now, notes.starts[k], 1.6);
+    }
+    setTimeout(() => out.disconnect(), 6000);
+  }
+  // Gets the piano ready, so that the first note isn't late.
+  function warm() { wake(); ready().catch(() => piano = null); }
+  function wake() {
+    context = context || new AudioContext();
+    context.resume();
+    // An open sound output can keep a computer awake.
+    clearTimeout(idle); idle = setTimeout(() => { if (!playing) context.suspend(); }, 20000);
+  }
+  // piano.mp3 has a note every 1.8 seconds, a minor third apart from A0 up. Decoding may shift them
+  // a little, so each start is looked for.
+  function ready() {
+    return piano = piano || fetch("/piano.mp3").then(r => r.arrayBuffer()).then(b => context.decodeAudioData(b)).then(sound => {
+      const data = sound.getChannelData(0), rate = sound.sampleRate;
+      return { sound, starts: Array.from({ length: 30 }, (_, k) => {
+        let i = Math.floor(k * 1.8 * rate) + Math.floor(0.03 * rate);
+        while (i < data.length - 1 && Math.abs(data[i]) < 0.006) i++;
+        return Math.max(0, i / rate - 0.002);
+      }) };
+    });
+  }
+
   // How many notes sound at once.
   function most(notes) {
     let now = 0, top = 0;
     for (const [, d] of notes.flatMap(n => [[n[0], 1], [n[1], -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1])) top = Math.max(top, now += d);
     return top;
   }
-  return { play, playFile, stop, get on() { return !!playing; } };
+  return { play, playFile, tap, warm, stop, get on() { return !!playing; } };
 })();

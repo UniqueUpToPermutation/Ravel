@@ -473,7 +473,8 @@ const Editor = (() => {
       S.sel = [note];
       // For winds it is another player, and who is on top may change, so let the page decide.
       const rest = v.most > 2 ? tracks[i].map(n => n[0] === base[0] && n[1] === base[1] && n[9] ? [...n.slice(0, 9), null] : n) : tracks[i];
-      return commit(i, rest.concat([note]));
+      commit(i, rest.concat([note]));
+      return hear([note]);
     }
     const after = clear(tracks[i], v, t, t + d, S.layer);
     S.sel = [];
@@ -488,7 +489,19 @@ const Editor = (() => {
     S.acc = null;
     if (S.base < +el("grid").value) Settings.change("grid", String(S.base));
     commit(i, after);
+    hear(S.sel);
   }
+
+  // Sounds notes as they are written or moved: the first ones, if they begin at different times.
+  const hearing = () => localStorage.hear !== "off";
+  function hear(list) {
+    if (!hearing() || !list.length || pos && pos.playing || /^(opening|recording|finishing)$/.test(Listen.mode)) return;
+    const on = Math.min(...list.map(n => n[0]));
+    Sound.tap([...new Set(list.filter(n => n[0] === on).map(n => n[2]))]);
+  }
+  const hearChosen = () => hear(parts().flatMap(p => p.sel));
+  // The same for notes that are still being dragged.
+  const hearMoved = steps => hear(parts().flatMap(p => p.sel).map(n => [n[0], n[1], pitchAt(stepOf(n[2], n[8]) + steps, null)]).filter(n => n[2] >= 0 && n[2] <= 127));
 
   const picked = () => S.mark && marks.find(m => m.id === S.mark);
 
@@ -552,7 +565,7 @@ const Editor = (() => {
   }
 
   // dir is how many steps, semitones or octaves up.
-  function move(kind, dir) {
+  function move(kind, dir, heard = false) {
     change(n => {
       let p = n[2], written = null;
       if (kind === "octave") p += 12 * dir;
@@ -564,6 +577,7 @@ const Editor = (() => {
       if (p >= 0 && p <= 127) { n[2] = p; n[8] = written; }
       return n;
     });
+    if (!heard) hearChosen();
   }
 
   function resize() {
@@ -1069,7 +1083,9 @@ const Editor = (() => {
       if (e) { S.caret = { voice: e.voice, t: e.a }; S.layer = e.layer; }
     }
     const { top, bottom } = layout[0].staff;
-    drag.note.steps = drag.note.canceled ? 0 : Math.round((drag.y - y) / ((bottom - top) / 8));
+    const steps = drag.note.canceled ? 0 : Math.round((drag.y - y) / ((bottom - top) / 8));
+    if (steps !== (drag.note.steps || 0) && !drag.note.canceled) hearMoved(steps);
+    drag.note.steps = steps;
     draw();
   }
 
@@ -1135,7 +1151,7 @@ const Editor = (() => {
     if (!moved && !opened) return;
     skipClick = true; setTimeout(() => skipClick = false, 0);
     if (!moved) return;
-    if (done.note && done.note.steps) move("step", done.note.steps); else draw();
+    if (done.note && done.note.steps) move("step", done.note.steps, true); else draw();
   }
   let skipClick = false, first = false; // first: this press turned editing on
 
@@ -1564,6 +1580,7 @@ const Editor = (() => {
       if (!to) return;
       S.sel = []; S.layer = to.layer;
       drag = { x: at.x, y: at.y, moved: false, at, roll: { kind: "draw", ...to } };
+      hear([[to.t, to.t, to.pitch]]);
       return draw();
     }
     const on = before.some(p => p.track === hit.track && p.sel.some(n => same(n, hit.raw)));
@@ -1585,7 +1602,11 @@ const Editor = (() => {
     // Time is read along the staff where the drag began, however far up or down the pointer goes.
     const at = rollAt({ clientX: event.clientX, clientY: o.top + (staff.top + staff.bottom) / 2 });
     if (at) drag.at = at;
-    if (drag.roll.kind === "body") drag.steps = Math.round((drag.y - (event.clientY - o.top)) / ((staff.bottom - staff.top) / 8));
+    if (drag.roll.kind === "body") {
+      const steps = Math.round((drag.y - (event.clientY - o.top)) / ((staff.bottom - staff.top) / 8));
+      if (steps !== drag.steps && !drag.canceled) hearMoved(steps);
+      drag.steps = steps;
+    }
     pointer = { clientX: event.clientX, clientY: event.clientY };
     preview();
   }
@@ -1741,6 +1762,7 @@ const Editor = (() => {
   const under = mark => icon(head(10, 6) + mark);
   const ICONS = {
     input: icon(head(6, 15) + '<path d="M8.900 14V4M14.500 3v6M11.500 6h6"/>'),
+    hear: icon('<path class="f" d="M3 8v4h3l4 3.500v-11L6 8z"/><path d="M12.800 7.500a3.500 3.500 0 010 5M15 5a7 7 0 010 10"/>'),
     len3840: icon('<ellipse cx="10" cy="10" rx="4.6" ry="3" stroke-width="2"/>'),
     len1920: icon(head(7.6, 15, true) + stem), len960: icon(head(7.6, 15) + stem),
     len480: icon(head(7.6, 15) + stem + flag(3)), len240: icon(head(7.6, 15) + stem + flag(3) + flag(6)),
@@ -1931,6 +1953,7 @@ const Editor = (() => {
     group("play", "Playback", "", button("start", "From start", "", () => send([{ k: "play", at: 0 }]), look),
       button("play", "Play", "Space", play, look),
       button("playsel", "From selection", "P", playSelection, look));
+    group("play", "While writing", "", button("hear", "Hear notes", "", () => { localStorage.hear = hearing() ? "off" : "on"; buttons(); hearChosen(); }, look));
 
     document.querySelectorAll("[role=tab]").forEach((t, i, tabs) => {
       t.onclick = () => showTab(t.id.slice(4));
@@ -1956,7 +1979,7 @@ const Editor = (() => {
 
   function buttons() {
     const press = (id, on) => controls[id].setAttribute("aria-pressed", String(!!on));
-    press("input", S.input && !S.roll); press("roll", rolling());
+    press("input", S.input && !S.roll); press("roll", rolling()); press("hear", hearing());
     LENGTHS.forEach(([, t]) => press("len" + t, S.base === t));
     const layers = S.input || !view ? [] : view.voices.flatMap(v => v.notes.filter(q => parts().some(p => p.track === trackOf(v, q.layer) && p.sel.some(n => same(n, q.raw)))).map(q => q.layer));
     [0, 1, 2, 3].forEach(k => press("voice" + (k + 1), layers.length ? layers.every(l => l === k) : S.layer === k));
@@ -1997,7 +2020,7 @@ const Editor = (() => {
 
   function accidental(a) {
     if (!S.input && S.sel.length) {
-      return change(n => {
+      change(n => {
         // Sharp and flat move by a semitone; natural removes the accidental.
         const s = Score.spell(n[2], view.key, n[8]);
         const alter = a === 0 ? 0 : s.alter + a, pitch = n[2] + (a === 0 ? -s.alter : a);
@@ -2006,6 +2029,7 @@ const Editor = (() => {
         n[8] = Math.abs(alter) <= 1 ? alter : 0;
         return n;
       });
+      return hearChosen();
     }
     S.acc = S.acc === a ? null : a;
     draw();
@@ -2016,6 +2040,7 @@ const Editor = (() => {
   function toggleInput(roll = false) {
     S.input = !S.input || S.roll !== roll;
     S.roll = roll; rolled = null;
+    if (S.input && hearing()) Sound.warm();
     if (S.input) { if (S.bar) S.sel = []; plain(); }
     if (S.input && !S.caret && view) S.caret = { voice: 0, t: 0 };
     draw();

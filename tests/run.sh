@@ -67,6 +67,7 @@ close_fake() { # NAME
 drive() { # NAME DRIVER: one run of the app with a test script inside its page
   local dir=$out/$1 pid i
   {
+    echo 'localStorage.hear = "off";' # the piano would be heard in the room
     cat <<'JS'
 window.__t=s=>{const p=m=>window.ipc.postMessage(JSON.stringify(m));if(s.startsWith("shot:"))return setTimeout(()=>window.__go&&window.__go(),60);p({do:"log",text:s});if(s.startsWith("done"))p({do:"quit"})};
 JS
@@ -154,7 +155,7 @@ failed=0
 if [ $# -eq 0 ]; then
   cargo test --quiet > "$out/cargo.out" 2>&1 && echo "ok   cargo test" || { echo "FAIL cargo test (see $out/cargo.out)"; failed=1; }
   for f in fuzz marks-fuzz harmony reduction order listen; do node "tests/$f.js" > "$out/$f.out" 2>&1 && echo "ok   $f" || { echo "FAIL $f (see $out/$f.out)"; failed=1; }; done
-  set -- live clipboard entry delete markings dynamics hairpins accidentals panorama playback playhead navigate menu select voices settings combine spacing switch harmony staves instruments claude chat writing preview drag roll listen ideas directions long-ideas
+  set -- live clipboard entry delete markings dynamics hairpins accidentals panorama playback playhead navigate menu select voices settings combine spacing switch harmony staves instruments claude chat writing preview drag roll listen ideas directions long-ideas hear
 fi
 # Three at a time: macOS slows hidden windows down when many run together. On
 # Windows one at a time, as they share the clipboard.

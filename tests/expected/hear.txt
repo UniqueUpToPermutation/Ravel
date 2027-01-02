@@ -1,0 +1,24 @@
+switched off: silence
+a note, switched off: silence
+switch lit: true, kept: on
+the pointer moves: silence
+a click writes C5: 72
+a second above A4, only the new note: 71
+a click selects: silence
+typed D: 74
+sharp chosen for the next note: silence
+F sharp added: 78
+a rest: silence
+Delete: silence
+selected: silence
+up a step: 69
+up an octave: 81
+sharpened: 82
+undo: silence
+dragged up three steps: 72 74 76
+let go: silence
+the whole track moved, its first note: 66
+piano roll, the pointer moves: silence
+drawn there: 69
+during playback: silence
+off again: off
