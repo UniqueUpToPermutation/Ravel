@@ -2,6 +2,8 @@
 // claude.js calls this with what the tools share. Every change here is one step to undo, and is
 // put back only where the user hasn't chosen something else since.
 const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackAt, nameOf, barsOf, barAt, bigEnough, split, bar, pitch, told, done, harmony, LONG, Q }) => {
+  // For comparing what the host keeps, as it may keep fields in another order.
+  const plain = list => JSON.stringify(list, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(f => [f, v[f]])) : v);
   // A value that changed from "was" to "now", for Editor.proposeDone.
   const swap = (get, put, was, now) => i => { if (get(i) !== now) return null; put(was, i); return swap(get, put, now, was); };
   const fire = id => $(id).dispatchEvent(new Event("change"));
@@ -116,7 +118,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
       first = Math.min(first, a); last = Math.max(last, b);
       return { from, to, ...(c.chord === undefined ? {} : { chord: c.chord === "auto" ? null : chordOf(c.chord) }), ...(c.key === undefined ? {} : { key: c.key === "auto" ? null : (({ tonic, mode }) => ({ tonic, mode }))(keyOf(c.key)) }) };
     });
-    const get = () => JSON.stringify(Settings.readings()), put = v => { Settings.changeReadings(JSON.parse(v)); Numerals.update(); }, was = get();
+    const get = () => plain(Settings.readings()), put = v => { Settings.changeReadings(JSON.parse(v)); Numerals.update(); }, was = get();
     Numerals.correct(list);
     const now = get(), where = range("bar", first + 1, last + 1);
     if (now === was) return "Nothing changed: Ravel reads it like that already.";
@@ -236,7 +238,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
   }
 
   // Everything about where ideas lie over the score, as one value.
-  const laidNow = () => JSON.stringify(Settings.ideas());
+  const laidNow = () => plain(Settings.ideas());
   const layAll = v => Laid.restore(JSON.parse(v));
 
   async function lay_idea({ idea: which, bar: k, beat, semitones, speed, idea_from_bar, idea_to_bar, off }) {
@@ -283,7 +285,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
       if (!a || !b || b.end <= x.at || a.start >= x.to || b.end <= a.start) throw new Problem(`The idea doesn't lie over ${range("bar", d.from_bar, d.to_bar ?? d.from_bar)}.`);
       return { from: a.start, to: b.end, text };
     });
-    const get = () => gone(idea) ? null : JSON.stringify(Ideas.get(idea.id).directions), put = v => Laid.direct(idea.id, JSON.parse(v)), was = get();
+    const get = () => gone(idea) ? null : plain(Ideas.get(idea.id).directions), put = v => Laid.direct(idea.id, JSON.parse(v)), was = get();
     put(JSON.stringify(Laid.directionsOf(x, list)));
     return get() === was ? "Nothing changed." : done(titled("wrote directions for", idea), [swap(get, put, was, get())]);
   }

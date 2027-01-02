@@ -65,7 +65,7 @@ const Claude = (() => {
   const forget = () => { met = false; seen = new Map(); readings.clear(); };
   const acquainted = () => { if (!met) throw new Problem("Use look_at_piece first: the user opened another project, or its tracks changed, since you last looked."); };
 
-  const levelsNow = () => meta.levels || Score.LEVELS;
+  const levelsNow = () => Object.fromEntries(Object.entries(meta.levels || Score.LEVELS).sort((a, b) => a[1] - b[1])); // softest first, for lists
   const titleOf = args => { const t = String(args.title || "").trim().replace(/\s+/g, " ").replace(/^Claude /, "").replace(/\.$/, ""); if (!t) throw new Problem("Give the change a title."); return t.length > 90 ? t.slice(0, 89) + "…" : t; };
   const trackAt = n => { if (!Number.isInteger(n) || !meta.tracks[n - 1]) throw new Problem(`There is no track ${n}. Use the numbers from look_at_piece.`); return n - 1; };
 

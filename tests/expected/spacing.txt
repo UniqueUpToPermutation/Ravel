@@ -1,7 +1,7 @@
-Trumpet French Horn panorama: 358 signs, dynamic-dynamic 16
-Trumpet French Horn pages: 358 signs, dynamic-dynamic 12
+Trumpet French Horn panorama: 358 signs, dynamic-dynamic 14
+Trumpet French Horn pages: 358 signs, dynamic-dynamic 10
 Clarinet French Horn panorama: 547 signs, dynamic-dynamic 8
-Clarinet French Horn pages: 547 signs, dynamic-dynamic 8
+Clarinet French Horn pages: 547 signs, dynamic-dynamic 6
 Violin Cello panorama: 260 signs, dynamic-dynamic 8
 Violin Cello pages: 260 signs, dynamic-dynamic 6
 marks found: true, missed 0

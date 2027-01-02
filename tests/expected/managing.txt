@@ -15,7 +15,7 @@ resolutions: on
 layout: panorama
 zoom: fit
 follow_playback: on
-hear_notes: on
+hear_notes: off
 sound_output: computer
 editing: off
 clefs: all auto
@@ -38,7 +38,7 @@ resolutions: on
 layout: pages
 zoom: 80
 follow_playback: off
-hear_notes: on
+hear_notes: off
 sound_output: computer
 editing: off
 clefs: 2. Line: bass

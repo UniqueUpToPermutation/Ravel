@@ -14,7 +14,7 @@ yes its notes are those of these bars
 direction in the idea: 1744320,1755840
 yes it shows over these bars
 yes and not over others
-kept in the piece: [{"at":…,"shift":-5,"speed":1,"part":[595,4]}]
+kept in the piece: [{"at":…,"part":[595,4],"shift":-5,"speed":1}]
 These are the user's own sketches. They lie over the score but aren't part of it: no instrument plays them.
 
 Idea "Half an hour", over bars 2 to 4, moved down 5 semitones from how it was made. These are bars 596 to 599 of its 894, which the user chose to show:
