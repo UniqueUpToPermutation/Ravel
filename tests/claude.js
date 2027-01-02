@@ -39,6 +39,8 @@ async function everything(until) {
   await show("read_harmony", { from_bar: 1, to_bar: 9 });
   await show("read_music", { from_bar: 2, to_bar: 1 });
   await show("read_music", { from_bar: 1, to_bar: 1, tracks: [7] });
+  await show("write_music", { title: "added two flute notes", bars: [{ track: 2, bar: 1, notes: "1 C5 1 [p]; 3 E5 2 [f]" }] });
+  await show("take_back");
   await show("no_such_tool");
   await show("read_music", { from_bar: 99, to_bar: 99 }); // the page closes after this one
 }

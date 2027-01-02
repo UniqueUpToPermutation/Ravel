@@ -87,6 +87,7 @@
   #instruments ul { list-style: none; margin: 6px 0 0; padding: 0; }
   #instruments li { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--line); } #instruments li:last-child { border: 0; }
   #instruments li b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #instruments li span { color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #instruments li button.sound { border-color: var(--accent); color: var(--accent); font-weight: 500; } #instruments li button.sound:hover:enabled { color: var(--accent); }
   #instruments li.new b { color: var(--accent); } #instruments li button { height: 28px; color: var(--soft); } #instruments li button:hover:enabled { color: light-dark(#c03434, #ff8d8d); }
   #instruments footer { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 10px 14px 10px 20px; border-top: 1px solid var(--line); }
   #instruments footer p { flex: 1; margin: 0; } #instruments footer p.problem { color: light-dark(#c03434, #ff8d8d); } #instruments .main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
@@ -118,7 +119,10 @@
   #b-ask { height: 28px; padding: 0 10px; gap: 6px; white-space: nowrap; font-weight: 500; } #b-ask svg { width: 18px; height: 18px; }
 
   /* Moved by dragging with the right button and zoomed with the wheel. */
-  #room { flex: 1; min-height: 0; display: flex; } #sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #room { flex: 1; min-height: 0; display: flex; } #sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  #strip { position: absolute; z-index: 2; left: 0; right: 0; bottom: 26px; margin: auto; width: fit-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--bar); box-shadow: 0 10px 30px #0000002e; } #strip[hidden] { display: none; }
+  #strip::before { content: ""; flex: none; width: 13px; height: 13px; border-radius: 4px; background: #ffdf70; border: 1px solid #d9b43a; } #strip button { flex: none; height: 32px; font-weight: 500; }
+  #strip .what { flex: 0 1 auto; min-width: 60px; display: block; padding: 0 6px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; background: none; } #strip .main { background: var(--accent); color: var(--on-accent); }
   #desk { flex: 1; min-height: 0; overflow: hidden; }
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
   .zooming :is(#overlay, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
@@ -200,6 +204,7 @@
   #stage { user-select: none; -webkit-user-select: none; }
   #overlay .box { border: 1px solid #2557d6; background: #2557d61a; border-radius: 2px; }
   #overlay .bar { border-width: 2px; }
+  #overlay .claude { background: #ffecb0; border-radius: 4px; mix-blend-mode: multiply; }
   #paper .picked { fill: #2557d6; } #paper .shape.picked { fill: none; stroke: #2557d6; stroke-width: 1.6; }
   #paper .chosen { fill: #2557d6 !important; } #paper .chosen.second { fill: #1f8f4e !important; } #paper .chosen.third { fill: #b8620f !important; } #paper .chosen.fourth { fill: #a8328c !important; }
   #overlay .caret { width: 2px; border-radius: 1px; background: #2557d6; }
@@ -212,7 +217,7 @@
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
   #message:empty { display: none; }
   @media (max-width: 800px) { main { margin-top: 12px; } #b-ask { padding: 0 6px; } #b-ask span { display: none; } }
-  @media print { #top, #ask, #harmony, #staves, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
+  @media print { #top, #ask, #strip, #harmony, #staves, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
     #room, #sheet { display: block; } #desk { overflow: visible; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>
@@ -325,6 +330,7 @@
   <div id="stage"><div id="paper"></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
 </main>
 </div>
+<div id="strip" role="status" hidden><button type="button" class="what"></button><button type="button" class="outlined">Play</button><button type="button" class="outlined">Undo</button><button type="button" class="main">Keep</button></div>
 </div>
 <aside id="ask" aria-label="Conversation with Claude" hidden></aside>
 </div>
@@ -339,6 +345,7 @@
 <script src="instruments.js"></script>
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
+<script src="writing.js"></script>
 <script src="claude.js"></script>
 <script src="chat.js"></script>
 <script>
@@ -355,7 +362,7 @@ function receive(msg) {
     if (Editor.holdsBack(msg)) return;
     const old = meta && Editor.outdated(), left = meta && leaves(meta, msg);
     meta = msg;
-    if (left) { Editor.opened(); Numerals.opened(); Chat.opened(); }
+    if (left) { Claude.forget(); Editor.opened(); Numerals.opened(); Chat.opened(); }
     Settings.receive(msg); updateParts();
     Instruments.update(left);
     if (Editor.outdated()) Editor.message(Editor.RESCAN); else if (old) Editor.message("");
@@ -373,7 +380,7 @@ function receive(msg) {
 // Ravel itself added or removed a track. "place" tells where each track is now.
 function rearranged(now, place) {
   const shown = $("part").value, to = /^\d+$/.test(shown) ? place(+shown) : shown;
-  meta = now;
+  meta = now; Claude.forget();
   Numerals.opened(); Settings.receive(now); updateParts();
   $("part").value = typeof to === "number" || to === "current" ? String(to) : "all";
   clearTimeout(timer); render();

@@ -3,8 +3,8 @@
   "name": "ravel",
   "display_name": "Ravel",
   "version": "VERSION",
-  "description": "Lets Claude read the score that is open in Ravel.",
-  "long_description": "Ask Claude about the piece you have open in Ravel: its notes, its harmony, or the bars you selected. Ravel must be open, with its Claude switch on. What Claude reads becomes part of your conversation.",
+  "description": "Lets Claude read and change the score that is open in Ravel.",
+  "long_description": "Ask Claude about the piece you have open in Ravel, or have it write and change music there. You can play each change, keep it or undo it. Ravel must be open, with its Claude switch on. What Claude reads becomes part of your conversation.",
   "author": { "name": "The Ravel project", "url": "https://github.com/UniqueUpToPermutation/Ravel" },
   "icon": "icon.png",
   "server": {
@@ -15,7 +15,10 @@
   "tools": [
     { "name": "look_at_piece", "description": "Title, tracks, meter, key, length and what you selected" },
     { "name": "read_music", "description": "The notes and markings in some bars" },
-    { "name": "read_harmony", "description": "Keys, chords and Roman numerals in some bars" }
+    { "name": "read_harmony", "description": "Keys, chords and Roman numerals in some bars" },
+    { "name": "write_music", "description": "Writes or changes the notes in some bars" },
+    { "name": "mark_music", "description": "Adds dynamics, hairpins and articulations" },
+    { "name": "take_back", "description": "Undoes Claude's latest change" }
   ],
   "compatibility": { "platforms": ["PLATFORM"] }
 }

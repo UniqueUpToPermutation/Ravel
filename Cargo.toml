@@ -1,6 +1,6 @@
 [package]
 name = "ravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 autotests = false # tests/ holds scripts, run by tests/run.sh
 description = "Live, editable sheet music for Dreamtonics Instrument X"

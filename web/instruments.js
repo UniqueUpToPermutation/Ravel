@@ -49,7 +49,7 @@ const Instruments = (() => {
     return run(() => Editor.addTrack(name, like), () => {
       steps++; added = name;
       if (quiet) mute.push(name);
-      return `Added ${name}` + (quiet ? "." : ` as a copy of ${from}, so it has the same sound.`);
+      return `Added ${name}` + (quiet ? "." : ` as a copy of ${from}, with the same sound, or none if ${from} has none.`);
     });
   }
 
@@ -69,9 +69,14 @@ const Instruments = (() => {
     });
   }
 
+  const silentOnes = () => [...new Set(mute)].filter(name => meta.tracks.some(t => t.name === name));
+  const listed = names => new Intl.ListFormat("en").format(names);
+
   // Opens the track there too, so that its instrument can be chosen right away.
   async function leave(name) {
     const i = meta.tracks.findLastIndex(t => t.name === name);
+    mute = mute.filter(m => m !== name); // the host doesn't say whether the user chooses one
+    if (added !== name) added = null;
     box.close();
     await Transport.edit([{ k: "open", i, name }]);
     Transport.ask("show");
@@ -92,7 +97,7 @@ const Instruments = (() => {
         const b = button("+ " + name, "", () => add(name)), ready = sources(name).filter(i => !silentTrack(i));
         b.setAttribute("aria-label", "Add " + name);
         if (ready.length) b.insertAdjacentHTML("beforeend", SOUND);
-        b.title = ready.length ? "Copies the sound of " + nameOf(ready[0]) : "You choose its sound in Instrument X";
+        b.title = ready.length ? "Copies the sound of " + nameOf(ready[0]) : "You choose its sound in Instrument X afterwards";
         row.append(b);
       }
       left.append(make("h4", family), row);
@@ -103,7 +108,7 @@ const Instruments = (() => {
     form.onsubmit = e => { e.preventDefault(); const name = other.value.trim(); if (name && !working) { other.value = ""; add(name); } };
     const hint = make("p", "", "hint");
     hint.innerHTML = SOUND;
-    hint.append(" copies the sound of the one you have, if you chose one. For the others, choose the sound in Instrument X.");
+    hint.append(" copies the sound of the one you have, if you chose one. The others are silent until you choose their sound in Instrument X.");
     left.append(make("h4", "Another instrument"), form, hint);
 
     const list = make("ul"), all = order();
@@ -113,18 +118,17 @@ const Instruments = (() => {
       b.setAttribute("aria-label", "Remove " + name);
       b.title = all.length < 2 ? "Add another instrument before you remove this one" : notes ? "" : "Still loading";
       if (added === meta.tracks[i].name) row.className = "new";
-      row.append(Object.assign(make("b", name), { title: name }), make("span", !notes ? "Loading…" : notes.length ? notes.length + (notes.length === 1 ? " note" : " notes") : "No notes"), b);
+      row.append(Object.assign(make("b", name), { title: name }), ...(mute.includes(name) ? [button("Choose sound…", "sound", () => leave(name))] : []), make("span", !notes ? "Loading…" : notes.length ? notes.length + (notes.length === 1 ? " note" : " notes") : "No notes"), b);
       list.append(row);
     }
     right.append(make("h3", "In this score"), list);
     panes.append(left, right);
 
-    const foot = make("footer"), silent = mute.filter(name => meta.tracks.some(t => t.name === name));
-    const ask = silent.length ? ` Now choose the sound of ${new Intl.ListFormat("en").format(silent)} in Instrument X.` : "";
+    const foot = make("footer"), silent = silentOnes();
+    const ask = silent.length ? ` ${listed(silent)} ${silent.length > 1 ? "have" : "has"} no sound until you click Choose sound.` : "";
     const status = make("p", working ? "Working…" : said + (problem ? "" : ask), problem && !working ? "problem" : "");
     status.setAttribute("role", "status");
     foot.append(status, button("Undo", "outlined", back, !steps));
-    if (silent.length) foot.append(button("Go to Instrument X", "outlined", () => leave(silent[0])));
     foot.append(Object.assign(button("Done", "main", () => box.close()), { disabled: false }));
     box.replaceChildren(title, panes, foot);
     [left, right].forEach((s, k) => s.scrollTop = scrolled[k] || 0);
@@ -140,7 +144,7 @@ const Instruments = (() => {
     if (!meta || connection === "closed" || connection === "opening") return Editor.message("Open a project in Instrument X first.");
     if (Editor.outdated() || !meta.arrange) return Editor.message(Editor.RESCAN);
     if (Editor.blocked()) return Editor.message("Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X.");
-    steps = 0; mute = []; said = ""; problem = false; added = null;
+    steps = 0; said = ""; problem = false; added = null;
     box.showModal();
     draw();
   }
@@ -155,6 +159,8 @@ const Instruments = (() => {
   box.addEventListener("close", () => {
     const at = added === null || !meta ? -1 : meta.tracks.findLastIndex(t => t.name === added);
     if (at >= 0) Editor.goTo(at);
+    const silent = meta ? silentOnes() : [];
+    if (silent.length) Editor.message(`${listed(silent)} ${silent.length > 1 ? "have" : "has"} no sound yet. Choose the instrument in Instrument X, or open Instruments and click Choose sound.`);
   });
 
   return { open, update };
