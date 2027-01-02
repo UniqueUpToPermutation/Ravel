@@ -3,7 +3,7 @@
 //
 //   idea   { v: 1, id, name, made: ISO date, source: score | voice | piano, from: the piece it came from or "",
 //            notes: as in editor.js, from tick 0, meters: as in "meta", length: ticks, in whole bars, bpm, key: sharps or -flats,
-//            used: [{ piece, bar }] where it lies over a score, recording: { type, seconds } if there is one,
+//            directions: [{ from, to, text }] for Claude, in ticks of the idea, used: [{ piece, bar }] where it lies over a score, recording: { type, seconds } if there is one,
 //            heard: what was recognized, in seconds, if it was recorded }
 //   board  { v: 1, places: { id: [x, y] }, texts: [{ id, kind: heading | note, text, x, y }] }
 //
@@ -47,7 +47,7 @@ const Ideas = (() => {
     if (!notes.length) return null;
     const meters = Array.isArray(i.meters) && i.meters.length && i.meters.every(m => Array.isArray(m) && m[1] > 0 && m[2] > 0) ? i.meters : [[0, 4, 4]], end = Math.max(...notes.map(n => n[1]));
     return { ...i, name: typeof i.name === "string" && i.name || "Untitled", notes, meters, bpm: i.bpm > 0 ? i.bpm : 90, key: Number.isInteger(i.key) && Math.abs(i.key) <= 7 ? i.key : Score.detectKey(notes),
-      length: Math.max(i.length || 0, Score.buildMeasures(meters, end - 1).pop().end), used: Array.isArray(i.used) ? i.used : [], made: typeof i.made === "string" ? i.made : "", source: ICONS[i.source] ? i.source : "score" };
+      length: Math.max(i.length || 0, Score.buildMeasures(meters, end - 1).pop().end), used: Array.isArray(i.used) ? i.used : [], directions: (Array.isArray(i.directions) ? i.directions : []).filter(d => d && typeof d.text === "string" && d.text && d.from >= 0 && d.to > d.from), made: typeof i.made === "string" ? i.made : "", source: ICONS[i.source] ? i.source : "score" };
   }
 
   // Something about the ideas is different, here and perhaps over the score.
@@ -356,6 +356,9 @@ const Ideas = (() => {
     else if (e.key === " " && idea) { e.preventDefault(); if (Sound.on) Sound.stop(); else (opened ? sheet : board.querySelector(".chosen")).querySelectorAll("button").forEach(b => b.textContent === "Hear it" && b.click()); }
   });
 
+  // What the user wants Claude to do with it. They stay with the idea, also in other pieces.
+  function direct(id, directions) { const idea = get(id); idea.directions = directions; return save(idea); }
+
   // Notes on its card where an idea is in use; "bar" is null once it isn't there any more.
   function note(id, bar) {
     const idea = get(id), piece = title();
@@ -364,5 +367,5 @@ const Ideas = (() => {
     drawn = ""; save(idea);
   }
 
-  return { load, keep, keepSelection, keepTake, open, get, note, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
+  return { load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
 })();

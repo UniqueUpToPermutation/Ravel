@@ -84,21 +84,39 @@ const Laid = (() => {
 
   function draw() {
     const box = el("lanes"), svg = el("paper").querySelector("svg");
-    box.replaceChildren();
+    box.replaceChildren(); stage.style.marginTop = "";
     if (chosen && !picked()) chosen = null;
     showStrip();
     if (!showing() || !svg || !frame) return;
     const k = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+    let room = 0;
     for (const x of list()) {
       const a = barOf(x.at), b = barOf(x.to - 1), left = (a ? frame.bars[a - 1] : frame.start) * k, right = frame.bars[b] * k;
       const lane = make("div", "lane" + (x.id === chosen ? " chosen" : "")), tag = button(x.idea.name, "tag", () => choose(x.id));
       Object.assign(lane.style, { left: left + "px", top: frame.top * k + "px", width: right - left + "px", height: (frame.bottom - frame.top) * k + "px" });
       tag.title = "Drag it to another bar"; tag.style.maxWidth = Math.max(60, right - left) + "px";
       lane.append(tag);
-      if (!a && frame.tempo) tag.style.bottom = `calc(100% + ${Math.max(3, (frame.top - frame.tempo.y) * k + 3)}px)`; // over the tempo
+      // Over the lane, from below: the tempo, the directions, each over its bars, and the name.
+      let high = !a && frame.tempo ? Math.max(3, (frame.top - frame.tempo.y) * k + 3) : 3;
+      const taken = [];
+      for (const d of x.idea.directions) {
+        const [c, e] = barsIn(x, d), from = (c > a ? frame.bars[c - 1] * k : left) - left, to = frame.bars[e] * k - left;
+        let row = 0;
+        while (taken.some(t => t.row === row && from < t.to - 1 && to > t.from + 1)) row++;
+        taken.push({ row, from, to });
+        const chip = button(d.text, "direction", () => { choose(x.id); open(chip, directMenu, d); });
+        chip.title = d.text; Object.assign(chip.style, { left: from + "px", width: to - from - 3 + "px", bottom: `calc(100% + ${high + row * 28}px)` });
+        lane.append(chip);
+      }
+      high += taken.length ? (Math.max(...taken.map(t => t.row)) + 1) * 28 : 0;
+      tag.style.bottom = `calc(100% + ${high}px)`; room = Math.max(room, high + 24 - frame.top * k);
       lane.dataset.id = x.id; box.append(lane);
     }
+    stage.style.marginTop = Math.max(0, room - 8) + "px"; // the paper has a margin of its own
   }
+
+  // The bars of the score, from 0, where a direction lies.
+  const barsIn = (x, d) => [barOf(x.at + Math.round(d.from / x.speed)), barOf(Math.min(x.to, x.at + Math.round(d.to / x.speed)) - 1)];
 
   function choose(id) {
     if (chosen !== id) pop.matches(":popover-open") && pop.hidePopover();
@@ -198,7 +216,7 @@ const Laid = (() => {
   addEventListener("keydown", e => {
     if (Ideas.shown || document.querySelector("dialog[open]") || e.target.matches("input, select, textarea")) return;
     const x = picked();
-    if (e.key === "Escape" && (placing || x)) { if (placing) cancel(); else if (!pop.matches(":popover-open")) choose(null); }
+    if (e.key === "Escape" && (placing || x)) { if (placing) cancel(); else if (pop.matches(":popover-open")) pop.hidePopover(); else choose(null); }
     else if (/^(Delete|Backspace)$/.test(e.key) && x && !e.metaKey) takeOff(x);
     else return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -220,16 +238,23 @@ const Laid = (() => {
     const bar = barOf(x.at), m = view.measures[bar], own = x.idea.meters[0], other = own[1] * m.den !== m.num * own[2] ? `its ${own[1]}/${own[2]} runs on over ${m.num}/${m.den}` : "";
     strip.replaceChildren(make("span", "what", make("b", "", x.idea.name), ` from bar ${bar + 1}`, make("span", "soft", " · " + [moved(x.shift), PACE[x.speed], other].filter(Boolean).join(" · "))),
       button("Hear it", "outlined", b => Ideas.hearing(b, done => Sound.play(notesOf(x).map(n => [n[0] - x.at, n[1] - x.at, ...n.slice(2)]), meta.bpm, done))),
-      button("Key and speed", "outlined", b => open(b, fitMenu)), button("Copy to instrument…", "main", b => open(b, copyMenu)), button("✕", "off", () => takeOff(x)));
+      button("Key and speed", "outlined", b => open(b, fitMenu)), button("Copy to instrument…", "outlined", b => open(b, copyMenu)), button("Directions for Claude", "main", b => open(b, directMenu, null)), button("✕", "off", () => takeOff(x)));
     strip.lastChild.title = "Take it off the score"; strip.lastChild.setAttribute("aria-label", "Take it off the score");
   }
 
   // A small window over the strip, or anywhere else.
   function open(from, fill, ...more) {
-    if (pop.matches(":popover-open")) { pop.hidePopover(); if (pop.dataset.by === fill.name) return; }
-    pop.dataset.by = fill.name;
-    fill(...more); pop.showPopover();
-    const r = from.getBoundingClientRect(), up = r.top > innerHeight / 2;
+    const by = fill.name + JSON.stringify(more);
+    if (pop.matches(":popover-open")) { pop.hidePopover(); if (pop.dataset.by === by) return; }
+    pop.dataset.by = by; anchor = from;
+    fill(...more); pop.showPopover(); settle();
+    const words = pop.querySelector("textarea");
+    if (words) words.focus({ preventScroll: true });
+  }
+  let anchor = null;
+  function settle() {
+    if (anchor.isConnected === false) anchor = strip; // drawn again since
+    const r = anchor.getBoundingClientRect(), up = r.top > innerHeight / 2;
     pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left + r.width / 2 - pop.offsetWidth / 2)) + "px";
     pop.style.top = Math.max(8, up ? r.top - pop.offsetHeight - 12 : Math.min(innerHeight - pop.offsetHeight - 8, r.bottom + 8)) + "px";
   }
@@ -280,6 +305,42 @@ const Laid = (() => {
     pop.replaceChildren(make("h3", "", "Copy to an instrument"), ticks, rows);
   }
 
+  // ---- Directions for Claude ----
+
+  // Claude reads them with the idea (read_idea in claude.js). "was" is the one to change, or null for a new one.
+  function directMenu(was) {
+    const x = picked(), all = x.idea.directions, a = barOf(x.at), b = barOf(x.to - 1), { bars } = Editor.selection();
+    const near = !was && bars && bars.from <= b && bars.to >= a ? [Math.max(a, bars.from), Math.min(b, bars.to)] : was ? barsIn(x, was) : [a, b];
+    const rows = make("div", "rows"), words = make("textarea"), from = make("select"), to = make("select"), add = button(was ? "Save" : "Add", "outlined", () => put());
+    for (const d of all) {
+      const [c, e] = barsIn(x, d), b = make("button", "option", make("b", "", d.text), make("span", "soft", c === e ? `bar ${c + 1}` : `bars ${c + 1}–${e + 1}`));
+      b.setAttribute("aria-pressed", d === was); b.onclick = () => directMenu(d === was ? null : d);
+      rows.append(make("div", "pair", b, Object.assign(button("✕", "off", () => set(all.filter(o => o !== d))), { title: "Remove this direction", ariaLabel: "Remove this direction" })));
+    }
+    for (let k = a; k <= b; k++) { from.add(new Option(k + 1, k)); to.add(new Option(k + 1, k)); }
+    from.value = near[0]; to.value = near[1]; from.ariaLabel = "First bar"; to.ariaLabel = "Last bar";
+    from.onchange = () => { if (+to.value < +from.value) to.value = from.value; }; to.onchange = () => { if (+to.value < +from.value) from.value = to.value; };
+    words.placeholder = all.length ? "Another direction" : "Strings alone, very soft"; words.value = was ? was.text : ""; words.maxLength = 500; words.ariaLabel = "Direction";
+    words.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); put(); } else if (e.key === "Escape") { e.preventDefault(); pop.hidePopover(); } };
+    const set = list => { Ideas.direct(x.id, list); draw(); directMenu(null); };
+    const put = () => {
+      const text = words.value.trim().replace(/\s+/g, " ");
+      if (!text) return words.focus();
+      const ms = view.measures, at = t => Math.max(0, Math.min(x.idea.length, Math.round((t - x.at) * x.speed)));
+      const d = { from: at(ms[+from.value].start), to: at(ms[+to.value].end), text };
+      set((was ? all.map(o => o === was ? d : o) : [...all, d]).sort((p, q) => p.from - q.from || q.to - p.to));
+    };
+    const go = button("Orchestrate…", "main", () => { if (words.value.trim()) put(); const now = picked(); pop.hidePopover(); choose(null); orchestrate(now); });
+    pop.replaceChildren(make("h3", "", "Directions for Claude"), ...(all.length ? [rows] : []), words, make("div", "row", make("span", "soft", "Bars"), from, make("span", "soft", "to"), to, add),
+      make("p", "soft", "Claude writes for the instruments in your score. You can then play, keep or undo it."), go);
+    if (pop.matches(":popover-open")) { settle(); words.focus({ preventScroll: true }); }
+  }
+  // Fills in the request; the user sends it.
+  function orchestrate(x) {
+    const a = barOf(x.at) + 1, b = barOf(x.to - 1) + 1, where = a === b ? `bar ${a}` : `bars ${a} to ${b}`;
+    Chat.about(x.idea.name, `the idea “${x.idea.name}” that lies over ${where}`, `Orchestrate it for the instruments of the score${x.idea.directions.length ? ", following my directions" : ""}. Read it with read_idea first.`);
+  }
+
   // ---- Choosing an idea ----
 
   // From the ribbon, or from the menu of a bar, where it will begin.
@@ -300,5 +361,5 @@ const Laid = (() => {
 
   // Something about the ideas changed: a name, or one is gone.
   document.addEventListener("ideas", () => { telling = ""; if (meta && Settings.ideas().length) render(); });
-  return { part, key, dress, draw, place, lay, choose: () => pick(el("b-lay")), pick, cancel, list, notesOf, get chosen() { return chosen; } };
+  return { part, key, dress, draw, place, lay, choose: () => pick(el("b-lay")), pick, cancel, list, notesOf, barsIn, get chosen() { return chosen; } };
 })();

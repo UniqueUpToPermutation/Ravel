@@ -95,7 +95,23 @@ const Claude = (() => {
       out.push("", "Selected in Ravel: " + (whole ? `${range("bar", whole.from + 1, whole.to + 1)} of ${whole.tracks.map(nameOf).join(", ")}`
         : notes.length ? notes.map(({ track, notes: sel }) => `${sel.length} ${sel.length === 1 ? "note" : "notes"} of ${nameOf(track)}, `
           + range("bar", barAt(bars, sel[0][0]) + 1, barAt(bars, sel[sel.length - 1][0]) + 1)).join("; ") : "nothing"));
+      for (const x of Laid.list()) out.push(`An idea of the user, "${x.idea.name}", lies over ${over(x)}. Read it${x.idea.directions.length ? " and the user's directions" : ""} with read_idea. If you don't have that tool, ask the user to add Ravel to the Claude app again, in Ravel's Ask Claude panel.`);
       if (pos) out.push(`Playhead: bar ${barAt(bars.length ? bars : [{ end: Infinity }], pos.at) + 1}` + (pos.playing ? ", playing" : ""));
+      return out.join("\n") + old();
+    },
+
+    // Only ideas that lie over the score. The rest of the board is none of Claude's business, by the user's choice.
+    async read_idea() {
+      const list = Laid.list(), { key } = await piece(), signature = view ? view.key : key;
+      if (!list.length) throw new Problem("No idea lies over the score. The user can lay one there with Lay an idea in Ravel's Home tab.");
+      const out = ["These are the user's own sketches. They lie over the score but aren't part of it: no instrument plays them."];
+      for (const x of list) {
+        const [a, b] = span(x), bars = bigEnough(b), inBar = split(Laid.notesOf(x), bars, a, b), levels = {};
+        out.push("", `Idea "${x.idea.name}", over ${over(x)}` + (x.shift ? `, moved ${x.shift > 0 ? "up" : "down"} ${Math.abs(x.shift)} semitones from how it was made` : "") + ":");
+        for (let k = a; k <= b; k++) out.push(`Bar ${k + 1}: ` + (inBar[k].length ? bar(inBar[k], bars[k], signature, x.id, levels) : "silent"));
+        const said = x.idea.directions.map(d => { const [c, e] = Laid.barsIn(x, d); return `${range("Bar", c + 1, e + 1)}: ${d.text}`; });
+        out.push(...(said.length ? ["The user's directions for it:", ...said] : ["The user wrote no directions for it."]));
+      }
       return out.join("\n") + old();
     },
 
@@ -207,14 +223,23 @@ const Claude = (() => {
     return ms;
   }
 
+  const span = x => { const bars = bigEnough(Math.ceil(x.to / Q)); return [barAt(bars, x.at), barAt(bars, x.to - 1)]; };
+  const over = x => { const [a, b] = span(x); return range("bar", a + 1, b + 1); };
+
+  // The notes of each bar from a to b. One held from before comes as { from, n }.
+  function split(notes, bars, a, b) {
+    const out = bars.map(() => []);
+    for (const raw of notes) {
+      const n = raw.slice(); n[0] = tidy(n[0]); n[1] = tidy(n[1]);
+      const first = barAt(bars, n[0]), last = barAt(bars, n[1] - 1);
+      for (let k = Math.max(a, first); k <= Math.min(b, last); k++) out[k].push(k === first ? n : { from: first, n });
+    }
+    return out;
+  }
+
   // Some bars of some tracks, in words.
   function music(p, wanted, a, b) {
-    const inBar = new Map(wanted.map(i => [i, p.bars.map(() => [])])), levels = {};
-    for (const i of wanted) for (const raw of p.all[i]) {
-      const n = raw.slice(); n[0] = tidy(n[0]); n[1] = tidy(n[1]);
-      const first = barAt(p.bars, n[0]), last = barAt(p.bars, n[1] - 1);
-      for (let k = Math.max(a, first); k <= Math.min(b, last); k++) inBar.get(i)[k].push(k === first ? n : { from: first, n });
-    }
+    const inBar = new Map(wanted.map(i => [i, split(p.all[i], p.bars, a, b)])), levels = {};
     const out = ["Tracks: " + wanted.map(nameOf).join(", "), "A track that isn't listed in a bar is silent there."];
     let size = 0, meter = "";
     for (let k = a; k <= b; k++) {

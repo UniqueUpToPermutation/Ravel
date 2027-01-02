@@ -1,0 +1,38 @@
+error: The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window.
+error: No idea lies over the score. The user can lay one there with Lay an idea in Ravel's Home tab.
+yes an idea without directions can be read
+yes the menu opens for the whole idea
+yes they show over their bars
+yes without covering each other, the idea or its name
+yes all in sight
+yes they are kept with the idea, not in the project
+now: 0 7680 Add the line above it | 3840 7680 Strings alone, loud
+These are the user's own sketches. They lie over the score but aren't part of it: no instrument plays them.
+
+Idea "Rising thirds", over bars 3 to 4:
+Bar 3: 1 G2 8; 1 G4+B4 2; 3 A4+C5 2
+Bar 4: held from before: G2 until the end; 1 B4+D5 4
+The user's directions for it:
+Bars 3 to 4: Add the line above it
+Bar 4: Strings alone, loud
+An idea of the user, "Rising thirds", lies over bars 3 to 4. Read it and the user's directions with read_idea. If you don't have that tool, ask the user to add Ravel to the Claude app again, in Ravel's Ask Claude panel.
+yes Claude hears nothing of the board
+bar 1 without reading it: error: Bar 1 of 1. Violin has notes that you haven't read, so nothing was written. Read it first, then write it with what should stay.
+request: [["app",{"text":"About the idea “Rising thirds” that lies over bars 3 to 4, in the score open in Ravel: Orchestrate it for the instruments of the score, following my directions. Read it with read_idea first."}]]
+Done. The user sees it marked in the score, can play it, and can keep or undo it.
+These bars now:
+Tracks: 1. Violin, 2. Line
+A track that isn't listed in a bar is silent there.
+
+Bar 3 (4 quarters long)
+1: 1 B4 2 [p]; 3 C5 2
+2: 1 G2 4
+
+Bar 4
+1: 1 D5 4
+yes its parts are in the score, in yellow, and the idea stays
+yes and go as one step
+moved to bar 1: The user's directions for it: | Bars 1 to 2: Add the line above it | Bar 2: Strings alone, loud
+yes removed again
+error: The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window.
+yes nothing went wrong

@@ -136,7 +136,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   score's beats. `view.voices` and `view.map` leave it out, so nothing that edits or counts tracks sees it; `view.over` has it, and
   `view.drawn` has all voices as abcjs counts them. `dress` then cuts its staves to its bars. Only in panorama. The piece's settings keep `{ id, at, shift, speed }`,
   never notes. All ideas share these staves, so they can't overlap. Teal is the user's own: ideas and takes.
-  Planned next: directions for Claude over an idea's bars, then piano takes, then writing inside an idea.
+- Directions for Claude (`directMenu` in `laid.js`) are saved with the idea, in its own ticks, so they follow it to other bars and pieces. Claude gets
+  them with the notes from `read_idea`, which tells only of ideas over the score, never of the board or recordings, and doesn't count as
+  reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`. Planned next: piano takes, then writing inside an idea.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.
@@ -270,6 +272,7 @@ Not yet confirmed in the real Instrument X:
 - the conversation in the window with a signed-in Claude Code
 - the microphone inside the app's web view on a Mac (`getUserMedia` on a `ravel:` page), and its permission prompt. It needs `Ravel.app`, as
   `cargo run` has no usage text. Recording was tried in Chromium, also with recorded voices
+- directions for an idea, and how well Claude orchestrates one
 - ideas: the folder, sound in the web view, and whether laid ideas are saved with the project
 - Claude's changes, and how many notes the host confirms within 4 seconds (`MOST` in `editor.js`)
 

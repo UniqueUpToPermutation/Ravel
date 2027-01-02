@@ -94,8 +94,10 @@ const Chat = (() => {
   }
 
   // In the Claude app this goes straight there, unless Claude is still off.
-  function about(label, detail) {
+  // "request" is a question to start with, which the user can change.
+  function about(label, detail, request = "") {
     topic = { label, detail };
+    if (request) box.value = request;
     if (here || !Claude.on) open(true); else toApp();
   }
 

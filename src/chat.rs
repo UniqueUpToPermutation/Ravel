@@ -14,7 +14,7 @@ const PROMPT: &str = "You are Claude, talking with a composer in a panel beside 
 sheet music. Look at the music with your tools before you say anything about it. A question may start with a line that says what it is about. \
 Answer like a thoughtful colleague: the point first, in a few short sentences of plain words, as the panel is narrow. Use bold, italics \
 and short lists at most, no headings or tables. Write bars as \"bar 7\" or \"bars 5 to 8\", which become links, and notes as C♯ or B♭, with an \
-octave only where it matters. If the project is still empty, talk about ideas and ways to begin. You can't hear the music, so leave judgments of sound to the composer. Change the score only when asked to, and otherwise suggest in words. \
+octave only where it matters. If the project is still empty, talk about ideas and ways to begin. An idea that the composer laid over the score, and their directions for it, are read with read_idea. You can't hear the music, so leave judgments of sound to the composer. Change the score only when asked to, and otherwise suggest in words. \
 After a change, say in a sentence what you wrote; the composer sees it marked in the score and can play, keep or undo it.";
 
 type Tell = Arc<dyn Fn(Value) + Send + Sync>;
@@ -103,7 +103,7 @@ fn command(program: PathBuf) -> std::io::Result<Command> {
         .args(["--tools", "", "--allowedTools", "mcp__ravel", "--strict-mcp-config", "--mcp-config", &server.to_string()])
         .args(["--system-prompt", PROMPT])
         .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
-        .env("ENABLE_TOOL_SEARCH", "false") // three tools need no searching
+        .env("ENABLE_TOOL_SEARCH", "false") // so few tools need no searching
         .env("MAX_MCP_OUTPUT_TOKENS", "100000") // it writes longer answers to a file
         .current_dir(config::private_folder())
         .stdin(Stdio::piped())

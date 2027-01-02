@@ -58,6 +58,13 @@ you write the parts below it. You can change its key and speed, or copy all of i
 
 ![A piano idea in teal above the last four bars of a small orchestral score](docs/idea-over-score.png)
 
+Choose **Directions for Claude** to say how the idea should be orchestrated, for all of it or for some bars, such as
+"Strings alone, very soft". They stay with the idea. **Orchestrate** opens Claude with the request filled in. Claude
+writes the parts into your score in yellow, for you to play, keep or undo. It sees only ideas that lie over the score,
+and only while the Claude switch is on.
+
+![Two directions above a piano idea, and the parts for five instruments below it in yellow](docs/directions.png)
+
 ### See the harmony
 
 Tick **Roman numerals** in the View tab for a bar of Roman numerals over the score, colored by what each chord

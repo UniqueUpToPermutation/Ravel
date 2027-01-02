@@ -38,6 +38,13 @@
     "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
   },
   {
+    "name": "read_idea",
+    "title": "Read the idea over the score",
+    "description": "Reads the musical ideas that the user laid over the score, such as something they sang or played on the piano, with the user's directions for what to do with them, by bar. Notes are written as in read_music, where they lie over the score and in its key. An idea is a sketch that no instrument plays. To orchestrate one, read the music around it, give its lines to instruments that are in the score, within their ranges and in keeping with the directions, and write all parts in one call of write_music, or a few bars for each call if the idea is long or the orchestra large, as one change holds at most 500 notes. Reading an idea isn't reading the score: bars that already have notes must be read with read_music before you write in them. Don't move or change the idea's harmony unless the directions ask for it. You can't add instruments; if a direction needs one that is missing, say so.",
+    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+    "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+  },
+  {
     "name": "write_music",
     "title": "Write music",
     "description": "Writes notes into the score. Give the whole new content of each bar you change, for one track at a time, in the same words read_music uses: where each note starts, pitch, length, and markings in brackets, with semicolons between notes, such as \"1 D4+F#4 2 [mf, slur]; 3 A4 1; 4.5 B4 0.5\". Rests are left out, and \"silent\" empties the bar. What you leave out of a bar is removed from it, so read bars that have notes first and repeat what should stay. A note belongs to the bar where it starts and may last past its end. A dynamic lasts until the next one, and without any the notes stay as loud as the music around them. A slur joins a note to the next one. \"crescendo\", \"diminuendo\" or \"swell\" shape a single note. Notes of a track that overlap are drawn as a second voice. Put everything that belongs together into one call, as it is one step for the user to undo. You get the bars back as they are now. Bars past the end of the piece can be written too.",

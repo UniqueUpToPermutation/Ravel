@@ -16,6 +16,7 @@
     { "name": "look_at_piece", "description": "Title, tracks, meter, key, length and what you selected" },
     { "name": "read_music", "description": "The notes and markings in some bars" },
     { "name": "read_harmony", "description": "Keys, chords and Roman numerals in some bars" },
+    { "name": "read_idea", "description": "The idea you laid over the score, and your directions" },
     { "name": "write_music", "description": "Writes or changes the notes in some bars" },
     { "name": "mark_music", "description": "Adds dynamics, hairpins and articulations" },
     { "name": "take_back", "description": "Undoes Claude's latest change" }
