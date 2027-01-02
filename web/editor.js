@@ -1553,6 +1553,45 @@ const Editor = (() => {
     send([pos ? { k: "play", at: pos.at } : { k: "play" }]);
   }
 
+  // Moves the playhead without starting or stopping playback. It shows at its new
+  // place at once. Until the host has confirmed it, older positions are held back,
+  // and of several quick moves only the last one is sent on.
+  let target = null, late = null;
+  const holdsPosition = msg => { if (target !== null) late = msg; return target !== null; };
+  async function seek(at) {
+    if (blocked()) return message(refusal({}, true));
+    if (!meta.seek) return message(RESCAN);
+    message("");
+    const moving = target !== null, before = pos;
+    target = at;
+    if (pos) movePlayhead({ ...pos, at });
+    if (moving) return;
+    let result, sent;
+    do {
+      sent = target;
+      try { result = await Transport.edit([{ k: "seek", at: sent }]); } catch (e) { result = { ok: false, errors: [] }; }
+    } while (result.ok && !result.errors.length && sent !== target);
+    const now = late;
+    target = late = null;
+    if (!result.ok || result.errors.length) {
+      if (pos) movePlayhead(now || before);
+      message(result.errors.length ? "Instrument X couldn't move the playhead: " + result.errors[0].replace(/^seek: /, "")
+        : result.reason || "Instrument X didn't answer, so the playhead stayed where it was.");
+    } else if (now && pos && now.playing !== pos.playing) movePlayhead({ ...pos, playing: now.playing });
+  }
+
+  // One bar back or forward. Back goes to the start of this bar first, unless the
+  // playhead is there, or while playing, has only just left it.
+  function seekBar(dir) {
+    if (!view || !meta || !attached) return;
+    if (!pos) return message("Ravel can't see the playhead yet. Show the Ravel panel in Instrument X, or click Relaunch for live updates.");
+    const at = playheadAt(), near = 10, bars = view.measures;
+    const bar = dir > 0 ? bars.find(m => m.start > at + near)
+      : bars.findLast(m => m.start < at - (pos.playing ? Math.max(near, (m.end - m.start) / 2) : near));
+    if (bar || dir < 0) seek(bar ? bar.start : 0);
+  }
+  const seekStart = () => { if (meta && attached) seek(0); };
+
   // The play button turns into a stop button while music plays.
   let sounding = false;
   function showPlaying(on) {
@@ -1654,6 +1693,12 @@ const Editor = (() => {
       return e.preventDefault();
     }
     if (/^[iI]$/.test(k) && !cmd && !e.altKey) { e.preventDefault(); return Instruments.open(); }
+    // These move the playhead, whether or not editing is on.
+    const back = k === "ArrowLeft", home = k === "Home" && !cmd || cmd && e.shiftKey && back;
+    if (!e.altKey && (home || cmd && !e.shiftKey && (back || k === "ArrowRight"))) {
+      e.preventDefault();
+      return home ? seekStart() : seekBar(back ? -1 : 1);
+    }
     if (!S.on && (cmd || e.altKey || !/^[ pP]$/.test(k))) return;
     const digit = /^Digit(\d)$/.exec(e.code) || /^Numpad(\d)$/.exec(e.code);
     let done = true;
@@ -1717,5 +1762,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || queue.length > 0 };
+  return { propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();

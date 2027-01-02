@@ -103,6 +103,8 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 |---|---|
 | Space | Play from the playhead, or stop |
 | P | Play from the selection |
+| Cmd+← → | Move the playhead a bar back or forward, also while playing |
+| Home, or Cmd+Shift+← | Move the playhead to the start |
 | I | Add or remove instruments |
 | N | Turn note input on or off |
 | A–G | Write a note; add Shift to add it to the chord |

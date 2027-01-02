@@ -306,6 +306,8 @@
     <dt>Cmd+Z</dt><dd>Undo; add Shift to redo</dd>
     <dt>Space</dt><dd>Play from the playhead, or stop</dd>
     <dt>P</dt><dd>Play from the selection</dd>
+    <dt>Cmd+← →</dt><dd>Move the playhead a bar back or forward</dd>
+    <dt>Home</dt><dd>Move the playhead to the start; also Cmd+Shift+←</dd>
     <dt>I</dt><dd>Add or remove instruments</dd>
     <dt>H</dt><dd>Show or hide the harmony staves</dd>
     <dt>Right-click</dt><dd>Play from that bar, or ask Claude about it</dd>
@@ -365,6 +367,7 @@ for (let k = -7; k <= 7; k++) $("key").add(new Option(
   Score.KEYS[k] + " major" + (k ? ` (${Math.abs(k)}${k > 0 ? "♯" : "♭"})` : ""), k));
 
 function receive(msg) {
+  if (msg.t === "pos" && Editor.holdsPosition(msg)) return;
   if (msg.t === "pos") { pos = msg; keepTime(msg); return showPosition(); }
   if (msg.t === "meta") {
     if (Editor.holdsBack(msg)) return;
@@ -689,6 +692,20 @@ function keepTime(msg) {
   const at = clockAt(now), off = msg.at - at;
   clock = Math.abs(off) > 960 ? { at: msg.at, when: now, speed }
     : { at, when: now, speed: speed * Math.max(0.5, Math.min(1.5, 1 + off / (speed * 600))) };
+}
+
+const playheadAt = () => pos.playing && clock ? clockAt(performance.now()) : pos.at;
+
+// Puts the playhead somewhere else and scrolls there. The view only moves if it must.
+function movePlayhead(to) {
+  pos = to; clock = null; strayed = false;
+  keepTime(pos); showPosition();
+  const line = $("playhead");
+  if (line.hidden) return;
+  const r = line.getBoundingClientRect(), top = desk.getBoundingClientRect().top, wide = desk.clientWidth;
+  if (r.left < 110 || r.left > wide - 60) desk.scrollLeft += r.left - wide * 0.3;
+  const fits = r.height < innerHeight - top - 40;
+  if (fits ? r.top < top || r.bottom > innerHeight - 20 : r.bottom < top + 100 || r.top > innerHeight - 100) desk.scrollTop += r.top - top - 60;
 }
 
 function showPosition() {
