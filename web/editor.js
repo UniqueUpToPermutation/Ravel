@@ -325,7 +325,7 @@ const Editor = (() => {
     const a = Math.min(draft.from, ...list.map(n => n.on)), b = Math.max(...list.map(n => n.off)), own = n => draft.own.some(o => same(o, n));
     draft.rest = draft.base.filter(n => !(own(n) && n[0] >= a && n[0] < b)).map(n => own(n) && n[0] < a && n[1] > a ? [n[0], a, ...n.slice(2)] : n);
     const before = draft.own.filter(n => n[0] < a).pop(); // as loud as the note before
-    const made = list.map(n => n.raw ? [n.on, n.off, ...n.raw.slice(2)] : [n.on, n.off, n.pitch, "", [], -1, before ? before[6] : null, null, null, whole ? null : inTrack(v, layer)])
+    const made = list.map(n => n.raw ? [n.on, n.off, ...n.raw.slice(2)] : [n.on, n.off, n.pitch, "", [], -1, before ? before[6] : null, null, n.alter ?? null, whole ? null : inTrack(v, layer)])
       .filter(n => !draft.rest.some(o => same(o, n)));
     tracks[i] = [...draft.rest, ...made].sort((a, b) => a[0] - b[0] || a[2] - b[2]);
     if (whole && frozen.clef[i] && Score.splitStaves(meta.tracks[i].name || "", tracks[i]).length > 1) frozen.clef[i] = "grand"; // both hands

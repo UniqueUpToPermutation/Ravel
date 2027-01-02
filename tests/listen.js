@@ -82,6 +82,49 @@ for (const [what, least, ...more] of [["steady singer", 90, 80, 0.025, 12], ["le
   const r = trial(...more);
   check(`${what}: most notes right`, r.right >= least, JSON.stringify(r));
 }
+// The same from the curve of the voice, frame by frame: it slides from note to note, swings beyond each one, and starts from below after a rest.
+function voice(notes, bpm, { key = 0, late = 0, blur = 0, off = 0, rough = 0.12 } = {}) {
+  const on = notes.map(n => n.on / 960 * 60 / bpm + late + normal() * blur), frames = [];
+  let p = notes[0].pitch - 2, v = 0, k = -1, flat = 0, wave = 0;
+  for (let t = 0; t < notes[notes.length - 1].off / 960 * 60 / bpm + late + 0.5; t += 0.016) {
+    while (k + 1 < notes.length && t >= on[k + 1]) { k++; flat = normal() * 0.12; if (k && notes[k].on > notes[k - 1].off) { p = notes[k].pitch - 1.5; v = 0; } }
+    const n = notes[Math.max(0, k)], end = k < 0 ? 0 : n.off / 960 * 60 / bpm + late, rest = k < 0 || t > end - 0.03 && (!notes[k + 1] || notes[k + 1].on > n.off), since = k < 0 ? 1 : t - on[k];
+    for (let j = 0; j < 4; j++) { v += (900 * (n.pitch + off + flat - p) - 36 * v) * 0.004; p += v * 0.004; }
+    wave += normal() * rough * 0.4 - wave * 0.15;
+    const next = notes[k + 1] && on[k + 1] - t < since ? notes[k + 1] : n, near = Math.min(since, notes[k + 1] ? on[k + 1] - t : 1), sink = next.soft ? 0 : Math.max(0, 14 - near * 250);
+    frames.push(rest ? { pitch: 45 + random() * 20, sure: 0.02, level: -75 } : { pitch: p + wave, sure: 0.96, level: -28 - sink + normal() * 0.5 });
+  }
+  return frames;
+}
+function sung(bpm, blur, { times = 60, old = false, rhythms = RHYTHMS } = {}) {
+  let right = 0, all = 0, more = 0;
+  for (let k = 0; k < times; k++) {
+    const key = Math.floor(random() * 12) - 5, scale = [0, 2, 4, 5, 7, 9, 11].map(x => (x + key * 7 + 84) % 12), late = random() * 0.1;
+    let p = 60 + Math.floor(random() * 8);
+    while (!scale.includes(p % 12)) p++;
+    const notes = laid([...Array(5)].flatMap(() => rhythms[Math.floor(random() * rhythms.length)]).map(d => {
+      let q; do q = p + Math.floor(random() * 11) - 5; while (!scale.includes(q % 12) || q < 53 || q > 76);
+      p = q; return [p, d];
+    })).map(n => ({ ...n, on: Math.round(n.on), off: Math.round(n.off), soft: random() < 0.5 }));
+    notes.forEach((n, i) => { if (i && notes[i - 1].pitch === n.pitch) n.soft = false; });
+    const frames = voice(notes, bpm, { late, blur, off: (random() - 0.5) * 0.6 });
+    const got = Rhythm.write(Pitch.notes(frames), { bpm, key: 0, shortest: 240, ...(old ? {} : { frames }) }).notes;
+    right += notes.filter(n => got.some(g => g.on === n.on && g.pitch === n.pitch)).length; all += notes.length; more += Math.max(0, got.length - notes.length);
+  }
+  return { right: Math.round(right / all * 100), more: Math.round(more / all * 100) };
+}
+for (const [what, least, ...how] of [["steady", 93, 90, 0.02], ["less steady", 88, 90, 0.04], ["fast", 83, 126, 0.03]]) {
+  const r = sung(...how), before = process.env.SLOW ? " before " + JSON.stringify(sung(...how, { old: true })) : "";
+  check(`a ${what} voice with slides, in any key`, r.right >= least, JSON.stringify(r) + before);
+}
+{ // swinging a semitone beyond a note, on the way up to it, makes no note of its own
+  const notes = laid([[59, 2], [64, 2], [68, 1.5], [71, .5], [70, 1], [68, 1], [66, 2]]), frames = voice(notes, 120, { rough: 0.05 }), at = Math.round(2 / 0.016);
+  for (let i = 0; i < 14; i++) frames[at + i].pitch = Math.max(frames[at + i].pitch, 68.5 + 0.6 * Math.sin(Math.PI * i / 13) - 0.2);
+  const got = Rhythm.write(Pitch.notes(frames), { bpm: 120, key: 0, shortest: 240, frames }).notes;
+  check("no note for a swing beyond the next one", text(got.map(n => ({ ...n, off: n.on }))) === text(notes.map(n => ({ ...n, off: n.on }))), text(got));
+  const while_ = Array.from({ length: 12 }, () => frames).flat(), began = Date.now(), all = Rhythm.write(Pitch.notes(while_.concat(while_, while_, while_, while_, while_, while_, while_)), { bpm: 120, key: 0, frames: while_.concat(while_, while_, while_, while_, while_, while_, while_) });
+  check("a long take in reasonable time", all.notes.length > 300 && Date.now() - began < 9000, process.env.SLOW ? `${Math.round(while_.length * 8 * 0.016 / 60)} minutes in ${Date.now() - began} ms` : "");
+}
 // Beats that come and go, as when no click was used.
 const free = { ticks: [0, 960, 1920, 2880, 3840], seconds: [0.5, 1.1, 1.9, 2.4, 3.2] };
 check("beats of uneven length", Rhythm.write([[0.5, 1.1, 60], [1.1, 1.5, 62], [1.5, 1.9, 64], [1.9, 3.2, 65]].map(([start, end, pitch]) => ({ start, end, pitch, sure: 1 })), { beats: free, exact: true, key: 0 }).notes.map(n => n.on).join() === "0,960,1440,1920");

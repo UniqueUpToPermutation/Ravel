@@ -229,7 +229,8 @@ const Listen = (() => {
   const way = name => name + (Devices.output() ? " > " + Devices.output() : "");
   const keepLate = late => { localStorage.lates = JSON.stringify({ ...lates(), [way(microphone)]: +Math.max(-0.3, Math.min(0.6, late)).toFixed(3) }); };
   const delay = () => known() + (+lates()[way(microphone)] || 0);
-  const options = (r, notes = []) => ({ bpm: r.perSecond / 16, beats: r.beats && r.beats.ticks ? r.beats : null, from: r.spot ? r.spot.t : 0, shortest: Math.max(120, Math.min(480, +el("grid").value)), triplets: el("triplets").checked, key: view ? view.key : null,
+  // "curve" is what pitch.js heard in every frame of a voice; with it notes, key and rhythm are found together.
+  const options = (r, notes = []) => ({ frames: by(r.source, r.curve || null, null), offset: r.offset || 0, bpm: r.perSecond / 16, beats: r.beats && r.beats.ticks ? r.beats : null, from: r.spot ? r.spot.t : 0, shortest: Math.max(120, Math.min(480, +el("grid").value)), triplets: el("triplets").checked, key: view ? view.key : null,
     middle: r.spot ? r.spot.middle : null, late: r.late || 0, fresh: !!r.mic && !(way(r.mic.name) in lates()), hands: by(r.source, 0, r.spot ? Editor.handsFor(r.spot, notes.map(n => n.pitch)) : 2) });
   const inTake = (list, r) => list.map(n => ({ ...n, start: n.start + r.offset, end: n.end + r.offset }));
 
@@ -274,7 +275,8 @@ const Listen = (() => {
 
   // Shows notes that were heard as a draft. "r" says where they go and how fast: { spot, perSecond, offset, late, source, beats or free }.
   // A free take without beats, or a very long one, waits beside the score instead. False if nothing is left on the beat.
-  function check(r, list, { sound = null, rate = 0 } = {}) {
+  function check(r, list, { sound = null, rate = 0, frames = null, curve = frames } = {}) {
+    r = { ...r, curve };
     if (r.spot && (!meta || !meta.tracks[r.spot.i] || r.spot.name !== (meta.tracks[r.spot.i].name || "Track " + (r.spot.i + 1)))) r.spot = null; // another project was opened
     if (r.free && r.spot && !(r.beats && r.beats.ticks)) {
       const learned = learnBeats({ ...r, notes: list }, { from: r.spot.t, spot: r.spot });
@@ -282,10 +284,12 @@ const Listen = (() => {
     }
     const loose = r.free && !(r.beats && r.beats.ticks), written = loose ? { notes: [], late: 0, octaves: 0 } : Rhythm.write(list, options(r, list));
     if (!(loose ? list : written.notes).length) return false;
+    // What was sung in another key than the piece's keeps the names of its own, such as D sharp beside F sharp.
+    if (written.key !== undefined && view) for (const n of written.notes) { const own = Score.spell(n.pitch, written.key, null).alter; if (Math.abs(own) < 2 && own !== Score.spell(n.pitch, view.key, null).alter) n.alter = own; }
     const laid = !loose && r.spot && written.notes.length <= LAID;
     now = null; mode = laid ? "checking" : "waiting"; Editor.room = 0; trace();
     // The notes keep their seconds, and the sound its rate, for as long as the take is there.
-    take = { spot: r.spot, source: r.source || "voice", free: !!r.free, bpm: r.bpm || null, beats: loose ? null : r.beats && r.beats.ticks ? r.beats : null, raw: laid || loose ? null : written.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, null, null]), notes: list, heard: r.heard || list, mic: r.mic || null, sound, rate, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves,
+    take = { spot: r.spot, source: r.source || "voice", free: !!r.free, bpm: r.bpm || null, beats: loose ? null : r.beats && r.beats.ticks ? r.beats : null, raw: laid || loose ? null : written.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, n.alter ?? null, null]), notes: list, heard: r.heard || list, mic: r.mic || null, sound, rate, curve, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves,
       doubts: new Map(written.notes.filter(n => n.other !== null).map(n => [n.on + "|" + n.pitch, n])) };
     if (!laid) { if (Editor.drafting) Editor.endDraft(false); render(); show(); warn(take.mic); return true; }
     Editor.layDraft(take.spot, written.notes);

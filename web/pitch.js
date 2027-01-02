@@ -219,7 +219,7 @@ const Pitch = (() => {
       if (data.end) {
         const all = new Float32Array(sound.reduce((n, s) => n + s.length, 0));
         sound.reduce((at, s) => (all.set(s, at), at + s.length), 0);
-        return answer({ done: true, notes: notes(frames), sound: all, rate: RATE });
+        return answer({ done: true, frames, notes: notes(frames), sound: all, rate: RATE });
       }
       if (!fresh.length) return;
       const look = frames.length - looked > 25 + frames.length / 500; // notes are worth another look every 0.4 seconds, in long takes less often
