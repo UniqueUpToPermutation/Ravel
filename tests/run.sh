@@ -105,7 +105,18 @@ scenario() { # NAME
   if [ "$1" = live ]; then # an old panel goes, other scripts stay
     echo "// Sheet Music side panel: old" > "$out/live/scripts/SheetMusicPanel.js"; echo "// mine" > "$out/live/scripts/Mine.js"
   fi
+  if [ "$1" = claude ]; then # a stand-in for Claude talks to the page through the helper
+    export RAVEL_CLAUDE_SOCKET=${tmp}sm-claude-door.sock
+    "$node" tests/claude.js "$root/target/debug/ravel" modern > "$out/claude/client-modern.out" 2>&1
+    "$node" tests/claude.js "$root/target/debug/ravel" old > "$out/claude/client-old.out" 2>&1 &
+  fi
   drive "$1" "$1"; check "$1" "$1" || bad=1
+  if [ "$1" = claude ]; then
+    for v in old modern; do
+      for i in $(seq 100); do grep -qE "^left with|TIMEOUT" "$out/claude/client-$v.out" && break; sleep 0.1; done
+      check claude "client-$v" || bad=1
+    done
+  fi
   if [ "$1" = settings ]; then drive settings reopened; check settings reopened || bad=1; fi
   if [ "$1" = live ] && [ "$(ls "$out/live/scripts" | xargs)" != "Mine.js RavelPanel.js" ]; then echo "FAIL live: wrong scripts left behind"; bad=1; fi
   if [ "$1" = live ]; then drive live reconnect; check live reconnect || bad=1; fi
@@ -139,7 +150,7 @@ failed=0
 if [ $# -eq 0 ]; then
   cargo test --quiet > "$out/cargo.out" 2>&1 && echo "ok   cargo test" || { echo "FAIL cargo test (see $out/cargo.out)"; failed=1; }
   for f in fuzz marks-fuzz harmony; do node "tests/$f.js" > "$out/$f.out" 2>&1 && echo "ok   $f" || { echo "FAIL $f (see $out/$f.out)"; failed=1; }; done
-  set -- live clipboard entry markings dynamics hairpins accidentals panorama playback navigate menu select voices settings combine spacing switch harmony
+  set -- live clipboard entry markings dynamics hairpins accidentals panorama playback navigate menu select voices settings combine spacing switch harmony claude
 fi
 # Three at a time: macOS slows hidden windows down when many run together. On
 # Windows one at a time, as they share the clipboard.

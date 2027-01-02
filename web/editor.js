@@ -1206,6 +1206,12 @@ const Editor = (() => {
     reset(); moved(); draw();
   }
 
+  // What is selected, by track, and the bars if whole bars are.
+  function selection() {
+    const bars = S.bar && { from: S.bar.from, to: S.bar.to, tracks: [...new Set(view.voices.slice(S.bar.voice, S.bar.last + 1).flatMap(v => v.tracks))] };
+    return { bars, notes: parts().map(p => ({ track: p.track, notes: p.sel })) };
+  }
+
   // The tracks that a choice of clef applies to.
   function chosen() {
     const there = list => list.filter(i => meta.tracks[i]); // the page may still show a project that was closed
@@ -1290,5 +1296,5 @@ const Editor = (() => {
   // For each line of music: its times, its edges and where its moments lie.
   const lines = () => { refresh(); return timeline; };
 
-  return { get on() { return S.on; }, keyName, draw, lines, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, opened, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
+  return { get on() { return S.on; }, keyName, draw, lines, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
 })();

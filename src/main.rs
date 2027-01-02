@@ -3,6 +3,7 @@
 #[cfg(not(any(target_os = "macos", windows)))]
 compile_error!("Only macOS and Windows are supported so far.");
 
+mod claude;
 #[cfg_attr(windows, path = "clipboard_windows.rs")]
 mod clipboard;
 mod config;
@@ -37,6 +38,7 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
         "/score.js" => ("text/javascript", include_bytes!("../web/score.js")),
         "/harmony.js" => ("text/javascript", include_bytes!("../web/harmony.js")),
         "/numerals.js" => ("text/javascript", include_bytes!("../web/numerals.js")),
+        "/claude.js" => ("text/javascript", include_bytes!("../web/claude.js")),
         "/settings.js" => ("text/javascript", include_bytes!("../web/settings.js")),
         "/editor.js" => ("text/javascript", include_bytes!("../web/editor.js")),
         "/transport.js" => ("text/javascript", include_bytes!("../web/transport.js")),
@@ -138,6 +140,10 @@ fn main() {
         }
         return;
     }
+    // Claude's app starts this. It opens no window and installs nothing.
+    if std::env::args().any(|a| a == "--mcp") {
+        return claude::run();
+    }
 
     let notice = install_panel();
     #[cfg(windows)]
@@ -167,6 +173,8 @@ fn main() {
 
     let teller = events.create_proxy();
     let link = Link::start(move |message| drop(teller.send_event(Task::Tell(message))));
+    let asker = events.create_proxy();
+    let door = claude::Door::open(move |request| drop(asker.send_event(Task::Tell(request))));
     let proxy = events.create_proxy();
     // Windows would otherwise put the page's own files next to the program.
     let mut context = WebContext::new(if cfg!(windows) { std::env::var_os("LOCALAPPDATA").map(|f| std::path::Path::new(&f).join("Ravel")) } else { None });
@@ -185,6 +193,7 @@ fn main() {
             match message["do"].as_str() {
                 Some("ready") => {
                     link.replay();
+                    door.replay();
                     if let Some(text) = notice {
                         let _ = proxy.send_event(Task::Tell(json!({ "t": "notice", "text": text })));
                     }
@@ -200,6 +209,7 @@ fn main() {
                     let link = link.clone();
                     std::thread::spawn(move || link.refresh());
                 }
+                Some("claude") => door.answer(&message),
                 Some("open") => link.open(),
                 Some("relaunch") => link.relaunch(),
                 Some("print") => drop(proxy.send_event(Task::Print)),

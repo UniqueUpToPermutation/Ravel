@@ -42,7 +42,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   Node), `harmony.js` (keys and chords, pure, also loads in Node), `editor.js` (selection, input, undo),
   `numerals.js` (the harmony bar), `index.html` (ribbon, layout, playhead,
   navigation).
-  There is no web server; files are compiled in, so rebuild after changing them.
+  `claude.js` answers Claude. There is no web server; files are compiled in, so rebuild after changing them.
 
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
@@ -89,6 +89,24 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.
+
+## Claude
+
+```
+Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> Door (src/claude.rs) ── IPC ──> web/claude.js
+```
+
+- `src/claude_tools.json` describes the tools to Claude, and `web/claude.js` carries them out in the
+  page, so that Claude sees what the user sees. Both must name the same tools, and
+  `assets/claude-extension.json` lists them for the installer.
+- The Claude switch is off each time the app opens, and the page tells nothing while it is off.
+  The user asked for this, as notes that Claude reads leave Ravel. Never remember it.
+- The helper opens no window, writes only MCP to stdout, and must not install the panel.
+- `rmcp` speaks both the older protocol, with a handshake, and the one of 2026-07-28, without.
+- `scripts/bundle.sh` puts the same program into `Ravel.mcpb`, which the Claude app installs.
+- So far Claude only reads. Next, agreed with the user: changes go straight into the score as one undo
+  step, highlighted in yellow until kept, with Play, Undo and Keep in a strip.
+- `tests/claude.js` stands in for Claude; the `claude` check runs it against the page.
 
 ## Windows and CI
 
@@ -166,6 +184,8 @@ Not yet confirmed in the real Instrument X:
 - this app at all, including clipboard mode
 - a real note edit, Play, articulations, dynamics and swells
 - whether settings, chosen voices and accidentals survive saving and reopening a project
+
+- Claude through the real Claude app, and installing `Ravel.mcpb`
 
 Also untested: printing, dark mode, Intel Macs, macOS's paste permission prompt.
 

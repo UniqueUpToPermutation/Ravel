@@ -43,6 +43,11 @@ written on two staves, the higher pair on top.
 Tick **Harmony** in the View tab for a bar of Roman numerals over the score, colored by what each chord
 does in its key. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to choose another reading.
 
+### Ask Claude about your piece
+
+Turn on the **Claude** switch at the top right, and Claude can read the open score: its notes, its chords and the
+bars you selected. It can't change anything yet. [Set it up](#connect-claude) once first.
+
 ### Play from any bar
 
 Right-click a bar and choose **Play from here**. The playhead glides along with Instrument X.
@@ -63,6 +68,15 @@ Work on one endless staff, or switch to pages and print them.
 
 If Instrument X was already open, Ravel still connects, but the score updates only when you
 edit or click **Refresh**, and the playhead doesn't move. Click **Relaunch for live updates** to fix that.
+
+### Connect Claude
+
+1. Open `Ravel.mcpb`, which comes with the app, and choose **Install** in the Claude desktop app.
+2. In Ravel, turn on the **Claude** switch. It is off again each time you open Ravel.
+3. Ask Claude about the piece, such as "Which chords are in the bars I selected?"
+
+For Claude Code, run this once instead of step 1:
+`claude mcp add --scope user ravel -- /Applications/Ravel.app/Contents/MacOS/ravel --mcp`
 
 ### Useful keys
 
@@ -88,6 +102,7 @@ The scroll wheel zooms, and dragging with the right button moves the score.
 - To change a clef, click a bar of that track first.
 - To give every track its own staff, turn off **View > Combine same instruments**.
 - Ravel never writes your music to disk. Edits travel through the clipboard, which is put back afterwards.
+- What Claude reads while its switch is on leaves Ravel: it becomes part of your conversation with Claude, and is kept with it.
 
 ## Building it
 

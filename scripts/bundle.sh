@@ -1,9 +1,18 @@
 #!/bin/bash
 # Builds dist/Ravel.app and a zip to share. On Windows (in Git Bash), a zip with Ravel.exe.
+# Both come with Ravel.mcpb, which adds Ravel to the Claude app when opened.
 # Set SIGN_ID="Developer ID Application: …" to sign for distribution.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+
+extension() { # PROGRAM PLATFORM: fills dist/extension, which then goes into Ravel.mcpb
+  rm -rf dist/extension dist/Ravel.mcpb; mkdir -p dist/extension/server
+  cp "$1" dist/extension/server/
+  cp docs/icon.png dist/extension/icon.png
+  sed -e "s/VERSION/$version/" -e "s/PLATFORM/$2/" assets/claude-extension.json > dist/extension/manifest.json
+}
+
 case $(uname) in MINGW*|MSYS*)
   # The last flag puts Microsoft's C library inside, so nothing else needs installing.
   export RUSTFLAGS="--remap-path-prefix=$(cygpath -w "$PWD")=. --remap-path-prefix=$(cygpath -w "$HOME")=~ -C target-feature=+crt-static"
@@ -12,6 +21,9 @@ case $(uname) in MINGW*|MSYS*)
   rm -rf "$folder" dist/Ravel-*-windows.zip; mkdir -p "$folder"
   cp target/x86_64-pc-windows-msvc/release/ravel.exe "$folder/Ravel.exe"
   cp web/abcjs-LICENSE.md "$folder/"
+  extension target/x86_64-pc-windows-msvc/release/ravel.exe win32
+  /c/Windows/System32/tar.exe -a -c -f dist/extension.zip -C dist/extension manifest.json icon.png server
+  mv dist/extension.zip "$folder/Ravel.mcpb"; rm -rf dist/extension
   /c/Windows/System32/tar.exe -a -c -f "dist/Ravel-$version-windows.zip" -C dist Ravel
   echo "Built dist/Ravel-$version-windows.zip"
   exit;;
@@ -50,10 +62,16 @@ cat > "$app/Contents/Info.plist" <<P
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
-if [ -n "${SIGN_ID:-}" ]; then
-  codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$app"
-else
-  codesign --force --sign - "$app"
-fi
-ditto -c -k --keepParent "$app" "dist/Ravel-$version-macos.zip"
-echo "Built $app for: ${targets[*]}"
+extension "$app/Contents/MacOS/ravel" darwin
+for what in "$app" dist/extension/server/ravel; do
+  if [ -n "${SIGN_ID:-}" ]; then
+    codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$what"
+  else
+    codesign --force --sign - "$what"
+  fi
+done
+ditto -c -k dist/extension dist/Ravel.mcpb
+rm -rf dist/extension dist/zip; mkdir dist/zip
+ditto "$app" dist/zip/Ravel.app; cp dist/Ravel.mcpb dist/zip/
+ditto -c -k dist/zip "dist/Ravel-$version-macos.zip"; rm -rf dist/zip
+echo "Built $app and dist/Ravel.mcpb for: ${targets[*]}"

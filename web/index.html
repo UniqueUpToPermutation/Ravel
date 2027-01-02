@@ -26,6 +26,10 @@
   .push { margin-left: auto; }
   #name { font-size: 14px; font-weight: 600; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #status { display: flex; align-items: center; gap: 6px; color: var(--soft); margin-right: 8px; }
+  #claude { height: 26px; gap: 7px; padding: 0 9px; color: var(--soft); font-weight: 500; }
+  #claude::after { content: ""; width: 28px; height: 16px; border-radius: 8px; background: radial-gradient(circle 6px at 8px 50%, var(--bar) 95%, transparent) var(--soft); }
+  #claude[aria-checked=true] { color: var(--ink); } #claude[aria-checked=true]::after { background: radial-gradient(circle 6px at 20px 50%, var(--on-accent) 95%, transparent) var(--accent); }
+  #claude.reading::after { animation: reading .6s ease-in-out infinite alternate; } @keyframes reading { to { opacity: .45; } }
   #actions { display: flex; gap: 6px; } #actions button { height: 26px; background: var(--bar); }
   #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #c98a1b; }
   #status[data-state=live]::before { background: #2f9e62; }
@@ -157,7 +161,8 @@
       <button role="tab" id="tab-play" aria-controls="rib-play" aria-selected="false" tabindex="-1">Play</button>
       <button role="tab" id="tab-view" aria-controls="rib-view" aria-selected="false" tabindex="-1">View</button>
     </div>
-    <span id="status" class="push" role="status">Connecting…</span>
+    <button type="button" id="claude" class="push" role="switch" aria-checked="false">Claude</button>
+    <span id="status" role="status">Connecting…</span>
     <span id="actions"></span>
   </div>
   <div id="rib-home" class="ribbon" role="tabpanel" aria-labelledby="tab-home">
@@ -241,6 +246,7 @@
 <script src="settings.js"></script>
 <script src="editor.js"></script>
 <script src="numerals.js"></script>
+<script src="claude.js"></script>
 <script>
 document.querySelectorAll("#help dt").forEach(d => d.textContent = Editor.keyName(d.textContent));
 const $ = id => document.getElementById(id);
@@ -632,6 +638,7 @@ function showMode(mode) {
 }
 Transport.start(msg => {
   if (msg.t === "status") return showMode(msg.mode);
+  if (msg.t === "claude") return Claude.answer(msg);
   if (msg.t === "notice") return Editor.message(msg.text);
   if (!heard) { heard = true; if (connection === "live") showMode("live"); }
   receive(msg);
