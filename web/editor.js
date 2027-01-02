@@ -1092,6 +1092,7 @@ const Editor = (() => {
     fitCaret();
     const over = el("overlay");
     over.innerHTML = "";
+    hidePointer(false);
     el("paper").querySelectorAll(".picked, .chosen").forEach(e => e.classList.remove("picked", "chosen", "second", "third", "fourth"));
     el("stage").className = S.on ? "editing" + (S.input ? " input" : "") : "";
     refresh();
@@ -1199,10 +1200,13 @@ const Editor = (() => {
     return now === alter ? null : alter;
   }
 
+  // The mouse pointer would cover the coming note, so the note stands in for it.
+  const hidePointer = on => document.querySelector("main").classList.toggle("aiming", on);
+
   function preview() {
     const over = el("overlay"), stage = el("stage"), color = layer => COLORS[Math.min(layer, 3)];
     over.querySelectorAll(".ghost:not(.moved), .next").forEach(e => e.remove());
-    stage.classList.remove("taken");
+    stage.classList.remove("taken"); hidePointer(false);
     if (!S.on || !S.input || !view || !view.visual || drag && drag.moved) return;
     const ticks = S.base * (S.dot ? 1.5 : 1);
     if (pointer && !typing) {
@@ -1229,6 +1233,7 @@ const Editor = (() => {
       d.className = "ghost" + color(to.layer);
       drawNote(d, shape, x, (top + bottom) / 2, gap, own ? own.triplet : S.trip);
       over.append(d);
+      hidePointer(true);
       return;
     }
     const caret = over.querySelector(".caret"), e = caret && layout.find(e => e.voice === S.caret.voice);
