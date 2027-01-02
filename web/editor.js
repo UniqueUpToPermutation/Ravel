@@ -1132,7 +1132,7 @@ const Editor = (() => {
     group("notate", "Effects", "grid three", ...EFFECTS.map(a => art(a, text)));
     group("notate", "Playing technique", "grid three", ...PLAYING.map(a => art(a, text)));
     group("notate", "Mutes", "grid three", ...MUTES.map(a => art(a, text)));
-    group("notate", "Dynamics", "grid", ...["pp", "mf", "p", "f", "mp", "ff"].map(d => button("dyn" + d, d, "", () => dynamic(d),
+    group("notate", "Dynamics", "grid", ...["ppp", "mf", "pp", "f", "p", "ff", "mp", "fff"].map(d => button("dyn" + d, d, "", () => dynamic(d),
       { label: `<span class="dyn" aria-hidden="true">${d}</span>` })));
 
     group("notate", "Hairpins", "grid three", ...Object.keys(SHAPES).map(n => button("hair" + n, n, "", () => hairpin(n), text)));
@@ -1174,8 +1174,10 @@ const Editor = (() => {
     Object.keys(SHAPES).forEach(n => press("hair" + n, sel.length && sel.every(x => shapeOf(x[7]) === n)));
     ALL.forEach(a => press("art" + a, sel.length && sel.every(n => n[4].includes(a))));
     const levels = meta && meta.levels || Score.LEVELS;
-    Object.keys(Score.LEVELS).forEach(d => press("dyn" + d, sel.length &&
-      sel.every(n => typeof n[6] === "number" && Score.levelOf(n[6], levels) === d)));
+    Object.keys(Score.LEVELS).forEach(d => {
+      press("dyn" + d, sel.length && sel.every(n => typeof n[6] === "number" && Score.levelOf(n[6], levels) === d));
+      controls["dyn" + d].disabled = !(d in levels);
+    });
     // Gray out what the open track's instrument doesn't support.
     const known = meta && meta.supported && view && view.ids.length === 1 && view.ids[0] === meta.current ? meta.supported : null;
     ALL.forEach(a => controls["art" + a].disabled = !!known && !known.includes(a) && !sel.some(n => n[4].includes(a)));
