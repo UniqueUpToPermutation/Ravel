@@ -104,8 +104,25 @@ const Devices = (() => {
     select.replaceChildren(item("", NOTHING), ...names.map(n => item(n, !list || named(list, n) ? n : `${n} (not connected)`)));
     select.value = chosen || "";
   }
+  // The Record group's menu (listen.js) has the microphone too. Names that aren't known yet can be asked for there.
+  const FIND = "\n";
+  let short = null;
+  function offer(select) { short = select; short.onchange = chooseShort; drawShort(); }
+  function drawShort() {
+    if (!short) return;
+    fill(short, inputs, localStorage.microphone);
+    if (!inputs) short.append(new Option("Show my microphones…", FIND));
+  }
+  async function chooseShort() {
+    const name = short.value;
+    if (name !== FIND) { localStorage.microphone = name; return draw(); }
+    drawShort();
+    try { (await microphone()).getTracks().forEach(t => t.stop()); } catch (e) { Editor.message(Listen.trouble(e)); }
+    draw();
+  }
   function draw() {
     if (!el("microphone")) return;
+    drawShort();
     fill(el("microphone"), inputs, localStorage.microphone); fill(el("output"), outputs, localStorage.output);
     const blind = !CAN || outputs && !outputs.length;
     el("output").disabled = blind;
@@ -161,5 +178,5 @@ const Devices = (() => {
   if (media) media.addEventListener("devicechange", refresh);
   refresh();
 
-  return { open, out, player, microphone, poor, output, chooseOutput, get outputs() { return outputs && outputs.map(d => d.label); } };
+  return { open, offer, out, player, microphone, poor, output, chooseOutput, get outputs() { return outputs && outputs.map(d => d.label); } };
 })();

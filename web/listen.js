@@ -842,10 +842,12 @@ const Listen = (() => {
   // What the small arrow in the name of the Record group opens.
   const pane = document.createElement("div"), opener = document.createElement("button");
   pane.id = "recording"; pane.popover = "auto"; pane.setAttribute("role", "dialog"); pane.setAttribute("aria-label", "Recording settings");
-  pane.innerHTML = `<label title="What you record">Record <select id="ear"><option value="voice">Voice</option><option value="piano">Piano</option></select></label>
+  pane.innerHTML = `<label title="The same choice as in Settings">Microphone <select id="recordmic"></select></label>
+    <label title="What you record">Record <select id="ear"><option value="voice">Voice</option><option value="piano">Piano</option></select></label>
     <label title="Whether Ravel gives the beat. Without one, you tap the beats afterwards.">Time <select id="click"><option value="on">With a click</option><option value="count">Count-in only</option><option value="free">Free</option></select></label>
     <label title="How fast the click is, compared with the score">Speed <select id="clickspeed"><option value="1">As written</option><option value="0.75">Three quarters</option><option value="0.5">Half</option></select></label>
-    <button type="button" id="delay" class="outlined" title="If your notes come out late, clap along with a click once, and Ravel corrects for the delay">Fix delay…</button>`;
+    <div><button type="button" id="delay" class="outlined" title="If your notes come out late, clap along with a click once, and Ravel corrects for the delay">Fix delay…</button>
+    <button type="button" id="recordmore" class="outlined" title="Choose the sound output, or test your microphone">Sound output…</button></div>`;
   opener.type = "button"; opener.id = "recordsettings"; opener.className = "title"; opener.title = "Recording settings"; opener.setAttribute("aria-label", "Recording settings");
   opener.innerHTML = `Record<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 6.500V1h5.500M4.200 4.200l4.300 4.300M8.500 5v3.500H5"/></svg>`;
   const home = el("b-listen").closest(".group");
@@ -854,7 +856,7 @@ const Listen = (() => {
   pane.addEventListener("beforetoggle", e => {
     if (e.newState !== "open") return;
     const r = home.getBoundingClientRect();
-    pane.style.left = Math.max(8, Math.min(innerWidth - 248, r.left)) + "px"; pane.style.top = r.bottom + 6 + "px";
+    pane.style.left = Math.max(8, Math.min(innerWidth - 324, r.left)) + "px"; pane.style.top = r.bottom + 6 + "px";
   });
   for (const [id, name] of [["ear", "ear"], ["click", "time"]]) { // belongs to the person, not to the piece
     const box = el(id);
@@ -867,6 +869,8 @@ const Listen = (() => {
     el("b-listen").title = `Record ${chosen() === "piano" ? "the piano" : "your voice"}, ${{ on: "with a click", count: "after a count-in", free: "freely, without a click" }[time]} (M)`;
   }
   fits();
+  Devices.offer(el("recordmic"));
+  el("recordmore").onclick = () => { pane.hidePopover(); Devices.open(); };
   el("delay").onclick = () => { pane.hidePopover(); el("delay").blur(); measure(); };
 
   return { look, toggle, start, stop, check, tapBeats, onBeats, learnBeats, otherSpeed, heard: msg => hears && hears(msg), measure, trouble: e => TROUBLE[e.name] || "Ravel couldn't start the microphone. Check that one is connected, then try again.", source: null, get mode() { return mode; }, get playing() { return playing; }, get take() { return take; } };

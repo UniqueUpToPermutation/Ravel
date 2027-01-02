@@ -1,10 +1,16 @@
 Computer's choice
 Press Test once to see the names of your devices. Your computer may ask you to allow the microphone.
+record menu: Computer's choice | Show my microphones…
+record menu: Computer's choice | Built-in | AirPods, chosen: none
+yes the same in Settings
+yes Settings open from there
+Computer's choice | AirPods | Speakers
+yes and with Cmd+,
 Computer's choice | Built-in | AirPods
 Computer's choice | AirPods | Speakers
 Wireless headphones can swallow held notes, as their microphones are made for speech. Your computer's own microphone is better, and you can still listen with the headphones.
 Listening to Built-in. Sing or play, and the bar should move.
-asked for: any m1
+asked for: any any m1
 yes sound goes there
 yes unplugged, the computer's own is used
 Computer's choice | AirPods | Speakers (not connected)

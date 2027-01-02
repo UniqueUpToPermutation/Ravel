@@ -12,6 +12,17 @@ addEventListener("load", async () => {
   if ("setSinkId" in AudioContext.prototype) AudioContext.prototype.setSinkId = sink;
 
   $("b-settings").click(); await sleep(100); log(names("microphone")); log($("micnote").textContent);
+
+  $("preferences").querySelector(".main").click(); await sleep(50);
+  // From the Record group: the names come on request, and the choice is the one in Settings.
+  $("tab-input").click(); $("recordsettings").click(); await sleep(100); log("record menu: " + names("recordmic"));
+  pick("recordmic", "\n"); await sleep(200); log("record menu: " + names("recordmic") + ", chosen: " + ($("recordmic").value || "none"));
+  pick("recordmic", "AirPods"); check("the same in Settings", $("microphone").value === "AirPods"); pick("recordmic", "");
+  $("recordmore").click(); await sleep(100); check("Settings open from there", $("preferences").open && !$("recording").matches(":popover-open")); log(names("output"));
+  $("preferences").querySelector(".main").click(); await sleep(50);
+  dispatchEvent(new KeyboardEvent("keydown", { key: ",", metaKey: true })); await sleep(50); check("and with Cmd+,", $("preferences").open); $("preferences").querySelector(".main").click(); await sleep(50);
+
+  $("b-settings").click(); await sleep(100);
   $("testmic").click(); await sleep(200); log(names("microphone")); log(names("output")); log($("micnote").textContent);
   pick("microphone", "Built-in"); await sleep(200); log($("micnote").textContent); log("asked for: " + asked.join(" "));
   const context = new AudioContext(); Devices.out(context);
