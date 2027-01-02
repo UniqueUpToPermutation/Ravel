@@ -744,7 +744,8 @@ const Editor = (() => {
         if (dynamics.length) addMark(voice, dynamics.reduce((a, b) => off(b.e) < off(a.e) ? b : a).s, part, r);
       }
     }
-    for (const s of staves) s.bars.sort((a, b) => a - b);
+    for (const s of staves) { s.bars.sort((a, b) => a - b); s.first = Infinity; }
+    for (const e of layout) e.staff.first = Math.min(e.staff.first, e.measure);
     timeline = lineUp();
   }
 
@@ -820,11 +821,34 @@ const Editor = (() => {
     const chosen = closest[(now + 1) % closest.length], hit = chosen ? chosen.raw : null;
     if (chosen) e = chosen.c;
     const onColumn = over(e);
-    // Where within a long rest or note the pointer is, in steps of the current length.
-    const next = row.find(c => c.a > e.a && c.left > e.left), from = e.left, to = next ? next.left : staff.right;
-    const frac = Math.max(0, Math.min(0.999, (x - from) / Math.max(1, to - from)));
-    const cell = Math.min(length(), e.b - e.a);
-    return { e, step, hit, onColumn, t: e.a + (onColumn ? 0 : Math.floor(frac * (e.b - e.a) / cell + 1e-6) * cell) };
+    if (onColumn) return { e, step, hit, onColumn, t: e.a };
+    // Otherwise the nearest place in this bar, in steps of the current length. Rests don't
+    // tell where a bar begins, as those of a whole bar are drawn in its middle.
+    const bar = barOn(staff, x);
+    let t = e.a, off = Infinity;
+    for (const c of row) if (c.measure === bar) {
+      const cell = Math.min(length(), c.b - c.a);
+      for (let at = c.a; at < c.b - 1e-6; at += cell) {
+        const d = Math.abs(spotOf(at, staff, bar) - x);
+        if (d < off) { off = d; t = at; e = c; }
+      }
+    }
+    return { e, step, hit, onColumn, t };
+  }
+
+  // Where the middle of a notehead at this time goes. Never past the barline.
+  function spotOf(t, staff, bar) {
+    const spot = place(t), end = staff.bars[bar - staff.first];
+    return Math.min(spot ? spot.x : staff.right, (end || staff.right) - (staff.bottom - staff.top) * 0.25);
+  }
+
+  // What a click in note input writes there, or null where it selects a note instead.
+  function landing(at) {
+    if (!at || at.hit) return null;
+    const v = view.voices[at.e.voice], layer = holds(v, S.layer) ? S.layer : v.data.slots[0];
+    // On a note of the same voice, this adds to the chord.
+    const under = at.onColumn && layout.find(e => e.voice === at.e.voice && e.a === at.e.a && e.layer === layer && e.notes.length) || null;
+    return { v, layer, under, pitch: pitchAt(at.step, S.acc), written: writtenAs(LETTERS[((at.step % 7) + 7) % 7]) };
   }
 
   // What a click would select: a note, then a marking, then the bar.
@@ -921,8 +945,9 @@ const Editor = (() => {
 
   function click(event) {
     if (!S.on || skipClick) return;
+    refresh();
     const at = pressed ? pressed.at : S.input ? locate(event) : aim(event);
-    pressed = null;
+    pressed = null; typing = false;
     message("");
     if (at && at.bar !== undefined) { selectBar(at.e.voice, at.bar, event.shiftKey); return draw(); }
     const before = parts();
@@ -955,9 +980,7 @@ const Editor = (() => {
       return draw();
     }
     S.caret = { voice: at.e.voice, t: at.t };
-    const pitch = pitchAt(at.step, S.acc), written = writtenAs(LETTERS[((at.step % 7) + 7) % 7]);
-    // On a note of the same voice, this adds to the chord.
-    const under = at.onColumn && layout.find(e => e.voice === at.e.voice && e.a === at.e.a && e.layer === S.layer && e.notes.length);
+    const { pitch, written, under } = landing(at);
     if (under) {
       S.track = i; S.sel = [under.notes[0].raw];
       insert(pitch, true, written);
@@ -1046,12 +1069,123 @@ const Editor = (() => {
       const row = line(S.caret.voice);
       const e = row.find(x => x.a <= S.caret.t && S.caret.t < x.b) || row[row.length - 1];
       if (!e) return;
-      const next = row[row.indexOf(e) + 1];
-      const to = next && next.staff === e.staff ? next.left : e.staff.right;
-      const x = e.left - 4 + (to - e.left) * (S.caret.t - e.a) / (e.b - e.a);
+      const h = e.staff.bottom - e.staff.top, x = spotOf(S.caret.t, e.staff, e.measure) - h * 0.17 - 4;
       const d = put("caret" + COLORS[Math.min(S.layer, 3)], { left: x + "px", top: e.staff.top - 14 + "px", height: e.staff.bottom - e.staff.top + 28 + "px" });
       reveal(d);
     }
+    preview();
+  }
+
+  // ---- The note about to be written ----
+
+  // Note input shows it faintly under the pointer, just as a click would write it. While
+  // typing, the pitch isn't known yet, so a tag on the caret shows the rest: its length and accidental.
+  let pointer = null, typing = false;
+  const shapes = new Map(); // as abcjs draws them, with the middle of the staff at 0 and its lines 1 apart
+
+  function shapeOfNote(step, clef, ticks, sign, stem) {
+    const id = [step, clef, ticks, sign, stem].join();
+    if (shapes.has(id)) return shapes.get(id);
+    const div = document.createElement("div"), octave = Math.floor(step / 7), letter = LETTERS[((step % 7) + 7) % 7];
+    div.style.cssText = "position:absolute;visibility:hidden;width:900px";
+    document.body.append(div);
+    const name = { "-1": "_", 0: "=", 1: "^" }[sign] || "";
+    const text = name + (octave > 4 ? letter.toLowerCase() + "'".repeat(octave - 5) : letter + ",".repeat(4 - octave)) + ticks / 60;
+    ABCJS.renderAbc(div, `X:1\nL:1/64\nM:none\nK:C clef=${clef}\n${text}|`, { add_classes: true, afterParsing: tune => {
+      if (stem) tune.lines[0].staff[0].voices[0].unshift({ el_type: "stem", direction: stem });
+      return tune;
+    } });
+    const staff = div.querySelector(".abcjs-staff").getBBox(), note = div.querySelector(".abcjs-note"), head = note.querySelector(".abcjs-notehead").getBBox();
+    const gap = staff.height / 4, x = head.x + head.width / 2, y = staff.y + staff.height / 2, box = note.getBBox();
+    const shape = { parts: [...note.querySelectorAll("path")].map(p => p.getAttribute("d")), move: `scale(${1 / gap}) translate(${-x} ${-y})`,
+      head: (head.y + head.height / 2 - y) / gap, left: (box.x - x) / gap, right: (box.x + box.width - x) / gap, top: (box.y - y) / gap, bottom: (box.y + box.height - y) / gap };
+    div.remove();
+    shapes.set(id, shape);
+    return shape;
+  }
+
+  // x and y are where the middle of the notehead and of the staff go.
+  function drawNote(parent, shape, x, y, gap, triplet) {
+    const make = (tag, attributes, into) => {
+      const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const k in attributes) e.setAttribute(k, attributes[k]);
+      into.append(e);
+      return e;
+    };
+    const svg = make("svg", {}, parent), g = make("g", { transform: `translate(${x} ${y}) scale(${gap}) ${shape.move}` }, svg);
+    for (const d of shape.parts) make("path", { d }, g);
+    if (!triplet) return;
+    const up = shape.head - shape.top > shape.bottom - shape.head; // the number goes beyond the stem
+    make("text", { x, y: y + gap * (up ? shape.top - 0.6 : shape.bottom + 1.9), "font-size": gap * 1.9, "text-anchor": "middle" }, svg).textContent = "3";
+  }
+
+  // The accidental written before a note: none if the key or the bar already has it.
+  function signBefore(v, layer, step, t, alter) {
+    const m = view.measures.find(m => t < m.end), id = s => s.octave * 7 + LETTERS.indexOf(s.letter);
+    let now = Score.keyAlter(LETTERS[((step % 7) + 7) % 7], view.key);
+    if (m) for (const n of v.notes) if (n.layer === layer && n.on >= m.start && n.on < t) {
+      const s = Score.spell(n.p, view.key, n.raw[8]);
+      if (id(s) === step) now = s.alter;
+    }
+    return now === alter ? null : alter;
+  }
+
+  function preview() {
+    const over = el("overlay"), stage = el("stage"), color = layer => COLORS[Math.min(layer, 3)];
+    over.querySelectorAll(".ghost, .next").forEach(e => e.remove());
+    stage.classList.remove("taken");
+    if (!S.on || !S.input || !view || !view.visual || drag && drag.moved) return;
+    const ticks = S.base * (S.dot ? 1.5 : 1);
+    if (pointer && !typing) {
+      const at = locate(pointer), to = landing(at);
+      if (at && at.hit) stage.classList.add("taken"); // a click selects that note
+      if (!to || to.pitch < 0 || to.pitch > 127) return;
+      const v = staffFor(to.v, to.pitch), k = view.voices.indexOf(v);
+      const e = v === to.v ? at.e : layout.find(e => e.system === at.e.system && e.voice === k);
+      if (!e) return;
+      const { top, bottom } = e.staff, gap = (bottom - top) / 4, slots = v.data.slots, place = slots.indexOf(to.layer);
+      // With two voices on the staff their stems point apart.
+      const busy = v.notes.some(n => n.layer !== to.layer && view.measures[at.e.measure].start < n.off && n.on < view.measures[at.e.measure].end);
+      const stem = to.under ? to.under.svg.querySelector(".abcjs-stem") && stemOf(to.under) : busy ? (place < 0 ? slots.length : place) % 2 ? "down" : "up" : "";
+      const x = to.under ? (to.under.left + to.under.right) / 2 : spotOf(at.t, at.e.staff, at.e.measure);
+      const own = to.under && lengthOf(to.under.b - to.under.a);
+      const shape = shapeOfNote(at.step, v.clef, own ? own.ticks : ticks, signBefore(v, to.layer, at.step, at.t, to.written), stem || "");
+      const d = document.createElement("div");
+      d.className = "ghost" + color(to.layer);
+      drawNote(d, shape, x, (top + bottom) / 2, gap, own ? own.triplet : S.trip);
+      over.append(d);
+      return;
+    }
+    const caret = over.querySelector(".caret"), e = caret && layout.find(e => e.voice === S.caret.voice);
+    if (!e) return;
+    const gap = (e.staff.bottom - e.staff.top) / 4 * 0.8, shape = shapeOfNote(34, "treble", ticks, S.acc, "up"), pad = gap * 0.7;
+    const d = document.createElement("div"), top = shape.top - (S.trip ? 2.2 : 0), height = (shape.bottom - top) * gap + 2 * pad;
+    d.className = "next" + color(S.layer);
+    Object.assign(d.style, { left: caret.style.left, top: parseFloat(caret.style.top) - height + "px", width: (shape.right - shape.left) * gap + 2 * pad + "px", height: height + "px" });
+    drawNote(d, shape, pad - shape.left * gap, pad - top * gap, gap, S.trip);
+    over.append(d);
+  }
+
+  // Which way a drawn note's stem goes.
+  function stemOf(e) {
+    const s = e.svg.querySelector(".abcjs-stem").getBoundingClientRect(), h = e.svg.querySelector(".abcjs-notehead").getBoundingClientRect();
+    return (s.top + s.bottom) / 2 < (h.top + h.bottom) / 2 ? "up" : "down";
+  }
+
+  // How a length is written, as one note.
+  function lengthOf(ticks) {
+    for (const [, base] of LENGTHS) for (const [dot, by] of [[1, 1], [1.5, 1], [1, 2 / 3]])
+      if (Math.abs(base * dot * by - ticks) < 2) return { ticks: base * dot, triplet: by < 1 };
+    return { ticks: LENGTHS.find(l => l[1] <= ticks)?.[1] || 120, triplet: false };
+  }
+
+  function pointed(event) {
+    const on = event.target.closest && event.target.closest("main") && !event.target.closest(".staves, .harmony");
+    const was = pointer;
+    pointer = on ? { clientX: event.clientX, clientY: event.clientY } : null;
+    if (was && pointer && was.clientX === pointer.clientX && was.clientY === pointer.clientY) return; // the page moved, not the pointer
+    if (!was && !pointer) return;
+    if (S.input) { typing = false; refresh(); preview(); }
   }
 
   // ---- Icons: 20x20, drawn with the current text color ----
@@ -1261,6 +1395,9 @@ const Editor = (() => {
     page.addEventListener("mousedown", startDrag);
     page.addEventListener("click", click);
     addEventListener("mousemove", dragged);
+    addEventListener("mousemove", pointed);
+    document.addEventListener("mouseleave", () => { pointer = null; if (S.input) preview(); });
+    el("desk").addEventListener("scroll", () => { if (S.input && pointer && !typing) preview(); }, { passive: true });
     addEventListener("mouseup", released);
     addEventListener("keydown", keys);
     addEventListener("resize", () => { moved(); render(); });
@@ -1458,6 +1595,8 @@ const Editor = (() => {
     else if (digit && LENGTHS.some(l => l[2] === digit[1])) setLength(LENGTHS.find(l => l[2] === digit[1])[1]);
     else done = false;
     if (done) e.preventDefault();
+    // Typed notes go to the caret, wherever the pointer was left.
+    if (done && !cmd && (/^([a-g]|Arrow.*)$/i.test(k) || digit && digit[1] === "0")) { typing = true; preview(); }
   }
 
   build();
