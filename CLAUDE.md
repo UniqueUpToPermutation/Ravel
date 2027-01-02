@@ -119,10 +119,11 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   what changed. `showEmpty` is the page without notes.
 - Harmony: `Harmony.analyze` finds keys and chords together, as the best path through (key, chord)
   over the beats, from every pitched track whatever is shown. Then `settle` puts visits to another key
-  back into the one around them unless they last three bars and have a cadence. `steps` is the same a
+  back into the one around them unless they last three bars and have a cadence; chords before them that
+  fit the old key don't count, and a piece that opens on the tonic of its second key needs six. `steps` is the same a
   little at a time. The format of the result is at the top of `harmony.js`; anything that needs chords uses
   that result (`Numerals.found` in the page). `tests/harmony.js` checks it. `COST` was tuned on eight Bach
-  chorales with published analyses; on nine others about 90% of roots and 67% of keys agreed.
+  chorales with published analyses; on nine others about 90% of roots and 66% of keys agreed.
 - Harmony bar: `numerals.js` draws it in `#harmony`, pinned under the ribbon, or in pages as a strip over
   each line, for which `makeRoom` moves the lines apart in the finished SVG. Colors are by role: blue
   tonic, green subdominant, purple dominant, as pale tints; orange and red are kept for dissonances. What the user
@@ -133,7 +134,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   inside a chord, which get a bracket; both notes count as dissonances. `tests/reduction.js` has a passage for each kind.
   `staves.js` draws its own SVG, with glyphs taken from abcjs, at the times and places of `Editor.lines()`, so it never
   touches the score's layout. In panorama it is pinned in `#staves` and as large as the score; `Staves.fit` finds
-  the zoom at which both fit. In pages `Numerals.makeRoom` leaves room for it. Arrows stop beside notes, never on them.
+  the zoom at which both fit. In pages `Numerals.makeRoom` leaves room for it. Arrows stop beside notes, never on them. A pitch
+  that repeats before it resolves has one arrow, from the last time, by request (`arrows`).
   A selection reaches it as the `selection` event; `Editor.select` goes the other way.
 - Ideas: the board (`ideas.js`) belongs to no piece and works while the host is closed. `src/ideas.rs` keeps one file per idea, in
   `RAVEL_IDEAS` or the user's application data; the format is at the top of `ideas.js`. `Ideas.keep` takes one from anywhere. Deleted
@@ -161,6 +163,9 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - `src/claude_tools.json` describes the tools to Claude, and `web/claude.js` carries them out in the
   page, so that Claude sees what the user sees. Both must name the same tools, and
   `assets/claude-extension.json` lists them for the installer.
+- **Give Claude every new feature too.** The user wants Claude to be able to do anything the user can do in Ravel. So a feature isn't
+  finished until a tool covers it, with one step to undo, and a check in `tests/drivers` uses it. What stays with the user: the Claude
+  switch, recording, hearing or deleting recordings, and quitting or relaunching the host.
 - The Claude switch is off each time the app opens, and the page tells nothing while it is off.
   The user asked for this, as notes that Claude reads leave Ravel. Never remember it.
 - The helper opens no window, writes only MCP to stdout, and must not install the panel.
@@ -172,6 +177,9 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - `write_music` takes whole bars in the words of `read_music`. `web/writing.js` reads them and matches them with the old
   notes, which keep what the words leave out. Claude must have read a bar with notes as it is now (`seen` in `claude.js`).
   `tests/drivers/writing.js` goes through all of it. Next in the plan: tools to show bars, play, and change settings.
+- Changes other than notes are `{ k: "do", run }` steps in `undo` (`proposeDone`), or `track-…` ones (`proposeTracks`). They show in `#strip`
+  and count as Claude's changes too. `tests/drivers/conducting.js` checks them.
+- The helper sends its version, and `look_at_piece` says so if the page is another one, as the Claude app keeps an older helper until it is installed again.
 - New tools reach the Claude app only when the user installs `Ravel.mcpb` again, so raise the version in `Cargo.toml`.
 - `tests/claude.js` stands in for Claude; the `claude` check runs it against the page.
 
@@ -209,8 +217,8 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - In: `@@IXE{"id","ops","reply"}IXE@@`; `reply` is `print` or `clipboard`. Ops: `set {i,from,to}`,
   `del {i,from}`, `add {i,to}`, `play {at?}`, `seek {at}` (if `meta.seek`), `stop`, `read`, `open {i,name}` (shows that track),
   `settings {was,piece,tracks:[{i,was,settings}]}`; `was` is the id it replaces, or null.
-  `track-new {name,like?,likeName?,rename?: {i,was,to}}`, `track-del {i,key,name,notes}` and `track-back {key}` are sent alone; the ack's `at` is the
-  track's number. `like` is a track to copy without its notes. `meta.arrange` says whether the host can do this (2: also `rename`).
+  `track-new {name,like?,likeName?,rename?: {i,was,to}}`, `track-name {i,was,to}`, `track-del {i,key,name,notes}` and `track-back {key}` are sent alone; the ack's `at` is the
+  track's number. `like` is a track to copy without its notes. `meta.arrange` says whether the host can do this (2: also `rename`, 3: also `track-name`).
   `explore` is answered with a `found` message, which must hold no music or names.
 - `meta.protocol` is 2. The page sends nothing to an older panel and asks for a Rescan.
 - Articulations have our own names (`pizzicato`, `sul-tasto`); `ARTICULATIONS` in the

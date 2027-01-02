@@ -136,10 +136,10 @@ const Staves = (() => {
     const odd = shown ? reduced.dissonances : [], arrows = odd.length && el("resolutions").checked, every = el("everynote").checked;
     for (const d of odd) if (!d.inside && inside(d.t)) spot(d.t).moving.push(d);
     const known = new Map(reduced.rest.map(h => [h.t + "/" + h.p, h]));
-    for (const d of odd) for (const w of d.ways) if (w.t !== null && inside(w.t) && !has(spot(w.t), w.p)) spot(w.t).moving.push(known.get(w.t + "/" + w.p) || { t: w.t, p: w.p, alter: null, of: [] });
+    for (const d of odd) for (const w of d.arrows) if (inside(w.t) && !has(spot(w.t), w.p)) spot(w.t).moving.push(known.get(w.t + "/" + w.p) || { t: w.t, p: w.p, alter: null, of: [] });
     if (every) for (const h of shown ? reduced.rest : [...reduced.rest, ...reduced.dissonances.map(plain)]) if (inside(h.t) && !has(spot(h.t), h.p)) spot(h.t).moving.push({ ...h, plain: true });
 
-    const places = new Map(), under = make("g", { class: "arrows" }, svg);
+    const places = new Map(), under = make("g", { class: "arrows" }, svg); // the notes come over them
     let bar = null, signs = {};
     for (const [t, s] of [...spots].sort((a, b) => a[0] - b[0])) {
       const m = view.measures.find(m => t < m.end);
@@ -204,15 +204,13 @@ const Staves = (() => {
     function ledger(x, y, wide) { rule(x - wide / 2 - 0.35 * g, y, x + wide / 2 + 0.35 * g, y); }
 
     if (arrows) for (const d of odd) {
-      const a = places.get(d.t + "/" + d.p), drawn = new Set();
+      const a = places.get(d.t + "/" + d.p);
       if (!a || !inside(d.t)) continue;
-      for (const w of d.ways) if (w.t !== null && !drawn.has(w.t + "/" + w.p)) {
-        drawn.add(w.t + "/" + w.p);
+      for (const w of d.arrows) {
         const s = spell(w.p), to = inside(w.t) ? places.get(w.t + "/" + w.p) : { y: yOf(stepOf(s), w.p >= MIDDLE), start: right };
         if (to) arrow(under, a, to, g / GAP, d.p > w.p ? -1 : 1, w.other !== null);
       }
     }
-    svg.append(under);
     return svg;
   }
 

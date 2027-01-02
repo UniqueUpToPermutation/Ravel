@@ -134,6 +134,7 @@ const Editor = (() => {
 
   // "rename" is { i, was, to } for a track that gets another name in the same step.
   const addTrack = (name, like, rename) => arrange({ k: "track-new", name, ...(rename ? { rename } : {}), ...(like === null ? {} : { like, likeName: meta.tracks[like].name }) });
+  const renameTrack = (i, to) => arrange({ k: "track-name", i, was: meta.tracks[i].name, to });
   const removeTrack = i => arrange({ k: "track-del", i, key: makeKey(), name: meta.tracks[i].name, notes: tracks[i].length });
 
   // Resolves to what went wrong, or "". Each one is a step to undo; "to" is the
@@ -159,13 +160,13 @@ const Editor = (() => {
     }
     // Steps to undo on a track that went are kept under its key until it is back.
     const at = result.at, went = op.k === "track-del";
-    const place = i => went ? i === at ? op.key : i > at ? i - 1 : i : i === op.key ? at : i >= at ? i + 1 : i;
+    const place = i => op.k === "track-name" ? i : went ? i === at ? op.key : i > at ? i - 1 : i : i === op.key ? at : i >= at ? i + 1 : i;
     const shifted = o => o.rename ? { ...o, rename: { ...o.rename, i: place(o.rename.i) } } : o;
-    for (const list of [undo, redo]) list.forEach((ops, k) => { list[k] = ops.map(o => shifted({ ...o, i: place(o.i) })); list[k].change = ops.change; });
+    for (const list of [undo, redo]) list.forEach((ops, k) => { list[k] = ops.map(o => o.i === undefined ? o : shifted({ ...o, i: place(o.i) })); list[k].change = ops.change; });
     changes.forEach(c => c.where.forEach(w => w.track = place(w.track)));
     if (!to) { redo = []; to = undo; }
     to.push([shifted({ ...op, i: at })]);
-    if (op.rename) Instruments.renamed(op.rename);
+    if (op.rename || op.k === "track-name") Instruments.renamed(op.rename || op);
     for (const i in server) if (i >= now.tracks.length) delete server[i];
     tracks = { ...server };
     reset();
@@ -244,18 +245,35 @@ const Editor = (() => {
     render();
   }
 
+  // Besides notes, a step may be a track that came, went or got a name, or { k: "do", i, run }, which
+  // is something the page itself does. run(i) puts back what was there and returns what does it again,
+  // or nothing if it was left alone. "i" is a track, if it is about one, and shifts like the others.
+  function turned({ k, i, key, name, was, to, rename: r }) {
+    const back = r ? { rename: { i: r.i, was: r.to, to: r.was } } : {};
+    return k === "track-name" ? { k, i, was: to, to: was } : k === "track-del" ? { k: "track-back", key, name, ...back }
+      : { k: "track-del", i, key: makeKey(), name, notes: tracks[i].length, ...back };
+  }
+  const redone = ops => ops.map(o => typeof o.i === "string" ? null : { ...o, run: o.run(o.i) }).filter(o => o && o.run).reverse();
+
   function history(from, to) {
     if (arranging) return "";
     const ops = from.pop();
     if (!ops) return "";
-    if (ops[0].k.startsWith("track-")) {
-      const { k, i, key, name, rename: r } = ops[0], back = r ? { rename: { i: r.i, was: r.to, to: r.was } } : {};
-      return arrange(k === "track-del" ? { k: "track-back", key, name, ...back } : { k: "track-del", i, key: makeKey(), name, notes: tracks[i].length, ...back }, to)
-        .then(problem => { message(problem); return problem; });
+    const change = ops.change;
+    if (ops[0].k.startsWith("track-")) return arrange(turned(ops[0]), to).then(problem => {
+      if (!problem) { to[to.length - 1].change = change; recount(change); }
+      message(problem); return problem;
+    });
+    if (ops[0].k === "do") {
+      const back = redone(ops);
+      if (back.length) { back.change = change; to.push(back); }
+      recount(change); draw();
+      return "";
     }
-    const back = invert(ops), change = back.change = ops.change;
+    const back = invert(ops);
+    back.change = change;
     to.push(back);
-    if (change && !change.kept) { changes = changes.filter(c => c !== change); if (to === undo) changes.push(change); news(); }
+    recount(change);
     plain();
     const ids = [...new Set(back.map(o => o.i))].map(i => ({ track: i, sel: back.filter(o => o.i === i && o.to).map(o => o.to) }));
     S.track = ids[0].track; S.sel = ids[0].sel; S.others = ids.slice(1);
@@ -356,6 +374,13 @@ const Editor = (() => {
   const news = () => document.dispatchEvent(new Event("changes"));
   const settled = () => { changes = []; news(); };
   const WAITING = "The user is checking notes they recorded, and has to add or discard them first. Ask them to, then try again.";
+  // A change stays in the list as long as one of its steps can be undone.
+  function recount(change) {
+    if (!change || change.kept) return;
+    changes = changes.filter(c => c !== change);
+    if (undo.some(o => o.change === change)) changes.push(change);
+    news();
+  }
   const MOST = 500; // notes at once, as the host has only a few seconds to confirm them
 
   // Waits for the user's own edits to arrive first.
@@ -391,9 +416,50 @@ const Editor = (() => {
     return { count: ops.length, errors, change };
   }
 
+  // Several things done to the tracks, such as addTrack, as one change. "title" is asked once they are done. Each of "work" resolves to what
+  // went wrong, or "". Stops at the first that does.
+  async function proposeTracks(title, work) {
+    let problem = draft ? WAITING : await rest(), count = 0;
+    const change = { where: [] };
+    for (const one of problem ? [] : work) {
+      problem = await one();
+      if (problem) break;
+      undo[undo.length - 1].change = change; count++;
+    }
+    change.title = title();
+    recount(change); draw();
+    return { problem, count };
+  }
+
+  // Something that is done already, as one change. "backs" are functions that put it back, as in "do", or { i, run } for a track.
+  function proposeDone(title, backs) {
+    const change = { title, where: [] }, step = backs.map(b => ({ k: "do", ...(typeof b === "function" ? { run: b } : b) }));
+    step.change = change; undo.push(step); redo = []; recount(change); draw();
+  }
+
+  // Takes back a change that isn't about notes. If the user did something since, that is a new step to undo.
+  async function takeBackSteps(change) {
+    for (let k; (k = undo.findLastIndex(o => o.change === change)) >= 0;) {
+      const step = undo[k], o = step[0];
+      if (k === undo.length - 1) { const problem = await history(undo, redo); if (problem) return { problem }; continue; }
+      if (o.k === "do") { const back = redone(step); if (back.length) { undo.push(back); redo = []; } }
+      else if (o.k === "track-del" || typeof o.i === "number") {
+        if (/^track-(new|back)$/.test(o.k) && tracks[o.i].length) return { problem: `${o.name} has notes now, so it stays. Use Undo in the Home tab to go back step by step, or remove the track.` };
+        const problem = await arrange(turned(o));
+        if (problem) return { problem };
+      }
+      if (undo[k]) undo[k].change = undefined;
+    }
+    recount(change);
+    return { left: 0, count: 1, errors: [], change };
+  }
+
   // Takes back the last one, but leaves alone what the user has changed since.
   async function takeBack() {
-    const problem = draft ? WAITING : await rest(), change = changes[changes.length - 1], step = undo.find(o => o.change === change);
+    const change = changes[changes.length - 1], step = undo.find(o => o.change === change);
+    if (!draft && change && step && step[0].k === "do") return takeBackSteps(change);
+    const problem = draft ? WAITING : await rest();
+    if (!problem && change && step && step[0].k.startsWith("track-")) return takeBackSteps(change);
     if (problem) return { problem };
     if (!change || !step) return { problem: "There is no change by Claude to take back. The user may have kept or undone it." };
     const id = n => JSON.stringify([...n.slice(0, 4), n[4].slice().sort(), n[6] === null ? null : Math.round(n[6] * 1000), n[8] ?? null, n[9] ?? null]);
@@ -2054,6 +2120,21 @@ const Editor = (() => {
     send([pos ? { k: "play", at: pos.at } : { k: "play" }]);
   }
 
+  // The same for Claude: play (from a tick, or from the playhead), stop or move. Resolves to what went wrong, or "".
+  async function control(what, at = null) {
+    const problem = await rest();
+    if (problem) return problem;
+    if (what === "move") {
+      if (!pos) return "Ravel can't see the playhead. It can only play from a bar.";
+      await seek(at);
+      return Math.abs(pos.at - at) < 2000 || pos.playing ? "" : el("message").textContent || "The playhead didn't move.";
+    }
+    const from = at ?? (pos ? pos.at : null);
+    queue.push(what === "stop" ? { k: "stop" } : { k: "play", ...(from === null ? {} : { at: from }) });
+    const { ok, errors, reason } = await flush();
+    return !ok ? reason : errors[0] ? "Instrument X refused: " + errors[0] : "";
+  }
+
   // Moves the playhead without starting or stopping playback. It shows at its new
   // place at once. Until the host has confirmed it, older positions are held back,
   // and of several quick moves only the last one is sent on.
@@ -2201,7 +2282,7 @@ const Editor = (() => {
       e.preventDefault();
       return home ? seekStart() : seekBar(back ? -1 : 1);
     }
-    if (!S.on && (cmd || e.altKey || !/^[ pPmM]$/.test(k))) return;
+    if (!S.on && (cmd && k.toLowerCase() !== "z" || e.altKey || !cmd && !/^[ pPmM]$/.test(k))) return;
     const digit = /^Digit(\d)$/.exec(e.code) || /^Numpad(\d)$/.exec(e.code);
     let done = true;
     if (cmd && k.toLowerCase() === "z") e.shiftKey ? history(redo, undo) : history(undo, redo);
@@ -2255,16 +2336,25 @@ const Editor = (() => {
   }
 
   // Selects whole bars on every staff and brings them into view.
-  function selectBars(from, to) {
+  // With "only", on the staves of those tracks; where others lie between them, their notes alone.
+  function selectBars(from, to, only = null) {
     if (!view || from < 0 || from >= view.measures.length) return;
     if (!S.on) toggle();
     if (!S.on) return;
     message(""); S.input = false;
-    selectBar(0, from); selectBar(view.voices.length - 1, Math.min(to, view.measures.length - 1), true);
+    to = Math.min(to, view.measures.length - 1);
+    const on = view.voices.map((v, k) => k).filter(k => !only || view.voices[k].tracks.some(i => only.includes(i)));
+    if (!on.length) return;
+    if (on[on.length - 1] - on[0] < on.length) { selectBar(on[0], from); selectBar(on[on.length - 1], to, true); }
+    else {
+      const a = view.measures[from].start, b = view.measures[to].end;
+      plain(); choose(only.flatMap(i => tracks[i].filter(n => n[0] >= a && n[0] < b).map(raw => ({ track: i, raw }))));
+      S.caret = { voice: on[0], t: a }; fitLayer(view.voices[on[0]]);
+    }
     draw();
-    const box = el("overlay").querySelector(".bar");
+    const box = el("overlay").querySelector(".bar") || el("paper").querySelector(".chosen");
     if (box) reveal(box);
   }
 
-  return { put, rest, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { control, put, rest, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();

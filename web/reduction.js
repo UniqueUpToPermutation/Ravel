@@ -4,12 +4,13 @@
 //   Reduction.reduce({ tracks: [{ id, name, notes }], meters, grid, triplets, chords })   chords as Harmony finds them
 //     -> { chords: [{ from, to, heads: [head] }], dissonances, clashes: [{ t, low, high }], rest: [head] }
 //   head        { t, p, alter, of: [{ track, raw }] }, a pitch and every note that plays it there
-//   dissonance  a head with { chord: index, kind, resolved, inside, against, ways: [{ t, p, track, other, before, after }] }
+//   dissonance  a head with { chord: index, kind, resolved, inside, against, arrows: [way], ways: [{ t, p, track, other, before, after }] }
 // Chords have dissonances of their own: sevenths, and two notes a tritone or an augmented fifth apart. A clash
 // joins such a pair, and against is the other pitch. They stand with the chord (inside), or if the seventh
 // comes later, both notes stand where it comes. Then the chord's heads have the other note as well.
 // A way is where one track takes the note: t and p are null if it doesn't resolve, before and after
 // are the pitches around it, and other is set where another track has the resolution.
+// arrows are the ways to draw: one to each place, and of a pitch that repeats before it resolves, only from the last.
 // It may resolve into another dissonance, which then has its own way on. rest is every other note.
 (function(root) {
   const node = typeof module === "object", Score = node ? require("./score.js").Score : root.Score, Harmony = node ? require("./harmony.js").Harmony : root.Harmony;
@@ -197,6 +198,12 @@
       h.resolved = h.ways[0].t !== null;
       h.kind = h.ways[0].kind;
       h.inside = ["seventh", "ninth", "tritone", "augmented"].includes(h.kind) && h.t === chords[group[h.chord]].from;
+    }
+    const later = new Map(); // the next dissonance of each pitch that has an arrow
+    for (const h of [...list].reverse()) {
+      const next = later.get(h.p), ends = new Map(h.ways.filter(w => w.t !== null && !(next && next.t < w.t)).map(w => [key(w.t, w.p), w]));
+      h.arrows = [...ends.values()];
+      if (h.resolved) later.set(h.p, h);
     }
     const out = [];
     chords.forEach((c, i) => {

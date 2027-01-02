@@ -1,5 +1,5 @@
 version 2025-11-25
-tools: look_at_piece (reads), read_music (reads), read_harmony (reads), read_idea (reads), write_music (changes), mark_music (changes), take_back (changes)
+tools: look_at_piece (reads), read_music (reads), read_harmony (reads), read_idea (reads), write_music (changes), mark_music (changes), take_back (changes), add_instruments (changes), remove_instruments (changes), rename_instrument (changes), choose_sound (changes), play (changes), show_music (changes), undo (changes), keep_changes (changes)
 
 with the switch off: error: The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window.
 
