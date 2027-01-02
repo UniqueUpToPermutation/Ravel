@@ -5,7 +5,9 @@ const Transport = (() => {
   let next = 1, listener = null;
   const post = message => window.ipc.postMessage(JSON.stringify(message));
   const request = message => new Promise(done => { waiting.set(next, done); post({ ...message, id: next++ }); });
+  const base64 = bytes => { const words = []; for (let k = 0; k < bytes.length; k += 32768) words.push(String.fromCharCode(...bytes.subarray(k, k + 32768))); return btoa(words.join("")); };
   return {
+    base64,
     start(onMessage) { listener = onMessage; post({ do: "ready" }); },
     receive(message) { if (listener) listener(message); },
     request,
@@ -16,7 +18,16 @@ const Transport = (() => {
     chat: (what, more) => post({ do: "chat-" + what, ...more }),
     piano: (what, more) => post({ do: "piano", what, ...more }),
     print: () => post({ do: "print" }),
-    exportFile: (name, text) => request({ do: "export", name, text })
+    exportFile: (name, text) => request({ do: "export", name, text }),
+    // A recording (a Blob) goes to the app's memory in pieces of 3 MB. With the last one it asks the user where to save it.
+    async saveSound(name, blob) {
+      const SIZE = 3 << 20;
+      for (let at = 0; ; at += SIZE) {
+        const more = at + SIZE < blob.size, data = base64(new Uint8Array(await blob.slice(at, at + SIZE).arrayBuffer()));
+        const result = await request({ do: "save-sound", name, at, more, data });
+        if (!more || !result.ok) return result;
+      }
+    }
   };
 })();
 window.Transport = Transport;

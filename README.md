@@ -164,7 +164,8 @@ The scroll wheel zooms, and dragging with the right button moves the score, also
 - To change a clef, click a bar of that track first.
 - To give every track its own staff, turn off **View > Combine players and voices**.
 - Ravel never writes your scores to disk. Ideas are the exception: each is a file on your computer, with its recording if you sang
-  it. **Show files** on the board opens them. Edits travel through the clipboard, which is put back afterwards.
+  it. **Show files** on the board opens them. The audio of other recordings is saved only if you choose **Save audio**, where you want it.
+  That file also holds the notes Ravel heard. Edits travel through the clipboard, which is put back afterwards.
 - What Claude reads while its switch is on leaves Ravel: it becomes part of your conversation with Claude, and is kept with it.
 
 ## Building it

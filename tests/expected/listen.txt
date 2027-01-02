@@ -35,5 +35,11 @@ yes twice the tempo writes longer notes
 yes half of that is the first again
 yes added
 yes and undone in one step
+Ravel recording 2027-01-02 09.05.07.wav: RIFF WAVE 48000 Hz, 8 bytes of sound, then ravl
+piano, 9 notes heard, 9 written, gaps [[0.5,0.021]]
+yes the sizes are right
+yes canceled, nothing is said and the take stays
+The disk is full.
+Saved the audio as “x.wav”. The file also holds what Ravel heard and how it was recorded.
 yes nothing but breath is no take
 yes nothing is left open

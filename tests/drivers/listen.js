@@ -52,6 +52,18 @@ addEventListener("load", async () => {
   press("Add to score"); await settle(); check("added", !Editor.drafting && music() !== start);
   key("z", { metaKey: true }); await settle(); check("and undone in one step", music() === start);
 
+  // The audio is saved only when asked for, with what Ravel heard behind the sound.
+  const mic = { pieces: [new Int16Array([1, -2, 3]), new Int16Array([4])], count: 4, rate: 48000, peak: 0.5, gaps: [[0.5, 0.021]], made: new Date(2027, 0, 2, 9, 5, 7), name: "Desk", settings: {}, latency: [0, 0], time: "on", speed: 1 };
+  const real = Transport.saveSound; let saved = null, reply = { ok: false, canceled: true };
+  Transport.saveSound = async (name, blob) => { saved = { name, bytes: new Uint8Array(await blob.arrayBuffer()) }; return reply; };
+  play({ mic }); Editor.message(""); press("Save audio…"); await sleep(50);
+  const text = (a, b) => new TextDecoder().decode(saved.bytes.subarray(a, b)), long = a => new DataView(saved.bytes.buffer).getUint32(a, true), about = JSON.parse(text(60, 60 + long(56)));
+  log(`${saved.name}: ${text(0, 4)} ${text(8, 12)} ${long(24)} Hz, ${long(40)} bytes of sound, then ${text(52, 56)}`); log(`${about.source}, ${about.heard.length} notes heard, ${about.written.length} written, gaps ${JSON.stringify(about.microphone.gaps)}`);
+  check("the sizes are right", long(4) + 8 === saved.bytes.length && saved.bytes.length % 2 === 0); check("canceled, nothing is said and the take stays", !msg() && Editor.drafting);
+  reply = { ok: false, reason: "The disk is full." }; press("Save audio…"); await sleep(50); log(msg());
+  reply = { ok: true, name: "x.wav" }; press("Save audio…"); await sleep(50); log(msg()); Transport.saveSound = real; Editor.message("");
+  press("Discard"); await settle();
+
   check("nothing but breath is no take", !record(3840, []));
   check("nothing is left open", !Editor.drafting && !bar());
   post({ do: "quit" });

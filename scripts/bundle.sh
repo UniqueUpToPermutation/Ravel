@@ -60,7 +60,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Ravel listens while you record, to write down the notes you sing. The sound stays on this computer and is not saved.</string>
+<key>NSMicrophoneUsageDescription</key><string>Ravel listens while you record, to write down the notes you sing. The sound stays on this computer and is saved only if you choose to.</string>
 </dict></plist>
 P
 extension "$app/Contents/MacOS/ravel" darwin

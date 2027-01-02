@@ -98,7 +98,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - During note input, Delete with nothing selected takes back the note before the caret.
 - Recording (M, `listen.js`, or Record from here on a bar): microphone > `capture.js` > `pitch.js` (notes in seconds, in a worker) > `rhythm.js` (notes in ticks) >
   `Editor.layDraft`. `pitch.js` runs SwiftF0 in plain JavaScript; `scripts/pitch-weights.py` makes its weights. The sound stays in memory until the take is
-  added or discarded; **never save or send it**, except with a take that the user keeps as an idea.
+  added or discarded; **never save or send it**, except with a take that the user keeps as an idea, or through **Save audio**, which the user
+  asked for. That asks for the place each time (`src/export.rs`) and writes a WAV file, as the microphone gave the sound (`mic` of a take), with a last chunk "ravl": JSON with what
+  was heard, the notes, the delay, gaps in the sound and the settings. Read that first when looking into a recording. A recording without notes (`lost`, mode `unheard`) can be saved too.
 - Piano: `pitch.js` only prepares the sound, and the page passes it on to `src/piano.rs`, where a thread runs `piano/`, a Rust version of Transkun 2. It hears 16 seconds
   at a time, every 8, while recording goes on, so notes appear late. `scripts/piano-weights.py` makes its weights (27 MB); with one byte for each weight instead of two it
   heard long notes in silence. They were trained on MAESTRO, which is non-commercial: check that before Ravel is sold. `Rhythm.play` puts chords and two hands on the beat.
@@ -292,9 +294,10 @@ Staccato is `.`, not `!staccato!`. Write long rests as separate full-measure res
 - **Don't open windows on the user's screen.** They interrupt the user's other work. Tests
   and `--picture` run hidden and take no focus. Leave `cargo run`, `--open`, `SHOW=1` and
   the VS Code launch setups to the user unless they ask.
-- **Never write score data to disk.** The user asked for this explicitly. There are two exceptions. One, the user's choice, is ideas
+- **Never write score data to disk.** The user asked for this explicitly. There are three exceptions. One, the user's choice, is ideas
   on the board, with their recordings (`src/ideas.rs`). Never add to them by themselves, without the user's click. The other is Export, which
-  the user asked about: it writes only when the user starts it and picks the place, each time. Keep no copy and don't remember the place.
+  the user asked about: it writes only when the user starts it and picks the place, each time. Keep no copy and don't remember the place. The third
+  is Save audio, which the user asked for: in the same way, a recording with the notes heard in it.
 - Never test against the user's open project, scripts folder or clipboard. Debug builds
   read `RAVEL_*` overrides (`src/config.rs`); `tests/run.sh` sets them all.
 - Never quit Instrument X except when the user clicks Relaunch; use the polite quit so

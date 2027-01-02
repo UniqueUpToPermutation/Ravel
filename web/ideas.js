@@ -86,9 +86,7 @@ const Ideas = (() => {
   async function record(id, { data, type }) {
     const SIZE = 3 << 20, bytes = new Uint8Array(data);
     for (let at = 0; at === 0 || at < bytes.length; at += SIZE) {
-      const piece = bytes.subarray(at, at + SIZE), words = [];
-      for (let k = 0; k < piece.length; k += 32768) words.push(String.fromCharCode(...piece.subarray(k, k + 32768)));
-      if (!(await ask("record", { idea: id, type, data: btoa(words.join("")), at, more: at + SIZE < bytes.length })).ok) return false;
+      if (!(await ask("record", { idea: id, type, data: Transport.base64(bytes.subarray(at, at + SIZE)), at, more: at + SIZE < bytes.length })).ok) return false;
     }
     return true;
   }
@@ -190,7 +188,7 @@ const Ideas = (() => {
     say(`“${idea.name}” is written at ${idea.bpm} quarters a minute.` + (factor ? "" : " If the beats are off, choose ½ or ×2, or tap them."), "Undo", () => { if (get(idea.id)) setTiming(idea.id, was); });
   }
   async function tap(idea, meter) {
-    if (Listen.mode && !/^(checking|waiting)$/.test(Listen.mode)) return Editor.message("Stop what you are recording or tapping first.");
+    if (Listen.mode && !/^(checking|waiting|unheard)$/.test(Listen.mode)) return Editor.message("Stop what you are recording or tapping first.");
     Sound.stop();
     let sound;
     try { sound = idea.recording ? await fetch("/recording/" + idea.id).then(async r => r.ok ? { blob: await r.blob() } : Promise.reject()) : hum(idea); }
