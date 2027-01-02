@@ -19,7 +19,15 @@
     { "name": "read_idea", "description": "The idea you laid over the score, and your directions" },
     { "name": "write_music", "description": "Writes or changes the notes in some bars" },
     { "name": "mark_music", "description": "Adds dynamics, hairpins and articulations" },
-    { "name": "take_back", "description": "Undoes Claude's latest change" }
+    { "name": "take_back", "description": "Undoes Claude's latest change" },
+    { "name": "add_instruments", "description": "Adds tracks for the instruments you name" },
+    { "name": "remove_instruments", "description": "Removes tracks with their notes" },
+    { "name": "rename_instrument", "description": "Gives a track another name" },
+    { "name": "choose_sound", "description": "Opens a track in Instrument X, where you choose its sound" },
+    { "name": "play", "description": "Plays, stops or moves the playhead" },
+    { "name": "show_music", "description": "Shows and selects some bars" },
+    { "name": "undo", "description": "Undoes or redoes steps" },
+    { "name": "keep_changes", "description": "Accepts Claude's changes" }
   ],
   "compatibility": { "platforms": ["PLATFORM"] }
 }
