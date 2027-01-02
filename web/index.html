@@ -251,7 +251,7 @@
   #views { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 8px; background: light-dark(#cfd5dd, #0d0e10); }
   #views button { height: 24px; padding: 0 12px; border-radius: 6px; font-weight: 500; color: light-dark(#4d5563, #a9b0bc); background: none; } #views button[aria-pressed=true] { background: var(--bar); color: var(--accent); }
   .tabs { min-height: 40px; } #views { margin-right: 12px; }
-  body.board :is(#room, .ribbon, [role=tablist], #name, #b-ask, #claude) { display: none !important; } body.board #status { margin-left: auto; }
+  body.board :is(#room, .ribbon, [role=tablist], #name, #b-ask) { display: none !important; } body.board #claude { margin-left: auto; }
   #ideas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   #boardtools { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--line); } #boardtools .gap { flex: 1; }
   #ideas input { height: 32px; min-width: 0; padding: 0 11px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; } #findidea { width: 200px; }
@@ -445,6 +445,7 @@
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
 <script src="writing.js"></script>
+<script src="conducting.js"></script>
 <script src="claude.js"></script>
 <script src="chat.js"></script>
 <script>
@@ -532,6 +533,7 @@ function render() {
     title: panorama ? "" : scoreTitle() });
   view.ids = ids;
   Editor.keepSpread();
+  if (Ideas.shown) { lastAbc = ""; view.visual = visual; return; } // drawn once the score is back in sight
   $("empty").hidden = $("silent").hidden = true;
   const main = document.querySelector("main"), harmony = $("harmonybar").checked;
   $("harmony").hidden = !harmony || !panorama;

@@ -29,4 +29,7 @@ check("ordinals", staves("1st Violin", "1st Violin 2", "2nd Violin"), "1st Violi
 check("winds share", staves("Flute 1", "Flute 2", "Horn 1", "Horn 2", "Horn 3", "Horn 4", "Horn 5"), "Flute 1, 2 x2; Horn 1–4 x4; Horn 5");
 check("with Roman numbers", staves("Horn I", "Horn II", "Flute I", "Flute II", "Flute III"), "Horn I, II x2; Flute I–III x3");
 check("no names, no sharing", staves("Track 1", "Track 1"), "Track 1; Track 1");
+const up = names => names.map(Score.writtenUp).join("");
+check("written an octave up", up(["Double Bass", "Double Basses 2", "Contrabass", "Contrabassi", "Kontrabass", "String Bass", "Bass", "Basses II", "Solo Bass"]), "111111111");
+check("written as they sound", up(["Bass Clarinet", "Contrabass Clarinet", "Contrabassoon", "Double Bassoon", "Bass Trombone", "Contrabass Tuba", "Bass Flute", "Bass Drum", "Bass Guitar", "Synth Bass", "Cello", "Basso Continuo", "Track 1", ""]), "00000000000000");
 console.log(bad ? bad + " bad" : "all good"); process.exit(bad ? 1 : 0);

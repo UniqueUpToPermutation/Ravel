@@ -45,7 +45,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   `numerals.js` (the harmony bar), `reduction.js` (chords and dissonances for the harmony staves, pure, also loads in
   Node), `staves.js` (draws those staves), `index.html` (ribbon, layout, playhead,
   navigation).
-  `instruments.js` is the window that adds and removes tracks. `claude.js` answers Claude, `writing.js` reads the notes it writes, and `chat.js` is the conversation with it. There is no web server; files are compiled in, so rebuild after changing them.
+  `instruments.js` is the window that adds and removes tracks. `claude.js` answers Claude, `writing.js` reads the notes it writes, `conducting.js` has its tools for settings, chords and ideas, and `chat.js` is the conversation with it. There is no web server; files are compiled in, so rebuild after changing them.
 
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
@@ -70,6 +70,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Winds (`isWind`, by track name): one note per player, so `assignLines` gives each
   simultaneous note its own voice, up to four per track (`v.most`). Other instruments keep
   chords. The lower staff of horns is in bass clef unless it lies above middle C.
+- Double basses are written an octave above their sound (`Score.writtenUp`, by track name; `v.octave`), in any
+  clef. Only the drawing changes: notes, and steps in `editor.js`, are always as they sound. Turn a place on a
+  staff into a step with `lowest(v)`, never from the clef alone. The harmony staves show the pitch that sounds.
 - Spacing: abcjs puts articulations beside the notehead, so `setStems` adds an unused
   ornament ("wedge") to keep room outside divided voices, and `spreadMarks` in `index.html`
   swaps the real marks in and keeps accents off the staff lines. `tests/drivers/spacing.js`
@@ -138,7 +141,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   A selection reaches it as the `selection` event; `Editor.select` goes the other way.
 - Ideas: the board (`ideas.js`) belongs to no piece and works while the host is closed. `src/ideas.rs` keeps one file per idea, in
   `RAVEL_IDEAS` or the user's application data; the format is at the top of `ideas.js`. `Ideas.keep` takes one from anywhere. Deleted
-  ones can come back until Ravel is opened again. Claude can't read the board. `sound.js` plays notes without the host.
+  ones can come back until Ravel is opened again. Claude can read and change the board while its switch is on, as the user asked, but never gets recordings or `heard`. `sound.js` plays notes without the host.
 - An idea over the score (`laid.js`) is drawn by abcjs as a part with `idea` set, first in `Score.toABC`, so its notes stand over the
   score's beats. `view.voices` and `view.map` leave it out, so nothing that edits or counts tracks sees it; `view.over` has it, and
   `view.drawn` has all voices as abcjs counts them. `dress` then cuts its staves to its bars. Only in panorama. The piece's settings keep `{ id, at, shift, speed, part }`,
@@ -147,7 +150,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   idea is drawn as it is scrolled, and 16 bars lie over the score until the user chooses others (`part`, in bars). `Laid.list()` gives that part as `idea`,
   and the rest as `idea.whole`. Recordings are saved in pieces. `tests/drivers/long-ideas.js` tries all this.
 - Directions for Claude (`directMenu` in `laid.js`) are saved with the idea, in its own ticks, so they follow it to other bars and pieces. Claude gets
-  them with the notes from `read_idea`, which tells only of ideas over the score, never of the board or recordings, and doesn't count as
+  them with the notes from `read_idea`, which without `idea` tells only of those over the score, and doesn't count as
   reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`. Planned next: piano takes, then writing inside an idea.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
@@ -175,9 +178,10 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
   what the user changed since. Yellow is only for this.
 - `write_music` takes whole bars in the words of `read_music`. `web/writing.js` reads them and matches them with the old
   notes, which keep what the words leave out. Claude must have read a bar with notes as it is now (`seen` in `claude.js`).
-  `tests/drivers/writing.js` goes through all of it. Next in the plan: tools to show bars, play, and change settings.
+  `tests/drivers/writing.js` goes through all of it.
 - Changes other than notes are `{ k: "do", run }` steps in `undo` (`proposeDone`), or `track-…` ones (`proposeTracks`). They show in `#strip`
-  and count as Claude's changes too. `tests/drivers/conducting.js` checks them.
+  and count as Claude's changes too. `tests/drivers/conducting.js` and `managing.js` check them.
+  A step puts a value back only if it is still what Claude set (`swap` in `conducting.js`).
 - The helper sends its version, and `look_at_piece` says so if the page is another one, as the Claude app keeps an older helper until it is installed again.
 - New tools reach the Claude app only when the user installs `Ravel.mcpb` again, so raise the version in `Cargo.toml`.
 - `tests/claude.js` stands in for Claude; the `claude` check runs it against the page.
@@ -290,6 +294,7 @@ Not yet confirmed in the real Instrument X:
   `cargo run` has no usage text. Recording was tried in Chromium, also with recorded voices
 - directions for an idea, and how well Claude orchestrates one
 - ideas: the folder, sound in the web view, and whether laid ideas are saved with the project
+- Claude adding and naming instruments, changing settings and chords, and working on the board of ideas
 - Claude's changes, and how many notes the host confirms within 4 seconds (`MOST` in `editor.js`)
 
 Also untested: printing, dark mode, Intel Macs, macOS's paste permission prompt.
