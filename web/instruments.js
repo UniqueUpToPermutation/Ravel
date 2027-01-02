@@ -65,7 +65,7 @@ const Instruments = (() => {
     return run(() => Editor.addTrack(name, like, rename), () => {
       steps++; added = name;
       if (quiet) mute.push(name);
-      return `Added ${name}` + (rename ? `, and ${rename.was} is now ${rename.to}.` : ".") + (quiet ? "" : ` It has the sound of ${from}, or none if ${from} has none.`);
+      return `Added ${name}` + (rename ? `, and ${rename.was} is now ${rename.to}.` : ".") + (quiet ? "" : ` ${name} has the sound of ${from}, or none if ${from} has none.`);
     });
   }
 
