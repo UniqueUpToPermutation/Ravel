@@ -58,7 +58,7 @@ const Settings = (() => {
   // Chords and keys the user chose. Anything that isn't one is left out.
   const time = r => r && Number.isFinite(r.from) && Number.isFinite(r.to) && r.from < r.to, pitch = p => Number.isInteger(p) && p >= 0 && p < 12;
   const savedReadings = () => (Array.isArray(piece().readings) ? piece().readings : []).filter(r => time(r)
-    && (r.none === true || pitch(r.tonic) && /^(major|minor)$/.test(r.mode) || pitch(r.root) && Object.hasOwn(Harmony.QUALITIES, r.quality)));
+    && (r.none === true || pitch(r.tonic) && Object.hasOwn(Harmony.MODES, r.mode) || pitch(r.root) && Object.hasOwn(Harmony.QUALITIES, r.quality)));
   const readings = () => mine.readings || savedReadings();
   function changeReadings(list) {
     if (!host) return;

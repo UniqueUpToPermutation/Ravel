@@ -450,7 +450,7 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "The key signature for the whole piece, such as \"D major\" or \"F# minor\", or \"auto\". For the key of a passage, use correct_harmony."
+          "description": "The key signature for the whole piece, such as \"D major\", \"F# minor\" or \"A dorian\", or \"auto\". For the key of a passage, use correct_harmony."
         },
         "clefs": {
           "type": "array",
@@ -600,7 +600,7 @@
               },
               "key": {
                 "type": "string",
-                "description": "Such as \"D minor\", or \"auto\" to let Ravel decide"
+                "description": "Such as \"D minor\" or \"A dorian\", or \"auto\" to let Ravel decide. Besides major and minor, Ravel knows dorian, phrygian, lydian and mixolydian."
               }
             },
             "required": [

@@ -13,7 +13,7 @@ four horns:
   [V:P1S0] z8 | z8 | z8 | z8 |]
 two horns stay on one staff:
   %%score (P0S0 P0S0L1) P1S0
-  [V:P0S0] z8 | G2 A2 B4 | =F2 G6 | A4 G4 |]
+  [V:P0S0] z8 | G2 A2 B4 | F2 G6 | A4 G4 |]
   [V:P0S0L1] x8 | D8 | x8 | E2 D2 C4 |]
   [V:P1S0] z8 | z8 | z8 | z8 |]
 chords and legato stay one voice:
@@ -31,7 +31,7 @@ voice 2 written: [V:P0S0] c8 | B8   [V:P0S0L1] e2 f2 g2 e2 | x8 lit 2 caret 3840
 and on: [V:P0S0] c8 | B8   [V:P0S0L1] e2 f2 g2 e2 | g4 z4
 voice 1 rewritten: [V:P0S0] c'4 b4 | B8   [V:P0S0L1] e2 f2 g2 e2 | g4 z4
 clicked voice 2: lit 2 green=1
-next in voice 2: 960/78
+next in voice 2: 960/77
 moved to voice 1: [V:P0S0] c'2- [fc']2 b4 | B8   [V:P0S0L1] e2 z2 g2 e2 | g4 z4
 undone: [V:P0S0] c'4 b4 | B8   [V:P0S0L1] e2 f2 g2 e2 | g4 z4
 chord split: [V:P0S0] c8 | z8   [V:P0S0L1] E8 | x8

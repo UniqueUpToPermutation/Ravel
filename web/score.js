@@ -175,10 +175,13 @@
       }
       return e ? n / Math.sqrt(d * e) : 0;
     };
-    let best = 0, score = 0.01;
+    const all = h.reduce((a, b) => a + b) || 1, OUTSIDE = 10;
+    let best = 0, score = -Infinity;
     for (let k = 0; k < 12; k++) {
       const fifths = mod(k * 7 + 5, 12) - 5; // -5..6
-      const a = corr(maj, k), b = corr(min, mod(k + 9, 12)); // relative minor
+      // Notes outside the scale speak against it, except the leading tone in the relative minor. This also finds the signature of modes.
+      const own = [0, 2, 4, 5, 7, 9, 11].reduce((t, i) => t + h[mod(k + i, 12)], 0), lead = h[mod(k + 8, 12)];
+      const a = corr(maj, k) - OUTSIDE * (all - own) / all, b = corr(min, mod(k + 9, 12)) - OUTSIDE * (all - own - lead) / all;
       const s = Math.max(a, b);
       if (s > score) { score = s; best = fifths; }
     }

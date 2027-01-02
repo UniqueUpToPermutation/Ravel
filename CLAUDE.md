@@ -130,10 +130,11 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Harmony: `Harmony.analyze` finds keys and chords together, as the best path through (key, chord)
   over the beats, from every pitched track whatever is shown. Then `settle` puts visits to another key
   back into the one around them unless they last three bars and have a cadence; chords before them that
-  fit the old key don't count, and a piece that opens on the tonic of its second key needs six. `steps` is the same a
+  fit the old key don't count, and a piece that opens on the tonic of its second key needs six. Besides major and minor it
+  knows four modes (`MODES`), with chords at home and leading chords (`LEADS`) of their own; notes outside the scale tell them apart. Numerals keep the usual names: ♭VII in mixolydian, ♭II in phrygian. `steps` is the same a
   little at a time. The format of the result is at the top of `harmony.js`; anything that needs chords uses
   that result (`Numerals.found` in the page). `tests/harmony.js` checks it. `COST` was tuned on eight Bach
-  chorales with published analyses; on nine others about 90% of roots and 66% of keys agreed.
+  chorales with published analyses; on nine others about 90% of roots and 67% of keys agreed.
 - Harmony bar: `numerals.js` draws it in `#harmony`, pinned under the ribbon, or in pages as a strip over
   each line, for which `makeRoom` moves the lines apart in the finished SVG. Colors are by role: blue
   tonic, green subdominant, purple dominant, as pale tints; orange and red are kept for dissonances. What the user

@@ -47,7 +47,7 @@ yes and comes back
 yes a choice of the user's stays
 
 > change_settings {"key":"H major"}
-error: "H major" isn't a key. Write it like "D major" or "F# minor".
+error: "H major" isn't a key. Write it like "D major", "F# minor" or "A dorian".
 
 > change_settings {"key":"G# major"}
 error: G# major needs more than seven sharps or flats. Use its other name.
@@ -61,17 +61,17 @@ error: There is no track 9. Use the numbers from look_at_piece.
 > change_settings {"lyrics":"yes"}
 error: lyrics must be true or false.
 
-> correct_harmony {"corrections":[{"from_bar":1,"to_quarter":3,"chord":"Em7"},{"from_bar":2,"chord":"C/E","key":"C major"}]}
+> correct_harmony {"corrections":[{"from_bar":1,"to_quarter":3,"chord":"Em7"},{"from_bar":2,"chord":"C/E","key":"A dorian"}]}
 Done. The user can keep or undo it.
 Keys:
-Bar 1: C major
-Bar 2: C major (chosen by the user)
+Bar 1: A dorian
+Bar 2: A dorian (chosen by the user)
 
 Chords, by bar and the quarter note where each starts:
-Bar 1, 1: Em7/G, iii65 (chosen by the user)
-Bar 1, 3: G/B, V6 (unsure; other readings: B°, Em, Cmaj7)
-Bar 1, 4: C, I
-Bar 2, 1: C, I (chosen by the user)
+Bar 1, 1: Em7/G, v65 (chosen by the user)
+Bar 1, 3: Bm, ii (unsure; other readings: G, Em, Cmaj7)
+Bar 1, 4: C, III
+Bar 2, 1: C, III (chosen by the user)
 yes the readings are gone
 
 > correct_harmony {"corrections":[{"from_bar":1,"chord":"Gsus"}]}
