@@ -74,6 +74,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   typing, as a tag on the caret. It and `click` both use `locate` and `landing`, so what is
   shown is what gets written; keep it that way. Times come from `spotOf`, never from where a
   rest is drawn, as whole-bar rests stand mid-bar.
+- Dragging a note (`dragNote`, `drawMove`) draws only the moving notes, in the overlay, and edits
+  once on release through `move`, as redrawing a long orchestral score takes most of a second.
 - Settings: key, shortest note, triplets and what's shown belong to the piece, clefs and
   staves to a track. The format (top of `settings.js`) is ours, versioned and the same for
   every host; the script in the host keeps it. Here that is script data on the project and

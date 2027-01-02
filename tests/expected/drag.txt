@@ -1,0 +1,20 @@
+start: 0/67 960/69 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67
+yes the first press turns editing on
+yes one note is shown
+yes nothing is changed yet
+up two steps: 0/67 960/69 1920/74 2880/72 3840/74 4320/72 4800/71 5760/67 selected=74
+yes nothing is left over
+yes undone in one step
+down nine: 0/67 960/54 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67
+yes back where it was changes nothing
+yes Esc puts it back
+yes and the rest of the drag does nothing
+yes all selected notes are shown
+all up one: 0/69 960/71 1920/72 2880/74 3840/76 4320/74 4800/72 5760/69 selected=8
+another one: 0/67 960/71 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67
+yes Shift draws a box
+yes which changes nothing
+yes only one note of a chord is shown
+yes and stays when the page is drawn again
+yes in note input too
+note input: 0/67 960/69 1920/67 2880/72 3840/74 4320/72 4800/71 5760/67 msg=
