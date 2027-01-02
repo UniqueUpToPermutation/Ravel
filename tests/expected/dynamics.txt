@@ -5,4 +5,11 @@ mp from m2: 0/960/67@0.3(slur) 960/1920/69@0.33(slur) 1920/2880/71@0.28 2880/384
 ff on 3rd: 0/960/67@0.3(slur) 960/1920/69@0.33(slur) 1920/2880/71@0.9 2880/3840/72@0.9(staccato+accent) 3840/4320/74@0.45(pizzicato) 4320/4800/72@0.45(pizzicato) 4800/5760/71@0.45(pizzicato) 5760/7680/67@0.45(tenuto) | msg=
 undo: 0/960/67@0.3(slur) 960/1920/69@0.33(slur) 1920/2880/71@0.28 2880/3840/72@0.9(staccato+accent) 3840/4320/74@0.45(pizzicato) 4320/4800/72@0.45(pizzicato) 4800/5760/71@0.45(pizzicato) 5760/7680/67@0.45(tenuto) | msg=
 undo2: 0/960/67@0.3(slur) 960/1920/69@0.33(slur) 1920/2880/71@0.28 2880/3840/72@0.9(staccato+accent) 3840/4320/74@null(pizzicato) 4320/4800/72@null(pizzicato) 4800/5760/71@null(pizzicato) 5760/7680/67@null(tenuto) | msg=
+ppp on 3rd: 0/960/67@0.3(slur) 960/1920/69@0.33(slur) 1920/2880/71@0 2880/3840/72@0.9(staccato+accent) 3840/4320/74@null(pizzicato) 4320/4800/72@null(pizzicato) 4800/5760/71@null(pizzicato) 5760/7680/67@null(tenuto) | msg=
+  pressed ppp [V:P0S0] (!p!G2 A2 !ppp!B2) .!accent!!ff!c2 | "^pizz."dc B2 "^arco"!tenuto!G4 
+fff on 4th: 0/960/67@0.3(slur) 960/1920/69@0.33(slur) 1920/2880/71@0 2880/3840/72@1(staccato+accent) 3840/4320/74@null(pizzicato) 4320/4800/72@null(pizzicato) 4800/5760/71@null(pizzicato) 5760/7680/67@null(tenuto) | msg=
+  pressed Staccato Accent fff [V:P0S0] (!p!G2 A2 !ppp!B2) .!accent!!fff!c2 | "^pizz."dc B2 "^arco"!tenuto!G4 
+  then ff [V:P0S0] (!p!G2 A2 !ppp!B2) .!accent!!fff!c2 | "^pizz."!ff!dc B2 "^arco"!tenuto!G4 
+undone: 0/960/67@0.3(slur) 960/1920/69@0.33(slur) 1920/2880/71@0.28 2880/3840/72@0.9(staccato+accent) 3840/4320/74@null(pizzicato) 4320/4800/72@null(pizzicato) 4800/5760/71@null(pizzicato) 5760/7680/67@null(tenuto) | msg=
+grayed out when the host has only p, mf, f: ppp pp ff mp fff
 done

@@ -19,12 +19,15 @@
     { off: "senza sord.", names: { "con-sordino": "con sord.", "cup-mute": "cup mute", "stem-mute": "stem mute",
       "straight-mute": "straight mute", "senza-sordino": "" } },
     { off: "senza port.", names: { "portamento": "port." }, glides: true }];
-  const LEVELS = { pp: 0, p: 0.2, mp: 0.4, mf: 0.6, f: 0.8, ff: 1 };
+  // Used when the host doesn't give its own.
+  const LEVELS = { ppp: 0.075, pp: 0.2, p: 0.3, mp: 0.4, mf: 0.5, f: 0.625, ff: 0.775, fff: 0.925 };
 
   // Nearest named level. Stays on the current one for small differences, so
   // expressive note-to-note variation doesn't cover the page in markings.
   function levelOf(value, levels, current) {
     const list = Object.entries(levels || LEVELS).sort((a, b) => a[1] - b[1]);
+    const exact = list.find(l => Math.abs(l[1] - value) < 0.005); // chosen, not variation
+    if (exact) return exact[0];
     const gap = (list[list.length - 1][1] - list[0][1]) / (list.length - 1);
     if (current && Math.abs(value - (levels || LEVELS)[current]) <= 0.7 * gap) return current;
     return list.reduce((a, b) => Math.abs(b[1] - value) < Math.abs(a[1] - value) ? b : a)[0];
