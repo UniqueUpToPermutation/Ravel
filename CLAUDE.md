@@ -196,6 +196,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Directions for Claude (`directMenu` in `laid.js`) are saved with the idea, in its own ticks, so they follow it to other bars and pieces. Claude gets
   them with the notes from `read_idea`, which without `idea` tells only of those over the score, and doesn't count as
   reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`.
+- Accidentals: `Score.setSigns` decides them for a whole staff, and marks each head `needed` or `courtesy` (a reminder after the letter was altered in
+  this bar or the one before, in any octave or voice; without parentheses). The page, the harmony staves, the coming note (`signOf`) and the MusicXML file
+  all use it; never work them out elsewhere. `tests/courtesy.js` has the rules.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.

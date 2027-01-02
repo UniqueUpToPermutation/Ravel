@@ -143,18 +143,13 @@
       let started = false;
       staves.forEach((v, s) => {
         // The first voice that is written takes along what stands over and under the staff.
-        const acc = {}, sounding = all.filter(x => x.staff === s && x.layer[k].marks.some(p => !p.hidden));
+        const sounding = all.filter(x => x.staff === s && x.layer[k].marks.some(p => !p.hidden));
         const todo = directions[s].filter(d => d.late ? d.t > m.start && d.t <= m.end : d.t >= m.start && d.t < m.end)
           .sort((a, b) => a.t - b.t || a.rank - b.rank);
-        // Signs depend on all voices of the staff, in the order of time, so they are found first.
         const pieces = new Map(sounding.map(x => [x, x.layer[k].marks.map(p => ({ ...p, beams: [], value: valueOf(p.trip ? (p.b - p.a) * 1.5 : p.b - p.a) }))]));
-        const heads = [...pieces.values()].flat().sort((a, b) => a.a - b.a);
-        for (const p of heads) p.heads = p.notes.slice().sort((a, b) => a.p - b.p).filter((n, j, list) => !j || list[j - 1].p !== n.p).map(n => {
-          const same = p.notes.filter(x => x.p === n.p); // two in one voice are one note here, as on the page
-          const s = Score.spell(n.p, key, n.raw[8]), octave = s.octave + raised, id = s.letter + octave, tied = same.some(x => x.on < p.a);
-          const show = !tied && s.alter !== (id in acc ? acc[id] : Score.keyAlter(s.letter, key));
-          if (show) acc[id] = s.alter;
-          return { n, letter: s.letter, alter: s.alter, octave, tied, on: p.b < last && same.some(x => x.off > p.b), show };
+        for (const p of [...pieces.values()].flat()) p.heads = p.heads.map(h => {
+          const same = p.notes.filter(x => x.p === h.n.p); // two in one voice are one note here, as on the page
+          return { ...h, tied: same.some(x => x.on < p.a), on: p.b < last && same.some(x => x.off > p.b) };
         });
         for (const [x, list] of pieces) {
           if (started) out.push(`<backup><duration>${long}</duration></backup>`);
@@ -205,7 +200,7 @@
       const ties = (h.tied ? ["stop"] : []).concat(h.on ? ["start"] : []);
       const notations = ties.map(t => `<tied type="${t}"/>`).join("") + (j ? "" : slur + bracket + Object.entries(inside).map(([name, xml]) => xml && `<${name}>${xml}</${name}>`).join(""));
       out.push("<note>" + (j ? "<chord/>" : "") + `<pitch><step>${h.letter}</step>${h.alter ? `<alter>${h.alter}</alter>` : ""}<octave>${h.octave}</octave></pitch>` + duration
-        + ties.map(t => `<tie type="${t}"/>`).join("") + place + type + (h.show ? `<accidental>${ACCIDENTALS[h.alter]}</accidental>` : "") + ratio
+        + ties.map(t => `<tie type="${t}"/>`).join("") + place + type + (h.sign ? `<accidental${h.sign === "courtesy" ? ' cautionary="yes"' : ""}>${ACCIDENTALS[h.alter]}</accidental>` : "") + ratio
         + (stem !== "auto" ? `<stem>${stem}</stem>` : "") + where + (j ? "" : p.beams.map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join(""))
         + (notations ? `<notations>${notations}</notations>` : "") + (sung && !j ? `<lyric><syllabic>single</syllabic><text>${safe(sung.replace(/~/g, " "))}</text></lyric>` : "") + "</note>");
     });

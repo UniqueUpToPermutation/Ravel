@@ -149,7 +149,7 @@ const Staves = (() => {
     const x = stage.getBoundingClientRect().left, near = 150, timeAt = (x, last) => (last ? line.line.findLast(p => p[1] <= x) : line.line.find(p => p[1] >= x) || [line.to])?.[0] ?? line.from;
     const a = timeAt(-near - x, true), b = timeAt(innerWidth + near - x, false), bar = view.measures.find(m => a < m.end); // whole bars, as accidentals last that long
     heads = [];
-    old.replaceWith(write({ ...line, from: bar ? Math.max(line.from, bar.start) : line.from, to: b }, sizeAt(scale) * GAP));
+    old.replaceWith(write({ ...line, from: bar ? Math.max(line.from, bar.start) : line.from, to: b, cut: !!bar && bar.start > line.from }, sizeAt(scale) * GAP));
     follow(); mark();
   }
   function label() {
@@ -184,25 +184,34 @@ const Staves = (() => {
     if (!reduced) return svg;
 
     // What goes where, by time: the chord, and after it what moves.
-    const spots = new Map(), spot = t => { if (!spots.has(t)) spots.set(t, { chord: [], moving: [] }); return spots.get(t); };
-    const inside = t => t >= line.from && t < line.to, has = (s, p) => [...s.chord, ...s.moving].some(h => h.p === p);
     const shown = el("dissonances").checked, own = new Map(), plain = d => ({ t: d.t, p: d.p, alter: d.alter, of: d.of });
     for (const d of reduced.dissonances) if (d.inside) { if (!own.has(d.t)) own.set(d.t, []); own.get(d.t).push(shown ? d : plain(d)); }
-    for (const c of reduced.chords) if (c.to > line.from && c.from < line.to) {
-      const pulling = own.get(c.from) || [], all = [...pulling, ...c.heads.filter(h => !pulling.some(d => d.p === h.p))];
-      if (all.length) spot(Math.max(c.from, line.from)).chord.push(...all);
-    }
     const odd = shown ? reduced.dissonances : [], arrows = odd.length && el("resolutions").checked, every = el("everynote").checked;
-    for (const d of odd) if (!d.inside && inside(d.t)) spot(d.t).moving.push(d);
     const known = new Map(reduced.rest.map(h => [h.t + "/" + h.p, h]));
-    for (const d of odd) for (const w of d.arrows) if (inside(w.t) && !has(spot(w.t), w.p)) spot(w.t).moving.push(known.get(w.t + "/" + w.p) || { t: w.t, p: w.p, alter: null, of: [] });
-    if (every) for (const h of shown ? reduced.rest : [...reduced.rest, ...reduced.dissonances.map(plain)]) if (inside(h.t) && !has(spot(h.t), h.p)) spot(h.t).moving.push({ ...h, plain: true });
+    const inside = t => t >= line.from && t < line.to;
+    function gather(from, to) {
+      const spots = new Map(), spot = t => { if (!spots.has(t)) spots.set(t, { chord: [], moving: [], held: false }); return spots.get(t); };
+      const inside = t => t >= from && t < to, has = (s, p) => [...s.chord, ...s.moving].some(h => h.p === p);
+      for (const c of reduced.chords) if (c.to > from && c.from < to) {
+        const pulling = own.get(c.from) || [], all = [...pulling, ...c.heads.filter(h => !pulling.some(d => d.p === h.p))];
+        if (all.length) { const s = spot(Math.max(c.from, from)); s.chord.push(...all); s.held = c.from < from; }
+      }
+      for (const d of odd) if (!d.inside && inside(d.t)) spot(d.t).moving.push(d);
+      for (const d of odd) for (const w of d.arrows) if (inside(w.t) && !has(spot(w.t), w.p)) spot(w.t).moving.push(known.get(w.t + "/" + w.p) || { t: w.t, p: w.p, alter: null, of: [] });
+      if (every) for (const h of shown ? reduced.rest : [...reduced.rest, ...reduced.dissonances.map(plain)]) if (inside(h.t) && !has(spot(h.t), h.p)) spot(h.t).moving.push({ ...h, plain: true });
+      return [...spots].sort((a, b) => a[0] - b[0]);
+    }
+    const spots = gather(line.from, line.to);
+
+    // Accidentals follow the rules of the score. They depend on the bar before as well, which may be out of sight.
+    const signs = new Map(), barAt = t => view.measures.findIndex(m => t < m.end), first = barAt(line.from);
+    const note = (list, cut) => { for (const [t, s] of list) for (const h of [...(s.held && cut ? [] : s.chord), ...s.moving]) signs.set(h, { ...spell(h.p, h.alter), t, bar: barAt(t), voice: 0, upper: h.p >= MIDDLE }); };
+    if (first > 0) note(gather(view.measures[first - 1].start, line.from), true);
+    note(spots, line.cut); // a chord held from out of sight isn't written again there
+    for (const upper of [true, false]) Score.setSigns([...signs.values()].filter(h => h.upper === upper), view.key);
 
     const marks = make("g", {}, svg), places = new Map(), under = make("g", { class: "arrows" }, svg); // the notes come over them
-    let bar = null, signs = {};
-    for (const [t, s] of [...spots].sort((a, b) => a[0] - b[0])) {
-      const m = view.measures.find(m => t < m.end);
-      if (m !== bar) { bar = m; signs = {}; }
+    for (const [t, s] of spots) {
       const x = Numerals.xOf(line, t);
       let edge = column(s.chord, x, "whole");
       // A dissonance on a chord's own beat stands right beside it.
@@ -212,11 +221,9 @@ const Staves = (() => {
 
       function column(list, x, shape, beside) {
         let edge = x;
-        const placed = list.map(h => { const s = spell(h.p, h.alter), step = stepOf(s); return { h, s, step, upper: h.p >= MIDDLE, id: s.letter + s.octave }; }).sort((a, b) => a.step - b.step || a.h.p - b.h.p);
+        const placed = list.map(h => { const s = spell(h.p, h.alter), step = stepOf(s); return { h, s, step, upper: h.p >= MIDDLE, sign: signs.has(h) && signs.get(h).sign }; }).sort((a, b) => a.step - b.step || a.h.p - b.h.p);
         const wide = shapes.width[shape] * g, accidentals = [];
         for (const q of placed) {
-          const now = q.id in signs ? signs[q.id] : Score.keyAlter(q.s.letter, view.key);
-          q.sign = now !== q.s.alter; signs[q.id] = q.s.alter;
           if (!q.sign) continue;
           q.col = 0; // accidentals too close to stand above each other go side by side
           while (accidentals.some(a => a.col === q.col && Math.abs(a.step - q.step) < 6)) q.col++;

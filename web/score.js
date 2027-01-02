@@ -207,17 +207,50 @@
 
   const keyAlter = (letter, key) => Math.floor((key - 1 - LETTERS.indexOf(letter) + 7) / 7);
 
-  function abcPitch(pitch, key, acc, tiedIn, written, raised) {
-    const { letter, alter, octave: sounding } = spell(pitch, key, written), octave = sounding + raised;
-    const id = letter + octave;
-    const current = id in acc ? acc[id] : keyAlter(letter, key);
-    let s = "";
-    if (alter !== current && !tiedIn) {
-      s = alter === 0 ? "=" : (alter > 0 ? "^" : "_").repeat(Math.abs(alter));
-      acc[id] = alter;
+  // Which notes of one staff get an accidental, in all its voices together. Sets sign on each of these
+  // heads, { t, bar, voice, letter, octave, alter, tied }: "needed"; or "courtesy", for a reminder after the letter
+  // had another accidental in this bar or the one before, in any voice or octave, or has one at the same time; or "".
+  // Like Sibelius, we write reminders without parentheses. Each voice shows its own accidentals, as if it stood alone.
+  function setSigns(heads, key) {
+    const last = new Map(); // the alterations heard last, and in which bar, by letter and by letter and octave
+    let bar = null, own = {}, written = {}; // what holds in this bar: for each voice, and what was written last in any
+    heads = heads.slice().sort((a, b) => a.t - b.t);
+    for (let i = 0, j; i < heads.length; i = j) {
+      for (j = i; j < heads.length && heads[j].t === heads[i].t;) j++;
+      const now = heads.slice(i, j), fresh = new Map();
+      if (now[0].bar !== bar) { bar = now[0].bar; own = {}; written = {}; }
+      for (const h of now) for (const id of [h.letter, h.letter + h.octave]) {
+        if (!fresh.has(id)) fresh.set(id, { bar, alters: new Set() });
+        fresh.get(id).alters.add(h.alter);
+      }
+      const differs = (heard, alter) => !!heard && heard.bar >= bar - 1 && [...heard.alters].some(a => a !== alter);
+      for (const h of now) {
+        const id = h.letter + h.octave, mine = h.voice + id;
+        h.sign = "";
+        if (h.tied) continue;
+        if (h.alter !== (mine in own ? own[mine] : keyAlter(h.letter, key)) || id in written && written[id] !== h.alter) h.sign = "needed";
+        else if (written[id] !== h.alter && [last.get(h.letter), last.get(id), fresh.get(h.letter)].some(heard => differs(heard, h.alter))) h.sign = "courtesy";
+        if (h.sign) own[mine] = written[id] = h.alter;
+      }
+      for (const [id, heard] of fresh) last.set(id, heard);
     }
-    s += octave >= 5 ? letter.toLowerCase() + "'".repeat(octave - 5) : letter + ",".repeat(4 - octave);
-    return s;
+  }
+
+  // The notes of a chord as they are written, from the lowest. Two of the same pitch are one.
+  const headsOf = (p, voice, key, raised) => p.notes.slice().sort((x, y) => x.p - y.p).filter((n, j, all) => !j || all[j - 1].p !== n.p).map(n => {
+    const { letter, alter, octave } = spell(n.p, key, n.raw[8]);
+    return { n, t: p.a, bar: p.mi, voice, letter, alter, octave: octave + raised, tied: n.on < p.a };
+  });
+
+  const SIGNS = { "-2": "__", "-1": "_", 0: "=", 1: "^", 2: "^^" };
+  const abcPitch = ({ sign, letter, alter, octave }) => (sign ? SIGNS[alter] : "") + (octave >= 5 ? letter.toLowerCase() + "'".repeat(octave - 5) : letter + ",".repeat(4 - octave));
+
+  // Whether a note about to be written at t would get an accidental. v is its staff, as toABC returns it.
+  function signOf(v, measures, key, { t, layer, letter, octave, alter }) {
+    const bar = measureAt(measures, t), coming = { t, bar, voice: layer, letter, octave: octave + v.octave, alter, tied: false }, heads = [coming];
+    for (const l of v.data.layers) for (const m of [bar - 1, bar]) if (l[m]) for (const p of l[m].marks) if (p.a <= t) heads.push(...p.heads.map(h => ({ ...h })));
+    setSigns(heads, key);
+    return coming.sign;
   }
 
   function buildMeasures(meters, end) {
@@ -520,6 +553,10 @@
       else { const w = write(s.layer, s.on); w.text.push(s.label); w.side = alone || upper ? "^" : "_"; }
     }
 
+    const pieces = slots.map(k => layPieces(all.filter(n => n.layer === k), qs[k % count].trip, ms));
+    pieces.forEach((list, place) => { for (const p of list) p.heads = headsOf(p, slots[place], key, raised); });
+    setSigns(pieces.flatMap(list => list.flatMap(p => p.heads)), key);
+
     const layers = slots.map((k, place) => {
       const notes = all.filter(n => n.layer === k), own = markings(notes, grid, dyn, "voice"), pre = new Map();
       for (const [on, o] of own.pre) {
@@ -530,7 +567,7 @@
       const lower = slots.slice(0, place), heard = new Map(lower.map(j => [j, all.filter(n => n.layer === j)]));
       const silent = (a, b, m) => !sounds.get(k).has(m) ? place > 0 || slots.some(j => sounds.get(j).has(m))
         : lower.some(j => sounds.get(j).has(m) && !heard.get(j).some(n => n.on < b && n.off > a));
-      const out = staffMeasures({ notes, trip: qs[k % count].trip }, ms, key, pre, own.ends, silent, raised);
+      const out = staffMeasures(pieces[place], ms, pre, own.ends, silent);
       // Stems of voices that sound together point up and down in turn.
       out.forEach((o, m) => {
         const now = slots.filter(j => sounds.get(j).has(m));
@@ -542,15 +579,13 @@
     return { notes: all, layers, slots, signs, hairpins, above };
   }
 
-  // Returns per-measure ABC and lyric tokens for one voice.
-  function staffMeasures(q, ms, key, pre, ends, silent, raised) {
-    const { notes, trip } = q;
+  // Cuts one voice into the notes, chords and rests to write, each within a bar.
+  function layPieces(notes, trip, ms) {
     const cuts = new Set();
     for (const n of notes) { cuts.add(n.on); cuts.add(n.off); }
     for (const m of ms) { cuts.add(m.start); cuts.add(m.end); }
     const times = [...cuts].sort((a, b) => a - b);
-    const out = ms.map(() => ({ abc: "", words: [], events: 0, marks: [] }));
-    let next = 0, active = [], mi = 0, acc = {}, tripLeft = 0;
+    let next = 0, active = [], mi = 0;
     const segs = [];
     for (let i = 0; i + 1 < times.length; i++) {
       const t = times[i];
@@ -560,7 +595,6 @@
       if (!active.length && prev && !prev.notes.length && !ms.some(m => m.start === t)) prev.b = times[i + 1];
       else segs.push({ a: t, b: times[i + 1], notes: active.slice() });
     }
-    // Lay out triplet groups so the "(3" count is known.
     const pieces = [];
     for (const s of segs) {
       while (mi + 1 < ms.length && ms[mi].end <= s.a) mi++;
@@ -568,10 +602,15 @@
       if (s.a >= m.end) continue;
       for (const p of splitSpan(s.a, s.b, m, trip, !s.notes.length)) pieces.push({ mi, notes: s.notes, ...p });
     }
-    let lastM = -1;
+    return pieces;
+  }
+
+  // Returns per-measure ABC and lyric tokens for one voice.
+  function staffMeasures(pieces, ms, pre, ends, silent) {
+    const out = ms.map(() => ({ abc: "", words: [], events: 0, marks: [] }));
+    let tripLeft = 0;
     pieces.forEach((p, i) => {
       const m = ms[p.mi], o = out[p.mi];
-      if (p.mi !== lastM) { acc = {}; lastM = p.mi; }
       const beatLen = p.trip ? Q : m.beat;
       // A space ends a beam: at each beat, and on both sides of a rest.
       const before = pieces[i - 1], rests = !p.notes.length || before && before.mi === p.mi && !before.notes.length;
@@ -591,15 +630,13 @@
       o.events++;
       const fresh = p.notes.filter(n => n.on === p.a);
       if (fresh.length && pre.has(p.a)) o.abc += pre.get(p.a);
-      o.marks.push({ at: o.abc.length, a: p.a, b: p.b, notes: p.notes, measure: p.mi, hidden, trip: p.trip });
+      o.marks.push({ at: o.abc.length, a: p.a, b: p.b, notes: p.notes, heads: p.heads, measure: p.mi, hidden, trip: p.trip });
       if (!p.notes.length) {
         // abcjs resizes "z8" to the opening meter, so avoid it in mixed-meter scores.
         o.abc += len === "8" && ms[0].end !== 4 * Q ? z + "4" + z + "4" : z + len;
         return;
       }
-      const heads = p.notes.slice().sort((x, y) => x.p - y.p)
-        .filter((n, j, arr) => !j || arr[j - 1].p !== n.p)
-        .map(n => abcPitch(n.p, key, acc, n.on < p.a, n.raw[8], raised) + "\u0000" + (n.off > p.b ? "-" : ""));
+      const heads = p.heads.map(h => abcPitch(h) + "\u0000" + (h.n.off > p.b ? "-" : ""));
       o.abc += heads.length === 1 ? heads[0].replace("\u0000", len)
         : "[" + heads.map(h => h.replace("\u0000", "")).join("") + "]" + len;
       o.abc += ")".repeat(p.notes.filter(n => ends.has(n) && n.off <= p.b).length);
@@ -776,7 +813,7 @@
     while (i < ms.length) {
       let j = i, weight = 0;
       while (j < ms.length && (opts.panorama || j - i < 6)) {
-        const w = Math.max(4, ...voices.flatMap(v => v.data.layers).map(data => data[j].events +
+        const w = Math.max(4, ...voices.flatMap(v => v.data.layers).map(data => data[j].events + 0.3 * data[j].marks.filter(p => p.heads.some(h => h.sign === "courtesy")).length +
           (opts.lyrics ? data[j].words.join("").length / 6 : 0)));
         if (!opts.panorama && j > i && weight + w > 30) break;
         weight += w; j++;
@@ -839,5 +876,5 @@
     });
   }
 
-  root.Score = { buildMeasures, quantize, setStems, group, groupName, scoreOrder, parseName, baseName, instrument, isHorn, writtenUp, LEVELS, levelOf, shapeOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
+  root.Score = { buildMeasures, quantize, setStems, group, groupName, scoreOrder, parseName, baseName, instrument, isHorn, writtenUp, LEVELS, levelOf, shapeOf, toABC, detectKey, splitStaves, spell, setSigns, signOf, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
 })(typeof module === "object" ? module.exports : window);

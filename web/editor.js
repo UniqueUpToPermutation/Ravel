@@ -1429,17 +1429,6 @@ const Editor = (() => {
     make("text", { x, y: y + gap * (up ? shape.top - 0.6 : shape.bottom + 1.9), "font-size": gap * 1.9, "text-anchor": "middle" }, svg).textContent = "3";
   }
 
-  // The accidental written before a note: none if the key or the bar already has it.
-  function signBefore(v, layer, step, t, alter) {
-    const m = view.measures.find(m => t < m.end), id = s => s.octave * 7 + LETTERS.indexOf(s.letter);
-    let now = Score.keyAlter(LETTERS[((step % 7) + 7) % 7], view.key);
-    if (m) for (const n of v.notes) if (n.layer === layer && n.on >= m.start && n.on < t) {
-      const s = Score.spell(n.p, view.key, n.raw[8]);
-      if (id(s) === step) now = s.alter;
-    }
-    return now === alter ? null : alter;
-  }
-
   // The mouse pointer would cover the coming note, so the note stands in for it.
   const hidePointer = on => document.querySelector("main").classList.toggle("aiming", on);
 
@@ -1464,7 +1453,8 @@ const Editor = (() => {
       const stem = to.under ? to.under.svg.querySelector(".abcjs-stem") && stemOf(to.under) : busy ? (place < 0 ? slots.length : place) % 2 ? "down" : "up" : "";
       let x = to.under ? (to.under.left + to.under.right) / 2 : spotOf(at.t, at.e.staff, at.e.measure);
       const own = to.under && lengthOf(to.under.b - to.under.a);
-      let shape = shapeOfNote(at.step + 7 * v.octave, v.clef, own ? own.ticks : ticks, signBefore(v, to.layer, at.step, at.t, to.written), stem || "");
+      const sign = Score.signOf(v, view.measures, view.key, { t: at.t, layer: to.layer, letter: LETTERS[((at.step % 7) + 7) % 7], octave: Math.floor(at.step / 7), alter: to.written });
+      let shape = shapeOfNote(at.step + 7 * v.octave, v.clef, own ? own.ticks : ticks, sign ? to.written : null, stem || "");
       // A second shares the stem, with one head on each side of it.
       const side = stem === "down" ? -1 : 1;
       if (to.under && v === to.v && to.under.notes.some(n => at.step - stepOf(n.p, n.raw[8]) === side)) {
