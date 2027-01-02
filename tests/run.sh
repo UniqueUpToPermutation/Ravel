@@ -80,7 +80,11 @@ JS
   } > "$dir/$2.js"
   (app "$1" "$2") > "$dir/$2.out" 2>&1 & pid=$!
   for i in $(seq "${wait_for:-70}"); do sleep 0.5; kill -0 $pid 2>/dev/null || break; done
-  kill $pid 2>/dev/null && echo "TIMEOUT" >> "$dir/$2.out"
+  if kill $pid 2>/dev/null; then
+    # On CI, tell a slow machine from a check that is stuck.
+    [ -z "${CI:-}" ] || [ -n "$windows" ] || { uptime; ps -Aro %cpu,etime,comm | head -8; } >> "$dir/$2.out"
+    echo "TIMEOUT" >> "$dir/$2.out"
+  fi
   wait $pid 2>/dev/null
 }
 
