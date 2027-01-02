@@ -27,5 +27,6 @@ check("only voices", staves("Violin I.1", "Violin I.2"), "Violin I x2");
 check("the same name twice", staves("Violin 2", "Violin 2"), "Violin 2 x2");
 check("ordinals", staves("1st Violin", "1st Violin 2", "2nd Violin"), "1st Violin x2; 2nd Violin");
 check("winds share", staves("Flute 1", "Flute 2", "Horn 1", "Horn 2", "Horn 3", "Horn 4", "Horn 5"), "Flute 1, 2 x2; Horn 1–4 x4; Horn 5");
+check("with Roman numbers", staves("Horn I", "Horn II", "Flute I", "Flute II", "Flute III"), "Horn I, II x2; Flute I–III x3");
 check("no names, no sharing", staves("Track 1", "Track 1"), "Track 1; Track 1");
 console.log(bad ? bad + " bad" : "all good"); process.exit(bad ? 1 : 0);

@@ -74,6 +74,10 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   ornament ("wedge") to keep room outside divided voices, and `spreadMarks` in `index.html`
   swaps the real marks in and keeps accents off the staff lines. `tests/drivers/spacing.js`
   counts collisions.
+- Note input: `preview` in `editor.js` draws the coming note, under the pointer or, while
+  typing, as a tag on the caret. It and `click` both use `locate` and `landing`, so what is
+  shown is what gets written; keep it that way. Times come from `spotOf`, never from where a
+  rest is drawn, as whole-bar rests stand mid-bar.
 - Settings: key, shortest note, triplets and what's shown belong to the piece, clefs and
   staves to a track. The format (top of `settings.js`) is ours, versioned and the same for
   every host; the script in the host keeps it. Here that is script data on the project and

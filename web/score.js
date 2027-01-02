@@ -697,10 +697,11 @@
     return out;
   }
 
-  // "Horn 1" and "Horn 2" share the name "Horn 1, 2"; "Violin I" and "Violin I.2" are "Violin I".
+  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+  // "Horn 1" and "Horn 2" share the name "Horn 1, 2", and "Horn I" and "Horn II" are "Horn I, II"; "Violin I" and "Violin I.2" are "Violin I".
   function groupName(names) {
     if (names.length < 2) return names[0];
-    const said = names.map(parseName), numbers = [...new Set(said.map(n => n.part))];
+    const said = names.map(parseName), numbers = [...new Set(said.map(n => n.roman ? ROMAN[n.part] || n.part : n.part))];
     if (numbers.length < 2) {
       const main = said.findIndex(n => !n.voice), name = names[Math.max(main, 0)].trim().replace(COPY, "");
       return main < 0 && !ORDINAL.test(name) ? VOICE.exec(name)[1] : name;
