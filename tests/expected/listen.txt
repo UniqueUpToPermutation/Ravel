@@ -4,11 +4,21 @@ Your take in Violin, bar 2 · 1 note to check · an octave above your voice
 yes the host knows nothing of it
 yes it is teal and its bars are marked
 yes one question
-C or C♯? You sang it between the two. C C♯ No note
+C or C♯? You sang it between the two. C, as written Keep C♯ Use B Use No note Use
 answered: 0-1:67 1-2:69 2-3:71 3-4:72 4-5:71 5-5.5:72 5.5-6:72 6-7:74 7-8:71 caret=4 msg=
 Your take in Violin, bar 2 · 5 notes · an octave above your voice
+yes its question is closed
 the answer undone: 0-1:67 1-2:69 2-3:71 3-4:72 4-5:71 5-5.5:72 5.5-6:72 6-7:74 7-8:71 caret=4 msg=
 yes undo stays within the draft
+B, bar 2: B, as written | B♭ | C | No note
+yes another reading is heard
+yes and no longer once one is chosen
+no note: 0-1:67 1-2:69 2-3:71 3-4:72 5-5.5:72 5.5-6:72 6-7:74 7-8:71 caret=4 msg=
+and it is back: 0-1:67 1-2:69 2-3:71 3-4:72 4-5:71 5-5.5:72 5.5-6:72 6-7:74 7-8:71 caret=4 msg=
+yes but not for notes that weren't sung
+yes the line can be dragged
+yes hearing starts there
+yes and stops where it is
 another note can't be changed meanwhile: 0-1:67 1-2:69 2-3:71 3-4:72 4-5:71 5-5.5:72 5.5-6:72 6-7:74 7-8:71 caret=4 msg=Add or discard the notes you recorded first.
 yes Claude waits
 but one of the take can: 0-1:67 1-2:69 2-3:71 3-4:72 4-5:72 5-5.5:72 5.5-6:72 6-7:74 7-8:71 caret=4 msg=

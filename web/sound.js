@@ -3,6 +3,7 @@ const Sound = (() => {
   let context = null, playing = null;
 
   // notes as in editor.js; bpm is quarters a minute. "ended" is called when it is over or stopped.
+  // The answer tells how many ticks have been played.
   function play(notes, bpm, ended = () => {}) {
     stop();
     context = context || new AudioContext();
@@ -30,6 +31,7 @@ const Sound = (() => {
     } };
     feed();
     begin(() => { clearInterval(timer); out.gain.setTargetAtTime(0, context.currentTime, 0.015); setTimeout(() => out.disconnect(), 150); }, (last - context.currentTime) * 1000, () => { clearInterval(timer); ended(); });
+    return { now: () => Math.max(0, context.currentTime - (context.outputLatency || 0) - start) / ticks };
   }
 
   // Plays a recording, given as a Blob. The browser reads it on the way, as half an hour would fill the memory at once.

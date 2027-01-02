@@ -122,6 +122,11 @@ for (const [what, least, ...how] of [["steady", 93, 90, 0.02], ["less steady", 8
   for (let i = 0; i < 14; i++) frames[at + i].pitch = Math.max(frames[at + i].pitch, 68.5 + 0.6 * Math.sin(Math.PI * i / 13) - 0.2);
   const got = Rhythm.write(Pitch.notes(frames), { bpm: 120, key: 0, shortest: 240, frames }).notes;
   check("no note for a swing beyond the next one", text(got.map(n => ({ ...n, off: n.on }))) === text(notes.map(n => ({ ...n, off: n.on }))), text(got));
+  const r = Rhythm.write(Pitch.notes(frames), { bpm: 120, key: 0, frames, offset: 0 }), list = r.notes.map(n => ({ on: n.on, off: n.off, name: n.pitch - 12 * r.octaves, start: n.heard.start, end: n.heard.end }));
+  const joined = [{ ...list[0], off: list[1].off, end: list[1].end }, ...list.slice(2)], other = r.others(joined, 0)[0];
+  check("two notes written as one: the likeliest other reading is the two", other.kind === "split" && String(other.notes.map(n => [n.on, n.name])) === String(list.slice(0, 2).map(n => [n.on, n.name])), JSON.stringify(other));
+  const wrong = list.map((n, k) => k === 2 ? { ...n, name: n.name + 1 } : n), better = r.others(wrong, 2)[0];
+  check("a wrong name: the likeliest other reading is the right one", better.kind === "name" && better.notes[0].name === list[2].name && better.cost < 0, JSON.stringify(better));
   const while_ = Array.from({ length: 12 }, () => frames).flat(), began = Date.now(), all = Rhythm.write(Pitch.notes(while_.concat(while_, while_, while_, while_, while_, while_, while_)), { bpm: 120, key: 0, frames: while_.concat(while_, while_, while_, while_, while_, while_, while_) });
   check("a long take in reasonable time", all.notes.length > 300 && Date.now() - began < 9000, process.env.SLOW ? `${Math.round(while_.length * 8 * 0.016 / 60)} minutes in ${Date.now() - began} ms` : "");
 }

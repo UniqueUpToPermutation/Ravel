@@ -20,7 +20,13 @@ const Listen = (() => {
   let lost = null;  // a recording { mic, ... } that led to no notes, which can still be heard, saved or dropped
 
   const mark = { "-1": "♭", 0: "", 1: "♯", 2: "𝄪", "-2": "𝄫" };
-  const nameOf = pitch => { const s = Score.spell(pitch, view.key, null); return s.letter + mark[s.alter]; };
+  // What was sung in another key than the piece's keeps the names of its own, such as D sharp beside F sharp.
+  function alterOf(pitch, key = take ? take.key : undefined) {
+    if (key === undefined || !view) return null;
+    const own = Score.spell(pitch, key, null).alter;
+    return Math.abs(own) < 2 && own !== Score.spell(pitch, view.key, null).alter ? own : null;
+  }
+  const nameOf = pitch => { const s = Score.spell(pitch, view.key, alterOf(pitch)); return s.letter + mark[s.alter]; };
   const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const measures = end => Score.buildMeasures(meta.meters, end);
   const barAt = t => measures(t + 1).length;
@@ -199,7 +205,9 @@ const Listen = (() => {
     const about = { format: 1, made: mic.made.toISOString(), system: navigator.userAgent, source: r.source, time: mic.time, speed: mic.speed, perSecond: r.perSecond, firstBeat: second(-offset), meters: meta && r.spot ? meta.meters : null, startsAt: r.spot ? r.spot.t : null,
       microphone: { name: mic.name, rate: mic.rate, settings: mic.settings, latency: mic.latency, measured: +lates()[way(mic.name)] || 0, peak: +mic.peak.toFixed(4), gaps: mic.gaps }, late: r.late || 0, octaves: r.octaves || 0, trouble: r.trouble || null,
       beats: r.beats && r.beats.ticks ? { ticks: r.beats.ticks, seconds: r.beats.seconds.map(s => second(s - offset)) } : null,
-      heard: (r.heard || []).map(n => [second(n.start - offset), second(n.end - offset), +n.pitch.toFixed(2), n.sure === undefined ? null : +n.sure.toFixed(2), ...(n.dip === undefined ? [] : [+n.dip.toFixed(1)])]), written: written.map(n => [n[0], n[1], n[2]]) };
+      heard: (r.heard || []).map(n => [second(n.start - offset), second(n.end - offset), +n.pitch.toFixed(2), n.sure === undefined ? null : +n.sure.toFixed(2), ...(n.dip === undefined ? [] : [+n.dip.toFixed(1)])]), written: written.map(n => [n[0], n[1], n[2]]),
+      // What Ravel wrote before the user corrected it, at the same place in the score.
+      guessed: (r.guessed || []).map(([on, off, pitch]) => [on + (r.moved || 0), off + (r.moved || 0), pitch]) };
     const text = new TextEncoder().encode(JSON.stringify(about)), odd = text.length % 2, size = mic.count * 2, head = new DataView(new ArrayBuffer(44)), tail = new DataView(new ArrayBuffer(8));
     const words = (v, at, s) => [...s].forEach((c, k) => v.setUint8(at + k, c.charCodeAt(0)));
     words(head, 0, "RIFF"); head.setUint32(4, 36 + size + 8 + text.length + odd, true); words(head, 8, "WAVEfmt "); head.setUint32(16, 16, true); head.setUint16(20, 1, true); head.setUint16(22, 1, true);
@@ -284,12 +292,12 @@ const Listen = (() => {
     }
     const loose = r.free && !(r.beats && r.beats.ticks), written = loose ? { notes: [], late: 0, octaves: 0 } : Rhythm.write(list, options(r, list));
     if (!(loose ? list : written.notes).length) return false;
-    // What was sung in another key than the piece's keeps the names of its own, such as D sharp beside F sharp.
-    if (written.key !== undefined && view) for (const n of written.notes) { const own = Score.spell(n.pitch, written.key, null).alter; if (Math.abs(own) < 2 && own !== Score.spell(n.pitch, view.key, null).alter) n.alter = own; }
+    for (const n of written.notes) n.alter = alterOf(n.pitch, written.key);
     const laid = !loose && r.spot && written.notes.length <= LAID;
-    now = null; mode = laid ? "checking" : "waiting"; Editor.room = 0; trace();
+    hush(); now = null; mode = laid ? "checking" : "waiting"; Editor.room = 0; trace();
     // The notes keep their seconds, and the sound its rate, for as long as the take is there.
-    take = { spot: r.spot, source: r.source || "voice", free: !!r.free, bpm: r.bpm || null, beats: loose ? null : r.beats && r.beats.ticks ? r.beats : null, raw: laid || loose ? null : written.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, n.alter ?? null, null]), notes: list, heard: r.heard || list, mic: r.mic || null, sound, rate, curve, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves,
+    take = { spot: r.spot, source: r.source || "voice", free: !!r.free, bpm: r.bpm || null, beats: loose ? null : r.beats && r.beats.ticks ? r.beats : null, raw: laid || loose ? null : written.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, n.alter ?? null, null]), notes: list, heard: r.heard || list, mic: r.mic || null, sound, rate, curve, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves, key: written.key, at: null, moved: 0,
+      others: written.others || null, spans: new Map(written.notes.filter(n => n.heard).map(n => [[n.on, n.off, n.pitch].join(), n.heard])), guessed: written.notes.map(n => [n.on, n.off, n.pitch]),
       doubts: new Map(written.notes.filter(n => n.other !== null).map(n => [n.on + "|" + n.pitch, n])) };
     if (!laid) { if (Editor.drafting) Editor.endDraft(false); render(); show(); warn(take.mic); return true; }
     Editor.layDraft(take.spot, written.notes);
@@ -348,6 +356,7 @@ const Listen = (() => {
       box.append(words("sign", ""), what, ...(take.free ? [pace] : []), ...(take.free && take.sound ? [button(take.bpm ? "Tap the beats" : "Tap again", tapTake, "outlined", "If the rhythm is wrong, hear your take and tap along")] : []), ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), ...(take.mic ? [saver(take, written)] : []), button(playing === "notes" ? "Stop" : "Hear notes", () => hear("notes")), shift,
         button("Again", again), button("Discard", discard), idea, add);
     }
+    if (take && (mode === "checking" || mode === "waiting" && take.sound) && span()) { box.prepend(ribbon); drawTape(); }
     if (!box.hidden) document.documentElement.style.setProperty("--take", box.offsetHeight + "px"); // it can have two rows, and messages stand above it
   }
 
@@ -413,59 +422,237 @@ const Listen = (() => {
     if (mode !== "checking") return;
     if (!Editor.drafting) { dropTake(); mode = ""; return show(); } // another project was opened
     const over = el("overlay");
-    for (const { raw, x, top, bottom } of Editor.draftSpots()) {
+    for (const { raw, x, top } of Editor.draftSpots()) {
       const doubt = take.doubts.get(raw[0] + "|" + raw[2]);
       if (!doubt) continue;
-      const b = button("?", () => ask(b, raw, doubt, bottom - top + 24), "ask", "Check this note");
+      const b = button("?", () => ask(raw), "ask", "Check this note");
       b.setAttribute("aria-label", `Check ${nameOf(raw[2])}`);
       for (const type of ["mousedown", "mouseup", "click"]) b.addEventListener(type, e => e.stopPropagation());
       Object.assign(b.style, { left: x - 9 + "px", top: top - 24 + "px" });
       over.append(b);
     }
+    if (asked && !Editor.drafted().some(n => String(n) === String(asked))) closeAsk();
     show();
   }
 
-  function ask(by, raw, doubt, below) {
-    const box = el("doubt"), title = document.createElement("h3"), row = document.createElement("div"), p = document.createElement("p"), key = raw[0] + "|" + raw[2];
-    const settle = pitch => { box.hidePopover(); take.doubts.delete(key); Editor.redraft(raw, pitch); marks(); };
-    title.textContent = `${nameOf(raw[2])} or ${nameOf(doubt.other)}?`;
-    p.textContent = "You sang it between the two.";
-    row.append(button(nameOf(raw[2]), () => settle(raw[2]), "main"), button(nameOf(doubt.other), () => settle(doubt.other)), button("No note", () => settle(null)));
-    box.replaceChildren(title, p, row);
-    box.showPopover();
-    const r = by.getBoundingClientRect(), b = box.getBoundingClientRect();
-    Object.assign(box.style, { left: Math.max(8, Math.min(innerWidth - b.width - 8, r.left + r.width / 2 - b.width / 2)) + "px", top: Math.min(innerHeight - b.height - 8, r.top + below + 14) + "px" });
+  // ---- Other readings of a note ----
+
+  const LENGTHS = { 480: "an 8th", 240: "a 16th", 960: "a quarter" };
+  // What the note may have been instead: [{ raws, notes: [{ on, off, pitch }], text }], the likeliest first. raws are the notes it replaces.
+  function readings(raw) {
+    const list = Editor.drafted(), k = list.findIndex(n => String(n) === String(raw)), by = 12 * take.octaves, out = [];
+    if (k < 0) return out;
+    const plain = pitch => ({ raws: [raw], notes: [{ on: raw[0], off: raw[1], pitch }], text: nameOf(pitch) });
+    if (take.others && take.curve && !list.some((n, j) => j && n[0] < list[j - 1][1])) {
+      const m = take.moved, now = list.map(n => { const on = n[0] - m, off = n[1] - m, h = take.spans.get([on, off, n[2]].join()); return { on, off, name: n[2] - by, ...(h && { start: h.start, end: h.end }) }; });
+      for (const o of take.others(now, k)) {
+        if (o.cost > (o.kind === "name" ? 12 : 9) || out.length > 5) continue;
+        const notes = o.notes.map(n => ({ on: n.on + m, off: n.off + m, pitch: n.name + by })), raws = list.slice(o.from, o.from + o.count), names = notes.map(n => nameOf(n.pitch));
+        if (notes[0].on < take.spot.t + m) continue;
+        const on = notes[notes.length - 1].on - raw[0], far = LENGTHS[Math.abs(on)];
+        const text = o.kind === "name" ? names[0] : o.kind === "split" ? `Two notes, ${names.join(" and ")}` : o.kind === "join" ? `One ${names[0]} with the note ${o.from < k ? "before" : "after"}` : far ? `${far[0].toUpperCase() + far.slice(1)} ${on < 0 ? "earlier" : "later"}` : on < 0 ? "A little earlier" : "A little later";
+        out.push({ raws, notes, text, kind: o.kind });
+      }
+    }
+    const doubt = take.doubts.get(raw[0] + "|" + raw[2]), has = p => out.some(o => o.kind === "name" && o.notes[0].pitch === p);
+    // A piano is rarely heard a semitone off, but at times an octave.
+    for (const p of [...(take.source === "piano" ? [raw[2] - 12, raw[2] + 12] : []), raw[2] - 1, raw[2] + 1]) if (!has(p)) out.push({ ...plain(p), kind: "name", text: Math.abs(p - raw[2]) === 12 ? `${nameOf(p)}, an octave ${p < raw[2] ? "lower" : "higher"}` : nameOf(p) });
+    if (doubt) out.sort((a, b) => (b.kind === "name" && b.notes[0].pitch === doubt.other) - (a.kind === "name" && a.notes[0].pitch === doubt.other));
+    return [...out, { raws: [raw], notes: [], text: "No note", kind: "none" }];
   }
+
+  let asked = null; // the note whose readings are open
+  function closeAsk() { asked = null; if (el("doubt").matches(":popover-open")) el("doubt").hidePopover(); }
+  // A note of the take was clicked.
+  function look(raw) { if (mode === "checking" && Editor.drafted().some(n => String(n) === String(raw))) ask(raw); }
+  function ask(raw) {
+    const box = el("doubt"), spot = Editor.draftSpots().find(s => String(s.raw) === String(raw)), key = raw[0] + "|" + raw[2], doubt = take.doubts.get(key);
+    if (!spot) return;
+    const title = document.createElement("h3"), p = document.createElement("p"), list = document.createElement("ul"), perSecond = take.perSecond;
+    const reach = (from, to) => ({ from: Math.max(span().from, from - 1.1 * perSecond), to: Math.min(span().to, to + 0.9 * perSecond) }), around = reach(raw[0], raw[1]);
+    const row = (text, name, what, notes, where, use) => {
+      const li = document.createElement("li"), play = document.createElement("button"), id = "ask " + text;
+      play.type = "button"; play.className = "play"; play.dataset.id = id; play.textContent = text; play.title = name; play.setAttribute("aria-label", name);
+      play.onclick = () => { if (playing === id) hush(); else perform(id, what, where, notes); light(); };
+      li.append(play); if (use) li.append(use);
+      list.append(li);
+    };
+    title.textContent = doubt ? `${nameOf(raw[2])} or ${nameOf(doubt.other)}?` : `${nameOf(raw[2])}, bar ${barAt(raw[0])}`;
+    p.textContent = doubt ? "You sang it between the two." : "Hear what else it may have been.";
+    if (take.sound) row(by(take.source, "Your voice", "Your piano"), "Hear your recording here", "voice", null, around);
+    row(`${nameOf(raw[2])}, as written`, `Hear ${nameOf(raw[2])}, as it is written`, "notes", Editor.drafted(), around, doubt && button("Keep", () => { take.doubts.delete(key); hush(); closeAsk(); marks(); }, "outlined", "It is right"));
+    for (const r of readings(raw)) {
+      const gone = r.raws.map(String), notes = [...Editor.drafted().filter(n => !gone.includes(String(n))), ...r.notes.map(n => [n.on, n.off, n.pitch, ...raw.slice(3)])];
+      const use = button("Use", () => { hush(); closeAsk(); Editor.redraft(r.raws, r.notes.map(n => ({ ...n, alter: alterOf(n.pitch) }))); }, "outlined", `Write this instead`);
+      use.setAttribute("aria-label", `Use ${r.text}`);
+      row(r.text, `Hear: ${r.text}`, "notes", notes, reach(Math.min(raw[0], ...r.raws.map(n => n[0])), Math.max(raw[1], ...r.raws.map(n => n[1]))), use);
+    }
+    box.replaceChildren(title, p, list);
+    if (!box.matches(":popover-open")) box.showPopover();
+    asked = raw;
+    const o = el("stage").getBoundingClientRect(), b = box.getBoundingClientRect(), x = o.left + spot.x, low = o.top + spot.bottom + 16, high = o.top + spot.top - 30 - b.height;
+    // Beside the note if it fits neither below nor above it.
+    const fits = low + b.height < innerHeight - 8 ? low : high > 8 ? high : null;
+    Object.assign(box.style, { left: Math.max(8, Math.min(innerWidth - b.width - 8, fits === null ? (x + 26 + b.width < innerWidth ? x + 26 : x - 26 - b.width) : x - b.width / 2)) + "px", top: Math.max(8, fits ?? innerHeight - b.height - 8) + "px" });
+    light();
+  }
+  // Shows which of them is heard.
+  function light() { for (const b of el("doubt").querySelectorAll(".play")) b.setAttribute("aria-pressed", String(b.dataset.id === playing)); }
 
   function nudge(dir) {
     const ticks = dir * 480, moved = [...take.doubts.values()].map(n => [n.on + ticks + "|" + n.pitch, { ...n, on: n.on + ticks }]), old = take.doubts;
-    take.doubts = new Map(moved);
-    if (Editor.shiftDraft(ticks)) { if (take.beats) take.beats.ticks = take.beats.ticks.map(t => t + ticks); else take.offset += ticks / take.perSecond; }
+    hush(); take.doubts = new Map(moved);
+    if (Editor.shiftDraft(ticks)) { take.moved += ticks; if (take.at !== null) take.at += ticks; if (take.beats) take.beats.ticks = take.beats.ticks.map(t => t + ticks); else take.offset += ticks / take.perSecond; }
     else { take.doubts = old; Editor.message("The take already starts at the beginning of the score."); }
     marks();
   }
 
-  let quiet = null;
-  function hush() { if (quiet) quiet(); quiet = null; playing = null; }
+  // ---- Hearing the take ----
+
+  // A take has one place, take.at, for its notes and its recording alike, so that one can be compared with the other. On the
+  // score it is in ticks, and in seconds of the recording while it waits for beats. Null is the beginning.
+  function span() {
+    if (mode !== "checking") {
+      const first = take.notes.reduce((a, n) => Math.min(a, n.start), Infinity) - take.offset, last = take.notes.reduce((a, n) => Math.max(a, n.end), 0) - take.offset;
+      return { from: Math.max(0, first - 0.2), to: last + 0.3 };
+    }
+    const notes = Editor.drafted();
+    return notes.length ? { from: notes[0][0] - 0.2 * take.perSecond, to: notes.reduce((a, n) => Math.max(a, n[1]), 0) + 0.2 * take.perSecond } : null;
+  }
+  // Seconds of the recording at a place, and back.
+  function along(a, b, x) {
+    let k = a.findIndex(v => v > x);
+    k = Math.max(1, k < 0 ? a.length - 1 : k);
+    return b[k - 1] + (x - a[k - 1]) * (b[k] - b[k - 1]) / (a[k] - a[k - 1]);
+  }
+  const secondsAt = at => mode !== "checking" ? at : (take.beats ? along(take.beats.ticks, take.beats.seconds, at) : (at - take.spot.t) / take.perSecond) + take.late - take.offset;
+  const placeAt = s => mode !== "checking" ? s : take.beats ? along(take.beats.seconds, take.beats.ticks, s + take.offset - take.late) : take.spot.t + (s + take.offset - take.late) * take.perSecond;
+  const here = () => { const { from, to } = span(); return Math.max(from, Math.min(to, take.at ?? from)); };
+
+  let quiet = null, clockOf = null, source = "notes"; // source: what was heard last, which is also what scrubbing sounds like
+  function hush() {
+    if (quiet) { if (clockOf && take) take.at = clockOf(); quiet(); }
+    quiet = clockOf = playing = null; trace(); light();
+  }
+  // Plays the notes or the recording ("what") between two places. id is what "playing" says meanwhile.
+  function perform(id, what, { from, to }, notes = Editor.drafted()) {
+    hush();
+    const done = () => { quiet = clockOf = null; playing = null; take.at = id === what ? null : from; trace(); light(); show(); };
+    if (what === "voice") {
+      const player = playBack(take, Math.max(0, secondsAt(from)), done);
+      quiet = player.stop; clockOf = () => Math.max(from, placeAt(player.now()));
+    } else {
+      let mine = true;
+      const part = notes.filter(n => n[1] > from + 1 && n[0] < to).map(n => [Math.max(0, n[0] - from), Math.min(n[1], to) - from, ...n.slice(2)]);
+      const player = Sound.play(part, take.perSecond / 16, () => { if (mine) { mine = false; done(); } });
+      quiet = () => { if (mine) { mine = false; Sound.stop(); } }; clockOf = () => from + player.now();
+    }
+    playing = id; source = what; show();
+    const mine = quiet, follow = () => {
+      if (quiet !== mine) return;
+      take.at = clockOf();
+      if (take.at >= to) { mine(); return done(); }
+      point(true); requestAnimationFrame(follow);
+    };
+    follow();
+  }
   function hear(what) {
     const was = playing;
-    hush();
-    if (was === what) return show();
-    context = context || new AudioContext();
-    if (what === "voice") {
-      if (lost) { quiet = playBack({ blob: wav(lost, []) }, 0, () => { hush(); show(); }).stop; playing = what; return show(); }
-      const first = Math.max(0, Math.min(...take.notes.slice(0, 20).map(n => n.start)) - take.offset - 0.2), player = playBack(take, first, () => { hush(); show(); });
-      quiet = player.stop;
-    } else {
-      const notes = Editor.drafted();
-      if (!notes.length) return;
-      const from = Math.min(...notes.map(n => n[0]));
-      let mine = true;
-      Sound.play(notes.map(n => [n[0] - from, n[1] - from, ...n.slice(2)]), take.perSecond / 16, () => { if (mine) { mine = false; quiet = null; playing = null; show(); } });
-      quiet = () => { if (mine) { mine = false; Sound.stop(); } };
+    if (lost) {
+      hush();
+      if (was !== what) { context = context || new AudioContext(); quiet = playBack({ blob: wav(lost, []) }, 0, () => { hush(); show(); }).stop; playing = what; }
+      return show();
     }
-    playing = what;
-    show();
+    hush();
+    if (was === what || !span()) return show();
+    const { to } = span(), from = here();
+    perform(what, what, { from: from > to - 0.3 * (mode === "checking" ? take.perSecond : 1) ? span().from : from, to });
+  }
+
+  // The strip over the buttons: the sound, the notes, and a line that can be dragged to hear any place.
+  const ribbon = document.createElement("div"), paper = document.createElement("canvas"), needle = document.createElement("i");
+  ribbon.id = "tape"; ribbon.tabIndex = 0; ribbon.title = "Drag to hear any place of your take"; ribbon.append(paper, needle);
+  ribbon.setAttribute("role", "slider"); ribbon.setAttribute("aria-label", "Place in your take");
+  const PEAK = 0.01; // seconds for each value
+  function peaks() {
+    if (take.peaks || !take.sound) return take.peaks || null;
+    const size = Math.round(take.rate * PEAK), out = new Float32Array(Math.ceil(take.sound.length / size));
+    let top = 1e-4;
+    for (let i = 0; i < take.sound.length; i++) { const k = i / size | 0, v = Math.abs(take.sound[i]); if (v > out[k]) out[k] = v; if (v > top) top = v; }
+    return take.peaks = out.map(v => Math.sqrt(v / top));
+  }
+  function drawTape() {
+    const w = ribbon.clientWidth, h = ribbon.clientHeight, dots = devicePixelRatio || 1, { from, to } = span(), g = paper.getContext("2d"), style = getComputedStyle(ribbon), loud = peaks();
+    paper.width = w * dots; paper.height = h * dots; g.scale(dots, dots); g.fillStyle = style.color;
+    if (loud) {
+      g.globalAlpha = 0.25;
+      let last = Math.floor(secondsAt(from) / PEAK);
+      for (let x = 0; x < w; x++) {
+        const k = Math.max(last + 1, Math.floor(secondsAt(from + (x + 1) / w * (to - from)) / PEAK));
+        let top = 0;
+        for (let j = Math.max(0, last); j < k && j < loud.length; j++) top = Math.max(top, loud[j]);
+        g.fillRect(x, h / 2 - top * h * 0.46, 1, Math.max(0.5, top * h * 0.92)); last = k - 1;
+      }
+    }
+    const notes = mode === "checking" ? Editor.drafted() : take.notes.map(n => [n.start - take.offset, n.end - take.offset, n.pitch]);
+    const low = notes.reduce((a, n) => Math.min(a, n[2]), 127), high = Math.max(low + 7, notes.reduce((a, n) => Math.max(a, n[2]), 0)), x = t => (t - from) / (to - from) * w;
+    g.globalAlpha = 1;
+    for (const [on, off, pitch] of notes) { g.beginPath(); g.roundRect(x(on), h - 8 - (pitch - low) / (high - low) * (h - 15), Math.max(2, x(off) - x(on) - 1), 4, 2); g.fill(); }
+    point();
+  }
+  // Shows the place on the strip, and while it is heard, on the score.
+  function point(onScore = false) {
+    const { from, to } = span(), at = here(), checking = mode === "checking";
+    needle.style.left = (at - from) / (to - from) * 100 + "%";
+    ribbon.setAttribute("aria-valuemin", Math.round(from)); ribbon.setAttribute("aria-valuemax", Math.round(to)); ribbon.setAttribute("aria-valuenow", Math.round(at)); ribbon.setAttribute("aria-valuetext", checking ? "Bar " + barAt(Math.max(0, at)) : clockText(at));
+    if (!checking || !onScore) return;
+    const p = Editor.pointAt(take.spot.voice, Math.max(0, at), 60);
+    let svg = el("trace");
+    if (!p) return svg && svg.remove();
+    if (!svg) { svg = document.createElementNS(SVG, "svg"); svg.id = "trace"; el("stage").append(svg); }
+    svg.replaceChildren();
+    const { top, bottom } = p.staff, gap = (bottom - top) / 4, line = draw(svg, "line", { class: "now", x1: p.x, x2: p.x, y1: top - gap * 1.5, y2: bottom + gap * 1.5 });
+    if (!asked && p.x !== take.seen && !document.body.matches(".zooming")) { take.seen = p.x; Editor.reveal(line); }
+  }
+  // Going to a place by hand sounds what is there: the notes that begin to sound, or a moment of the recording.
+  let held = null, grain = 0;
+  function scrub(at) {
+    const { from, to } = span(), voice = mode !== "checking" || source === "voice" && take.sound;
+    take.at = Math.max(from, Math.min(to, at)); point(true);
+    if (voice) {
+      if (!take.sound || performance.now() - grain < 70) return;
+      grain = performance.now(); snippet(secondsAt(take.at));
+    } else {
+      const on = Editor.drafted().filter(n => n[0] <= take.at && take.at < n[1]), key = String(on);
+      if (key !== held.key) { held.key = key; if (on.length) Sound.tap(on.map(n => n[2])); }
+    }
+  }
+  function snippet(from) {
+    context = context || new AudioContext(); context.resume();
+    const size = Math.round(0.16 * take.rate), a = Math.max(0, Math.min(take.sound.length - size, Math.round((from - 0.04) * take.rate)));
+    if (take.sound.length < size) return;
+    const buffer = context.createBuffer(1, size, take.rate), play = context.createBufferSource(), gain = context.createGain(), t = context.currentTime;
+    buffer.copyToChannel(take.sound.subarray(a, a + size), 0); play.buffer = buffer; play.connect(gain).connect(Devices.out(context));
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + 0.05); gain.gain.setValueAtTime(1, t + 0.1); gain.gain.linearRampToValueAtTime(0, t + 0.16);
+    play.onended = () => gain.disconnect(); play.start();
+  }
+  {
+    const placed = e => { const r = ribbon.getBoundingClientRect(), { from, to } = span(); return from + (e.clientX - r.left) / r.width * (to - from); };
+    ribbon.addEventListener("pointerdown", e => {
+      if (e.button) return;
+      e.preventDefault(); closeAsk();
+      held = { resume: playing === "notes" || playing === "voice" ? playing : null }; hush(); show();
+      ribbon.setPointerCapture(e.pointerId); scrub(placed(e));
+    });
+    ribbon.addEventListener("pointermove", e => { if (held && take) scrub(placed(e)); });
+    for (const type of ["pointerup", "pointercancel"]) ribbon.addEventListener(type, () => { if (!held) return; const { resume } = held; held = null; trace(); if (resume && take) hear(resume); });
+    ribbon.addEventListener("keydown", e => {
+      const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key], { from, to } = span();
+      if (!dir && e.key !== "Home" && e.key !== "End") return;
+      e.preventDefault(); e.stopPropagation(); hush(); show(); ribbon.focus();
+      held = {}; grain = 0; scrub(!dir ? e.key === "Home" ? from : to : here() + dir * (mode === "checking" ? 480 : 0.5)); held = null; trace();
+    });
+    el("doubt").addEventListener("toggle", e => { if (e.newState === "closed") { asked = null; if (playing && playing.startsWith("ask ")) { hush(); show(); } } });
   }
 
   // Plays a recording, { sound, rate } or { blob }, from a second on. "now" says where it is.
@@ -614,7 +801,7 @@ const Listen = (() => {
     relay(mine, found);
   }
 
-  function dropTake() { hush(); take = null; if (el("doubt").matches(":popover-open")) el("doubt").hidePopover(); }
+  function dropTake() { hush(); take = null; closeAsk(); }
   function leave(add) { dropTake(); mode = ""; Editor.endDraft(add); show(); }
   const keep = () => leave(true);
   const written = () => take.raw || (Editor.drafting ? Editor.drafted() : []); // none as long as a free take has no beats
@@ -670,5 +857,5 @@ const Listen = (() => {
   fits();
   el("delay").onclick = () => { el("delay").blur(); measure(); };
 
-  return { toggle, start, stop, check, tapBeats, onBeats, learnBeats, otherSpeed, heard: msg => hears && hears(msg), measure, trouble: e => TROUBLE[e.name] || "Ravel couldn't start the microphone. Check that one is connected, then try again.", source: null, get mode() { return mode; }, get take() { return take; } };
+  return { look, toggle, start, stop, check, tapBeats, onBeats, learnBeats, otherSpeed, heard: msg => hears && hears(msg), measure, trouble: e => TROUBLE[e.name] || "Ravel couldn't start the microphone. Check that one is connected, then try again.", source: null, get mode() { return mode; }, get playing() { return playing; }, get take() { return take; } };
 })();

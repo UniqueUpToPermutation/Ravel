@@ -18,10 +18,21 @@ addEventListener("load", async () => {
   check("it is teal and its bars are marked", document.querySelectorAll("#paper .drafted").length > 4 && document.querySelector("#overlay .draft"));
   check("one question", document.querySelectorAll("#overlay .ask").length === 1);
   document.querySelector("#overlay .ask").click(); log($("doubt").innerText.replace(/\s+/g, " ").trim());
-  press("C"); show("answered"); log(bar());
+  press("Keep"); show("answered"); log(bar()); check("its question is closed", !$("doubt").matches(":popover-open"));
   key("z", { metaKey: true }); show("the answer undone");
   key("z", { metaKey: true }); check("undo stays within the draft", Editor.drafting);
 
+  // Any other note can be something else too, and each answer is one step to undo.
+  const readings = () => [...document.querySelectorAll("#doubt .play")].map(b => b.textContent).join(" | ");
+  Listen.look(Editor.drafted()[0]); log($("doubt").querySelector("h3").textContent + ": " + readings());
+  [...document.querySelectorAll("#doubt .play")][1].click(); await sleep(150); check("another reading is heard", Listen.playing === "ask " + document.querySelectorAll("#doubt .play")[1].textContent && Sound.on);
+  press("Use No note"); check("and no longer once one is chosen", !Listen.playing && !Sound.on); show("no note"); key("z", { metaKey: true }); show("and it is back");
+  Listen.look(tracks[0].find(n => !Editor.drafted().includes(n))); check("but not for notes that weren't sung", !$("doubt").matches(":popover-open"));
+  // The place in the take: it stays where it was stopped, and the line can be moved.
+  const at = () => +$("tape").getAttribute("aria-valuenow"), slide = (type, part) => { const r = $("tape").getBoundingClientRect(); $("tape").dispatchEvent(new PointerEvent(type, { clientX: r.left + r.width * part, clientY: r.top + 9, pointerId: 1, bubbles: true })); };
+  $("tape").setPointerCapture = () => {};
+  const begin = at(); slide("pointerdown", 0.25); slide("pointermove", 0.5); const half = at(); slide("pointerup", 0.5); check("the line can be dragged", half > begin + 1000 && at() === half && document.querySelectorAll("#trace").length === 0);
+  press("Hear notes"); await sleep(300); check("hearing starts there", Listen.playing === "notes" && at() >= half); press("Stop"); const stopped = at(); check("and stops where it is", !Listen.playing && stopped > half && stopped < half + 1500);
   S.track = 0; S.sel = [tracks[0][0]]; key("ArrowUp"); show("another note can't be changed meanwhile");
   check("Claude waits", !!(await Editor.propose("test", () => [])).problem);
   S.sel = [Editor.drafted()[0]]; S.track = 0; key("ArrowUp"); show("but one of the take can");

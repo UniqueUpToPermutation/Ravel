@@ -295,31 +295,50 @@ const Rhythm = (() => {
   const SUNG = { START: 5, NAMED: 0.35, ABROAD: 3, SINK: 0.3, FREE: 5, HANGING: 3, HEAVY: 3, CAP: 2, STEP: 0.1 };
   const FRAME = 0.016, BRIEF = 20000; // frames; a longer take gets one look
   const naming = (x, p, key) => ((x - p) / SUNG.NAMED) ** 2 / 2 + (key === null ? 0 : foreign(((p - key * 7) % 12 + 12) % 12) * SUNG.ABROAD);
+  // What the frames say by themselves: "every" is what frame t costs in any note, "sink" how much softer the voice gets around it, in decibels.
+  function listening(frames) {
+    const n = frames.length, level = k => frames[k < 0 ? 0 : k >= n ? n - 1 : k].level;
+    return {
+      every(t) {
+        const c = Math.max(0.01, Math.min(0.99, frames[t].sure));
+        let left = -200, right = -200;
+        for (let j = 0; j < 5; j++) { left = Math.max(left, level(t - j)); right = Math.max(right, level(t + j)); }
+        return -Math.log(c / (1 - c)) + Math.max(0, Math.min(left, right) - level(t) - 3.0103);
+      },
+      sink(t) {
+        let before = -200, after = -200, least = 200;
+        for (let j = 1; j <= 8; j++) { before = Math.max(before, level(t - 1 - j)); after = Math.max(after, level(t + j)); }
+        for (let j = -4; j <= 5; j++) least = Math.min(least, level(t + j));
+        return Math.max(0, Math.min(before, after) - least);
+      }
+    };
+  }
+  const sinking = d => SUNG.SINK * Math.max(0, Math.min(15, d) - SUNG.FREE);
+  // What it costs to begin at a place "p" from "places", if the note before began at "on".
+  function beginning(p, tick, rate, blur, on) {
+    const C = SUNG, z = ((tick - p.t) / (blur * rate)) ** 2, part = (p.t % QUARTER + QUARTER) % QUARTER;
+    // As in "onsets": a beat is divided in two or in three, and once it is, more of the same is no surprise.
+    const mate = !p.plain && on > p.t - part && on < p.t, mixed = mate && (on % 320 === 0) !== p.third, alike = mate && !mixed && p.fine && on % 480 !== 0;
+    return p.cost - z / 2 + (mixed ? 8 : alike ? -1.5 : 0) + (C.HEAVY + 1) / 2 * Math.log(1 + z / C.HEAVY) + (part && part !== 480 && !(on >= p.t - part && on < p.t) ? C.HANGING : 0);
+  }
   // frames as from pitch.js, the first one at "offset" seconds. drift(seconds) is how far off the voice is. Returns { notes: [{ on, name, heard }], cost }.
   function decode(frames, offset, time, limits, key, drift) {
     const n = frames.length, voiced = Float64Array.from(frames.filter(f => f.sure > 0.5), f => f.pitch).sort(), C = SUNG;
     if (!voiced.length) return { notes: [], cost: 0 };
     const low = voiced[Math.floor(voiced.length * 0.01)] - 1, many = Math.ceil((voiced[Math.floor(voiced.length * 0.99)] + 1 - low) / C.STEP) + 1;
-    const level = k => frames[k < 0 ? 0 : k >= n ? n - 1 : k].level, pitches = Float64Array.from({ length: many }, (_, j) => low + j * C.STEP);
+    const { every, sink } = listening(frames), pitches = Float64Array.from({ length: many }, (_, j) => low + j * C.STEP);
     const costs = new Float64Array(many).fill(Infinity), starts = new Int32Array(many), named = new Int16Array(many);
     const ticks = new Float64Array(n), names = new Int16Array(n + 1), sung = new Int32Array(n + 1), begun = new Int32Array(n + 1).fill(-1), last = new Int32Array(n); // last: where the best path before a start ends
     let best = 0, end = 0, on = -Infinity;
     for (let t = 0; t < n; t++) {
       const { pitch, sure } = frames[t], c = Math.max(0.01, Math.min(0.99, sure)), seconds = offset + t * FRAME, tick = time.tick(seconds), rate = time.perSecond(seconds);
-      let left = -200, right = -200, before = -200, after = -200, least = 200;
-      for (let j = 0; j < 5; j++) { left = Math.max(left, level(t - j)); right = Math.max(right, level(t + j)); }
-      for (let j = 1; j <= 8; j++) { before = Math.max(before, level(t - 1 - j)); after = Math.max(after, level(t + j)); }
-      for (let j = -4; j <= 5; j++) least = Math.min(least, level(t + j));
-      const every = -Math.log(c / (1 - c)) + Math.max(0, Math.min(left, right) - level(t) - 3.0103);
+      const all = every(t);
       let place = null, price = Infinity;
       if (c > 0.3) for (const p of places(tick, rate, limits)) if (p.t > on) {
-        const z = ((tick - p.t) / (limits.blur * rate)) ** 2, part = (p.t % QUARTER + QUARTER) % QUARTER;
-        // As in "onsets": a beat is divided in two or in three, and once it is, more of the same is no surprise.
-        const mate = !p.plain && on > p.t - part && on < p.t, mixed = mate && (on % 320 === 0) !== p.third, alike = mate && !mixed && p.fine && on % 480 !== 0;
-        const cost = p.cost - z / 2 + (mixed ? 8 : alike ? -1.5 : 0) + (C.HEAVY + 1) / 2 * Math.log(1 + z / C.HEAVY) + (part && part !== 480 && !(on >= p.t - part && on < p.t) ? C.HANGING : 0);
+        const cost = beginning(p, tick, rate, limits.blur, on);
         if (cost < price) { price = cost; place = p; }
       }
-      const enter = place ? best + C.START + price - C.SINK * Math.max(0, Math.min(15, Math.min(before, after) - least) - C.FREE) : Infinity, off = drift(seconds);
+      const enter = place ? best + C.START + price - sinking(sink(t)) : Infinity, off = drift(seconds);
       if (place) ticks[t] = place.t;
       last[t] = end;
       let lowest = 0;
@@ -330,7 +349,7 @@ const Rhythm = (() => {
           for (let p = Math.floor(x) - 1; p <= Math.floor(x) + 2; p++) { const cost = naming(x, p, key); if (cost < far) { far = cost; name = p; } }
           if (enter + far < costs[j]) { costs[j] = enter + far; starts[j] = t; named[j] = name; }
         }
-        costs[j] += every + sure * Math.min(C.CAP, Math.abs(pitches[j] - pitch));
+        costs[j] += all + sure * Math.min(C.CAP, Math.abs(pitches[j] - pitch));
         if (costs[j] < costs[lowest]) lowest = j;
       }
       if (costs[lowest] < best) { best = costs[lowest]; end = t + 1; on = ticks[starts[lowest]]; begun[end] = starts[lowest]; names[end] = named[lowest]; sung[end] = lowest; }
@@ -338,10 +357,7 @@ const Rhythm = (() => {
     const notes = [];
     for (let e = end; e > 0 && begun[e] >= 0; e = last[begun[e]]) {
       const a = begun[e], own = frames.slice(a, e);
-      let before = -200, after = -200, least = 200;
-      for (let j = 1; j <= 8; j++) { before = Math.max(before, level(a - 1 - j)); after = Math.max(after, level(a + j)); }
-      for (let j = -4; j <= 5; j++) least = Math.min(least, level(a + j));
-      notes.push({ on: ticks[a], name: names[e], heard: { start: offset + a * FRAME, end: offset + e * FRAME, pitch: pitches[sung[e]], sure: own.reduce((s, f) => s + f.sure, 0) / own.length, dip: Math.max(0, Math.min(before, after) - least) } });
+      notes.push({ on: ticks[a], name: names[e], heard: { start: offset + a * FRAME, end: offset + e * FRAME, pitch: pitches[sung[e]], sure: own.reduce((s, f) => s + f.sure, 0) / own.length, dip: sink(a) } });
     }
     notes.reverse();
     // The same note sung a little higher or lower goes on, unless the voice began again.
@@ -369,10 +385,62 @@ const Rhythm = (() => {
     let best = null;
     for (const w of grids(limits)) if (brief || w.shortest === grid) for (const blur of brief ? [0.02, 0.03, 0.045, 0.065, 0.09] : [0.045]) {
       const r = decode(frames, offset, time, { ...limits, ...w, blur }, key, drift), cost = r.cost + w.price + r.notes.length * Math.log(blur);
-      if (!best || cost < best.cost) best = { notes: r.notes, cost, grid: w.shortest };
+      if (!best || cost < best.cost) best = { notes: r.notes, cost, grid: w.shortest, limits: { ...limits, ...w, blur } };
     }
     for (const n of best.notes) n.apart = n.heard.pitch - drift((n.heard.start + n.heard.end) / 2);
-    return best;
+    return { ...best, drift };
+  }
+
+  // What else a note may have been, by the same prices. list has the notes as they are now, { on, off, name }, with "start" and "end" in seconds if
+  // they are still as they were heard, and k is the one in question. Each answer replaces "count" notes of the list from "from" on by "notes":
+  // another name ("name"), one note with its neighbor ("join"), two notes ("split") or another place in the bar ("place"). The likeliest come first;
+  // "cost" is how much less likely than now, as the logarithm of the odds.
+  function others(frames, offset, time, { limits, key, drift }, list, k) {
+    const C = SUNG, { every, sink } = listening(frames), n = frames.length, seconds = f => offset + f * FRAME;
+    const when = tick => { let a = offset - 5, b = offset + n * FRAME + 5; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (time.tick(m) < tick) a = m; else b = m; } return a; }; // ticks to seconds
+    const frame = s => Math.max(0, Math.min(n, Math.round((s - offset) / FRAME)));
+    const spans = list.slice(Math.max(0, k - 1), k + 2).map(o => ({ ...o, a: frame(o.start ?? when(o.on)), e: frame(o.end ?? when(o.off)) })), at = k ? 1 : 0, me = spans[at], before = k ? spans[0] : null, next = spans[at + 1] || null;
+    if (!me || me.e - me.a < 2) return [];
+    // The cheapest pitch for frames a to e, for one name or for the best one.
+    const fit = (a, e, name = null) => {
+      let least = null, base = 0;
+      const own = frames.slice(a, e), off = drift(seconds((a + e) / 2)), heard = own.filter(f => f.sure > 0.3).map(f => f.pitch).sort((x, y) => x - y);
+      for (let t = a; t < e; t++) base += every(t);
+      if (!heard.length) return { cost: base + 5, name: name ?? me.name };
+      for (let mu = heard[0]; mu <= heard[heard.length - 1] + C.STEP; mu += C.STEP) {
+        let far = 0;
+        for (const f of own) far += f.sure * Math.min(C.CAP, Math.abs(mu - f.pitch));
+        for (let p = name ?? Math.floor(mu - off) - 1; p <= (name ?? Math.floor(mu - off) + 2); p++) { const cost = base + far + naming(mu - off, p, key); if (!least || cost < least.cost) least = { cost, name: p }; }
+      }
+      return least;
+    };
+    const place = (on, a, last) => { const tick = time.tick(seconds(a)), rate = time.perSecond(seconds(a)), p = places(tick, rate, { ...limits, from: -Infinity }).find(p => p.t === on) || { t: on, cost: ((tick - on) / (limits.blur * rate)) ** 2 / 2 + 3.5, plain: !(on % QUARTER), fine: on % 480 !== 0, third: false }; return beginning(p, tick, rate, limits.blur, last); };
+    const last = before ? before.on : -Infinity, whole = (o, last, name = o.name) => C.START + place(o.on, o.a, last) - sinking(sink(o.a)) + fit(o.a, o.e, name).cost, now = whole(me, last), out = [];
+    for (const name of [-2, -1, 1, 2].map(d => me.name + d)) out.push({ kind: "name", from: k, count: 1, notes: [{ on: me.on, off: me.off, name }], cost: whole(me, last, name) - now });
+    const join = (x, y, from) => {
+      if (y.a - x.e > 6 || y.on - x.off > 0) return; // a rest lies between
+      const one = fit(x.a, y.e), prior = from ? list[from - 1].on : -Infinity;
+      out.push({ kind: "join", from, count: 2, notes: [{ on: x.on, off: y.off, name: one.name }], cost: C.START + place(x.on, x.a, prior) - sinking(sink(x.a)) + one.cost - whole(x, prior) - whole(y, x.on) });
+    };
+    if (before) join(before, me, k - 1);
+    if (next) join(me, next, k);
+    let cut = null;
+    for (let c = me.a + 5; c <= me.e - 5; c += me.e - me.a > 120 ? 2 : 1) {
+      const tick = time.tick(seconds(c)), rate = time.perSecond(seconds(c)), spots = places(tick, rate, limits).filter(p => p.t > me.on && p.t < me.off);
+      if (!spots.length) continue;
+      const p = spots.reduce((a, b) => beginning(b, tick, rate, limits.blur, me.on) < beginning(a, tick, rate, limits.blur, me.on) ? b : a), x = fit(me.a, c), y = fit(c, me.e);
+      if (x.name === y.name && sink(c) < 4) continue;
+      const cost = C.START + place(me.on, me.a, last) - sinking(sink(me.a)) + x.cost + C.START + beginning(p, tick, rate, limits.blur, me.on) - sinking(sink(c)) + y.cost - now;
+      if (!cut || cost < cut.cost) cut = { kind: "split", from: k, count: 1, notes: [{ on: me.on, off: p.t, name: x.name }, { on: p.t, off: me.off, name: y.name }], cost };
+    }
+    if (cut) out.push(cut);
+    const held = before && before.off === me.on, step = limits.shortest < 480 && limits.shortest >= 120 ? [480, 240] : [480];
+    for (const on of new Set(step.flatMap(d => [Math.ceil(me.on / d) * d - d, Math.floor(me.on / d) * d + d]))) {
+      if (on < 0 || on >= me.off || before && on <= before.on || before && !held && on < before.off) continue;
+      const moved = { on, off: me.off, name: me.name };
+      out.push({ kind: "place", from: held ? k - 1 : k, count: held ? 2 : 1, notes: held ? [{ on: before.on, off: on, name: before.name }, moved] : [moved], cost: place(on, me.a, last) - place(me.on, me.a, last) });
+    }
+    return out.sort((a, b) => a.cost - b.cost);
   }
 
   // ---- Pitch ----
@@ -426,7 +494,8 @@ const Rhythm = (() => {
           return { on: n.on, heard: n.heard, pitch: n.name + 12 * octaves, other: b.cost - a.cost < 1.5 || Math.abs(n.apart - n.name) > 0.55 ? (b.p === n.name ? a : b).p + 12 * octaves : null };
         });
         lengths(found, time, all.grid);
-        return { notes: found, late, octaves, key: own };
+        const model = { limits: all.limits, key: own, drift: all.drift };
+        return { notes: found, late, octaves, key: own, others: (now, k) => others(frames, offset, time, model, now, k) };
       }
     }
     list.forEach((n, k) => {

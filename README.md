@@ -147,7 +147,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | Home, or Cmd+Shift+← | Move the playhead to the start |
 | I | Add or remove instruments |
 | N | Turn note input on or off |
-| M | Record: sing or play the piano from the caret on, in time with a click, or freely. Ravel then finds the beats by itself, and **½**, **×2** and **Tap the beats** correct them. Check the notes, then add them to the score. **Record from here** in a bar's right-click menu does the same |
+| M | Record: sing or play the piano from the caret on, in time with a click, or freely. Ravel then finds the beats by itself, and **½**, **×2** and **Tap the beats** correct them. Drag along the strip to hear any place, and click a note to hear what else it may have been. Then add them to the score. **Record from here** in a bar's right-click menu does the same |
 | R | Turn the piano roll on or off |
 | A–G | Write a note; add Shift to add it to the chord |
 | 2–7 | Note length, from a 32nd to a whole note |
@@ -168,7 +168,7 @@ The scroll wheel zooms, and dragging with the right button moves the score, also
 - To give every track its own staff, turn off **View > Combine players and voices**.
 - Ravel never writes your scores to disk. Ideas are the exception: each is a file on your computer, with its recording if you sang
   it. **Show files** on the board opens them. The audio of other recordings is saved only if you choose **Save audio**, where you want it.
-  That file also holds the notes Ravel heard. Edits travel through the clipboard, which is put back afterwards.
+  That file also holds the notes Ravel heard and your corrections. Edits travel through the clipboard, which is put back afterwards.
 - What Claude reads while its switch is on leaves Ravel: it becomes part of your conversation with Claude, and is kept with it.
 
 ## Building it

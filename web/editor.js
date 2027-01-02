@@ -344,11 +344,12 @@ const Editor = (() => {
     return true;
   }
 
-  // Gives a note of the draft another pitch, or takes it out if that is null.
-  function redraft(raw, pitch) {
+  // Puts other notes, { on, off, pitch, alter }, in the place of some notes of the draft, as one step to undo.
+  function redraft(raws, list) {
     if (!draft) return;
+    const like = raws[0], out = [...tracks[draft.i].filter(n => !raws.some(r => same(r, n))), ...list.map(n => [n.on, n.off, n.pitch, ...like.slice(3, 8), n.alter ?? null, ...like.slice(9)])];
     S.sel = []; plain();
-    commit(draft.i, tracks[draft.i].flatMap(n => !same(n, raw) ? [n] : pitch === null ? [] : [[n[0], n[1], pitch, ...n.slice(3, 8), null, ...n.slice(9)]]));
+    commit(draft.i, out.sort((a, b) => a[0] - b[0] || a[2] - b[2]));
   }
 
   // Ends the draft. Its notes go to the host as one step to undo, or nowhere.
@@ -1268,7 +1269,9 @@ const Editor = (() => {
       } else S.sel = [at.hit];
       S.caret = { voice: at.e.voice, t: at.e.a };
       S.layer = at.e.layer;
-      return draw();
+      draw();
+      if (draft && i === draft.i && S.sel.length === 1) Listen.look(at.hit); // what else it may have been
+      return;
     }
     S.caret = { voice: at.e.voice, t: at.t };
     const { pitch, written, under } = landing(at);
