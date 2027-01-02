@@ -168,7 +168,7 @@ const Laid = (() => {
   }
 
   const clashing = (id, at, to) => list().find(x => x.id !== id && at < x.to && to > x.at);
-  const NOBEATS = "Tap the beats of this idea first, so that Ravel knows its bars. Then you can lay it over your score.";
+  const NOBEATS = "Open this idea and choose Find the beats first, so that Ravel knows its bars. Then you can lay it over your score.";
   function lay(id, at) {
     if (Ideas.get(id).free) return place(id);
     const idea = asLaid(id), before = list().find(x => x.id === id), other = clashing(id, at, at + idea.length / (before ? before.speed : 1));

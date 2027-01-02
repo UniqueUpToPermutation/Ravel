@@ -627,15 +627,16 @@
   {
     "name": "set_idea_beats",
     "title": "Set the beats of an idea",
-    "description": "Gives an idea that the user played or sang freely its beats, so that Ravel can write it down in bars. Until then read_idea gives its notes in seconds; read them first. The user can also do this by tapping along, which is surer, as you can't hear the recording; so do it only when asked, and say that they can tap the beats instead.",
+    "description": "Gives an idea that the user played or sang freely its beats, so that Ravel can write it down in bars. Leave out seconds and Ravel finds the tempo and beats by itself; that is right about half the time, and sometimes at half or twice the tempo, which speed corrects. Check the result with read_idea. Or give the beats in seconds yourself, after reading the notes, which are in seconds until then. The user can tap along instead, which is surer, as you can't hear the recording; say so.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "idea": { "type": "string", "description": "Its name on the board, or its id where several have the same name" },
-        "seconds": { "type": "array", "items": { "type": "number" }, "minItems": 2, "description": "When every beat falls, in seconds as in read_idea, from the first beat of a bar to the end. The tempo may change freely." },
-        "meter": { "type": "string", "description": "Such as 3/4. A beat of 6/8, 9/8 or 12/8 is a dotted quarter. Leave out for 4/4." }
+        "seconds": { "type": "array", "items": { "type": "number" }, "minItems": 2, "description": "When every beat falls, in seconds as in read_idea, from the first beat of a bar to the end. The tempo may change freely. Leave out to let Ravel find them." },
+        "speed": { "type": "number", "enum": [0.5, 2], "description": "For an idea with beats: writes it again with half or twice as many" },
+        "meter": { "type": "string", "description": "Such as 3/4. A beat of 6/8, 9/8 or 12/8 is a dotted quarter. Leave out for 4/4, or with speed for the one it has." }
       },
-      "required": ["idea", "seconds"],
+      "required": ["idea"],
       "additionalProperties": false
     },
     "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }

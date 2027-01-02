@@ -177,6 +177,18 @@ const Ideas = (() => {
     const notes = heardIn(idea), first = notes.reduce((a, n) => Math.min(a, n.start), Infinity), found = Listen.onBeats({ notes, offset: 0, source: idea.source }, seconds.map(s => s + first), { meters: [[0, ...meter]] });
     return !!found && writeDown(idea, found, meter);
   }
+  // The same from the notes alone, or with half (0.5) or twice (2) as many beats as it has. Free playing may be heard at the
+  // wrong speed, so the page offers both and tapping beside the result.
+  async function findBeats(idea, meter, factor = null) {
+    const what = { notes: heardIn(idea), offset: 0, source: idea.source }, where = { meters: [[0, ...meter]] };
+    const found = factor ? Listen.otherSpeed(what, idea.beats, factor, where) : Listen.learnBeats(what, where);
+    return !!found && writeDown(idea, found, meter);
+  }
+  async function find(idea, meter, factor = null) {
+    const was = timing(idea.id);
+    if (!await findBeats(idea, meter, factor)) return Editor.message(factor ? "The idea is too short to be written any slower." : "Ravel couldn’t find a beat in these notes. Choose Tap the beats, and tap along while you hear it.");
+    say(`“${idea.name}” is written at ${idea.bpm} quarters a minute.` + (factor ? "" : " If the beats are off, choose ½ or ×2, or tap them."), "Undo", () => { if (get(idea.id)) setTiming(idea.id, was); });
+  }
   async function tap(idea, meter) {
     if (Listen.mode && !/^(checking|waiting)$/.test(Listen.mode)) return Editor.message("Stop what you are recording or tapping first.");
     Sound.stop();
@@ -335,7 +347,7 @@ const Ideas = (() => {
     const e = make("article", "card"), notes = make("div", "notes");
     e.dataset.id = idea.id; e.tabIndex = 0; e.setAttribute("aria-label", idea.name);
     e.append(make("h3", "", idea.name), notes, about(idea),
-      make("div", "acts", button("Open", "main", () => open(true, idea.id)), button("Hear it", "outlined", hear(idea)), idea.free ? button("Tap the beats", "outlined", () => open(true, idea.id)) : button("Lay over score", "outlined", () => { open(false); Laid.place(idea.id); }), button("Move to…", "outlined", b => moveMenu(b, idea.id))));
+      make("div", "acts", button("Open", "main", () => open(true, idea.id)), button("Hear it", "outlined", hear(idea)), idea.free ? button("Find the beats", "outlined", () => open(true, idea.id)) : button("Lay over score", "outlined", () => { open(false); Laid.place(idea.id); }), button("Move to…", "outlined", b => moveMenu(b, idea.id))));
     if (flow && homeOf(idea.id)) e.querySelector(".meta").append(make("span", "", "· " + folder(homeOf(idea.id)).name));
     e.ondblclick = ev => { if (!ev.target.closest("button")) open(true, idea.id); };
     e.onfocus = () => choose(idea.id);
@@ -565,15 +577,18 @@ const Ideas = (() => {
     if (canTime(idea)) {
       const meter = make("select");
       for (const m of [...new Set(["2/4", "3/4", "4/4", "5/4", "6/8", "9/8", "12/8", meterOf(idea).join("/")])]) meter.add(new Option(m, m));
-      meter.value = meterOf(idea).join("/"); meter.title = "The meter you tap in"; meter.ariaLabel = "Meter";
-      acts.append(meter, Object.assign(button(idea.free ? "Tap the beats" : "Tap again", idea.free ? "main" : "outlined", () => tap(idea, meter.value.split("/").map(Number))), { title: "Hear it and tap along, so that Ravel can write down the rhythm" }));
+      meter.value = meterOf(idea).join("/"); meter.title = "The meter to write it in"; meter.ariaLabel = "Meter";
+      const chosen = () => meter.value.split("/").map(Number), titled = (b, title) => Object.assign(b, { title });
+      acts.append(meter, titled(button(idea.free ? "Find the beats" : "Find again", idea.free ? "main" : "outlined", () => find(idea, chosen())), "Let Ravel find the tempo and the beats in your playing"));
+      if (!idea.free) acts.append(titled(button("½", "outlined", () => find(idea, chosen(), 0.5)), "Write it with half as many beats"), titled(button("×2", "outlined", () => find(idea, chosen(), 2)), "Write it with twice as many beats"));
+      acts.append(Object.assign(button(idea.free ? "Tap the beats" : "Tap again", "outlined", () => tap(idea, chosen())), { title: "Hear it and tap along, so that Ravel can write down the rhythm" }));
     }
     if (!idea.free) acts.append(button("Lay over score", "main", () => { open(false); Laid.place(idea.id); }));
     sheet.replaceChildren(make("header", "", button("‹ " + (inside ? folder(inside).name : "All ideas"), "", () => open(true)), name, acts), pages);
     // The beginning, and more on the way down, as an idea can last half an hour.
     const BARS = 32, wide = Math.max(300, sheet.clientWidth - 130);
     let next = 0, left = 1;
-    if (idea.free) pages.append(make("p", "hint", "Ravel has the notes, but not yet the rhythm. Choose the meter, then Tap the beats, and tap along while you hear it."));
+    if (idea.free) pages.append(make("p", "hint", "Ravel has the notes, but not yet the rhythm. Choose the meter, then Find the beats. If Ravel gets them wrong, choose Tap the beats and tap along while you hear it."));
     pages.onscroll = () => {
       while (idea.free && left && pages.scrollHeight - pages.scrollTop - pages.clientHeight < 600) {
         const paper = make("div", "paper");
@@ -636,5 +651,5 @@ const Ideas = (() => {
 
   // For Claude. "redraw" shows and saves what the others did.
   const shelves = { all: () => folders, at: folder, home: homeOf, path: pathOf, make: makeFolder, move: moveTo, drop: dropFolder, redraw, go };
-  return { shelves, timing, setTiming, timeIt, canTime, erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
+  return { shelves, timing, setTiming, timeIt, findBeats, canTime, erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
 })();

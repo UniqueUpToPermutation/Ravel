@@ -22,7 +22,7 @@ addEventListener("load", async () => {
 
   press(`.card[data-id="${idea.id}"]`, "Open"); await sleep(50);
   check("opened, it offers beats but not the score", q("#idea .strip").length === 1 && q("#idea button").some(b => b.textContent === "Tap the beats") && !q("#idea button").some(b => b.textContent === "Lay over score"));
-  Laid.lay(idea.id, 0); await sleep(50); check("it can't lie over the score yet", !Laid.list().length && /Tap the beats/.test(msg())); Editor.message("");
+  Laid.lay(idea.id, 0); await sleep(50); check("it can't lie over the score yet", !Laid.list().length && /Find the beats/.test(msg())); Editor.message("");
 
   // Tapping: the recording plays, and taps come from the keyboard.
   const AT = SECONDS.slice(0, 8); let count = 0;
@@ -37,6 +37,14 @@ addEventListener("load", async () => {
   press("#idea", "Tap the beats"); await until(() => Listen.mode === "tapping", 3000);
   check("the taps show on the board", shown($("take"))); key(" "); key(" "); key("Escape"); await sleep(50); check("given up, nothing changes", idea.free === true && $("take").hidden && !Listen.mode);
 
+  // Without tapping: Ravel finds the beats itself. ½ and ×2 write it again.
+  const written = () => JSON.stringify({ free: idea.free, bpm: idea.bpm, beats: idea.beats?.ticks.length }), loose = Ideas.timing(idea.id);
+  press("#idea", "Find the beats"); await until(() => !idea.free, 4000); await sleep(150); log("found: " + written() + " | " + $("said").textContent);
+  check("½, ×2 and tapping are beside it", ["Find again", "½", "×2", "Tap again"].every(t => q("#idea button").some(b => b.textContent === t)));
+  const beats = idea.beats.ticks.length; press("#idea", "×2"); await sleep(200); log("twice: " + written()); check("more beats", idea.beats.ticks.length > beats);
+  press("#idea", "½"); await sleep(200); check("and half again", idea.beats.ticks.length === beats, written());
+  press("#said", "Undo"); await sleep(100); check("Undo goes back one", idea.beats.ticks.length > beats); Ideas.setTiming(idea.id, loose); await sleep(100);
+
   // Claude.
   let text = ""; const send = Transport.answer; Transport.answer = (id, ok, t) => text = (ok ? "" : "error: ") + t;
   const claude = async (tool, args = {}) => { await Claude.answer({ id: 0, tool, args }); log(`\n> ${tool} ${JSON.stringify(args)}\n${text}`.replace(/on \d{4}-\d\d-\d\d/, "on …").replace(/, at \d+, \d+/, "")); };
@@ -44,6 +52,8 @@ addEventListener("load", async () => {
   await claude("set_idea_beats", { idea: idea.name, seconds: [1, 0.5] });
   await claude("set_idea_beats", { idea: idea.name, seconds: AT.map(s => +(s - 0.4).toFixed(2)) }); await claude("read_idea", { idea: idea.name });
   await claude("take_back"); check("taken back", idea.free === true);
+  await claude("set_idea_beats", { idea: idea.name, speed: 2 }); await claude("set_idea_beats", { idea: idea.name, meter: "3/4" }); await claude("set_idea_beats", { idea: idea.name, speed: 2 });
+  await claude("set_idea_beats", { idea: idea.name, seconds: [0, 1] }); await claude("take_back"); await claude("take_back"); check("free again", idea.free === true);
   $("claude").click(); Transport.answer = send;
 
   // Without its recording it can still be tapped.

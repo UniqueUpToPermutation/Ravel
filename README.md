@@ -55,7 +55,8 @@ Choose **New folder** to sort them. Drag a card onto a folder, or choose **Move 
 Folders can lie in folders. **Find an idea** looks in all of them, and deleting a folder keeps its ideas.
 
 To catch an idea quickly, choose **Record** on the board, also with no project open, and play freely. Later, open the idea and choose
-**Tap the beats**: you hear it again and tap along, and Ravel writes it down in bars.
+**Find the beats**, and Ravel writes it down in bars. Free playing is hard to follow, so check the result: **½** and **×2** correct
+the tempo, and with **Tap the beats** you hear it again and tap along.
 
 ![Cards with a few bars of music each, under the headings Slow movement and Dance](docs/ideas.png)
 

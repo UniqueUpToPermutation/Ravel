@@ -179,7 +179,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
 
   // One without beats, in seconds from its first note. Chords, whose notes never begin quite together, are in one line.
   function readLoose(idea, { from_second = 0 }) {
-    const out = [`Idea "${idea.name}" as it was ${idea.source === "piano" ? "played" : "sung"}, in seconds: when notes begin, then each note and how long it lasts. It has no beats or bars yet. The user can tap them, or set_idea_beats gives them.`];
+    const out = [`Idea "${idea.name}" as it was ${idea.source === "piano" ? "played" : "sung"}, in seconds: when notes begin, then each note and how long it lasts. It has no beats or bars yet. set_idea_beats finds them, or the user can tap them.`];
     let size = 0, at = -1, line = [];
     const flush = () => { if (line.length) { const text = `${at.toFixed(2)}: ${line.join(", ")}`; size += text.length; out.push(text); } line = []; };
     for (const [start, end, p] of idea.notes.map(n => [n[0] / 960, n[1] / 960, n[2]])) {
@@ -190,16 +190,20 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     flush();
     return out.join("\n");
   }
-  async function set_idea_beats({ idea: which, seconds, meter = "4/4" }) {
-    const idea = await ideaAt(which), m = /^(\d{1,2})\/(2|4|8|16)$/.exec(meter);
+  async function set_idea_beats({ idea: which, seconds, speed, meter }) {
+    const idea = await ideaAt(which), m = /^(\d{1,2})\/(2|4|8|16)$/.exec(meter ?? (speed ? idea.meters[0].slice(1).join("/") : "4/4"));
     free();
-    if (!idea.free || !Ideas.canTime(idea)) throw new Problem("Only an idea that was played freely and has no beats yet can get them. The user can tap others, or undo.");
+    if (!Ideas.canTime(idea)) throw new Problem("Only an idea that was played or sung can get other beats.");
+    if (seconds && speed) throw new Problem("Give seconds or speed, not both.");
+    if (seconds && !idea.free) throw new Problem("This idea has beats already. Leave out seconds to find them again, or give speed. The user can also tap them, or undo.");
+    if (speed && (idea.free || ![0.5, 2].includes(speed))) throw new Problem("speed must be 0.5 or 2, and the idea must have beats already.");
     if (!m || !+m[1]) throw new Problem('meter must be written like "3/4".');
-    if (!Array.isArray(seconds) || seconds.length < 2 || !seconds.every((s, k) => Number.isFinite(s) && (!k || s > seconds[k - 1]))) throw new Problem("seconds must be at least two times, each later than the one before.");
+    if (seconds && (!Array.isArray(seconds) || seconds.length < 2 || !seconds.every((s, k) => Number.isFinite(s) && (!k || s > seconds[k - 1])))) throw new Problem("seconds must be at least two times, each later than the one before.");
     const was = Ideas.timing(idea.id);
-    if (!await Ideas.timeIt(idea, seconds, [+m[1], +m[2]])) throw new Problem("The notes couldn't be written down with these beats.");
+    const at = [+m[1], +m[2]];
+    if (!await (seconds ? Ideas.timeIt(idea, seconds, at) : Ideas.findBeats(idea, at, speed))) throw new Problem(seconds || speed ? "The notes couldn't be written down with these beats." : "Ravel found no beat in these notes. Give the seconds, or ask the user to tap the beats.");
     const now = Ideas.timing(idea.id);
-    return done(titled("found the beats of", idea), [swap(() => Ideas.timing(idea.id), v => Ideas.setTiming(idea.id, v), was, now)]) + " Read it with read_idea to see whether the rhythm is plausible.";
+    return done(titled("found the beats of", idea), [swap(() => Ideas.timing(idea.id), v => Ideas.setTiming(idea.id, v), was, now)]) + ` It is written at ${idea.bpm} quarters a minute.` + " Read it with read_idea to see whether the rhythm is plausible.";
   }
 
   const titled = (word, idea) => `${word} the idea “${idea.name}”`;
@@ -231,7 +235,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
 
   async function lay_idea({ idea: which, bar: k, beat, semitones, speed, idea_from_bar, idea_to_bar, off }) {
     const p = await needsPiece(), idea = await ideaAt(which), x = laidAs(idea), was = laidNow(); free();
-    if (idea.free) throw new Problem("This idea was played freely and has no bars yet. The user can tap its beats on the board, or set_idea_beats gives them.");
+    if (idea.free) throw new Problem("This idea was played freely and has no bars yet. set_idea_beats finds its beats, or the user can tap them on the board.");
     if (off) {
       if (!x) throw new Problem("It doesn't lie over the score.");
       layAll(JSON.stringify(Settings.ideas().filter(o => o.id !== idea.id)));

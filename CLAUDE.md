@@ -165,7 +165,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   and the rest as `idea.whole`. Recordings are saved in pieces. `tests/drivers/long-ideas.js` tries all this.
 - An idea played freely is `free`: its notes are in seconds (960 ticks each), so it is drawn by `strip`, not engraved, and can't lie over a score.
   `tap` in `ideas.js` gives it beats through `Listen.tapBeats`, always from `heard`, so it can be tapped again. Claude does the same with
-  `set_idea_beats`. Recording on the board (`Listen.start({ board: true })`) is always free. `#take` moves between the score and the board with `Ideas.open`.
+  `set_idea_beats`. `find` asks `Listen.learnBeats` instead, which is right about half the time, so **½**, **×2** and tapping stay beside it. Recording on the board (`Listen.start({ board: true })`) is always free. `#take` moves between the score and the board with `Ideas.open`.
 - Directions for Claude (`directMenu` in `laid.js`) are saved with the idea, in its own ticks, so they follow it to other bars and pieces. Claude gets
   them with the notes from `read_idea`, which without `idea` tells only of those over the score, and doesn't count as
   reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`. Planned next: writing inside an idea.

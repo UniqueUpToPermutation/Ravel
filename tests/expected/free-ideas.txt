@@ -15,13 +15,19 @@ yes saved
 yes undone, it is free again
 yes the taps show on the board
 yes given up, nothing changes
+found: {"bpm":102,"beats":4} | “Piano idea 1” is written at 102 quarters a minute. If the beats are off, choose ½ or ×2, or tap them.Undo
+yes ½, ×2 and tapping are beside it
+twice: {"bpm":203,"beats":7}
+yes more beats
+yes and half again
+yes Undo goes back one
 
 > look_at_ideas {}
 The board of ideas, newest first. It belongs to the user and is shared by all pieces.
 "Piano idea 1": 2 seconds, played freely, so it has no beats or bars yet, G major or its relative minor, played on the piano on …, with a recording that only the user can hear
 
 > read_idea {"idea":"Piano idea 1"}
-Idea "Piano idea 1" as it was played, in seconds: when notes begin, then each note and how long it lasts. It has no beats or bars yet. The user can tap them, or set_idea_beats gives them.
+Idea "Piano idea 1" as it was played, in seconds: when notes begin, then each note and how long it lasts. It has no beats or bars yet. set_idea_beats finds them, or the user can tap them.
 0.00: C4 0.24, E4 0.23
 0.26: C#4 0.25, F4 0.24
 0.53: D4 0.26, F#4 0.25
@@ -32,13 +38,13 @@ Idea "Piano idea 1" as it was played, in seconds: when notes begin, then each no
 2.03: G4 0.31, B4 0.30
 
 > lay_idea {"idea":"Piano idea 1","bar":1}
-error: This idea was played freely and has no bars yet. The user can tap its beats on the board, or set_idea_beats gives them.
+error: This idea was played freely and has no bars yet. set_idea_beats finds its beats, or the user can tap them on the board.
 
 > set_idea_beats {"idea":"Piano idea 1","seconds":[1,0.5]}
 error: seconds must be at least two times, each later than the one before.
 
 > set_idea_beats {"idea":"Piano idea 1","seconds":[0,0.26,0.53,0.81,1.1,1.4,1.71,2.03]}
-Done. The user can keep or undo it. Read it with read_idea to see whether the rhythm is plausible.
+Done. The user can keep or undo it. It is written at 207 quarters a minute. Read it with read_idea to see whether the rhythm is plausible.
 
 > read_idea {"idea":"Piano idea 1"}
 Idea "Piano idea 1" as it is on the board, in bars of its own, G major or its relative minor:
@@ -48,6 +54,25 @@ Bar 2: 1 E4+G#4 1; 2 F4+A4 1; 3 F#4+Bb4 1; 4 G4+B4 1
 > take_back {}
 Took back: found the beats of the idea “Piano idea 1”. Look at the piece again before you change more.
 yes taken back
+
+> set_idea_beats {"idea":"Piano idea 1","speed":2}
+error: speed must be 0.5 or 2, and the idea must have beats already.
+
+> set_idea_beats {"idea":"Piano idea 1","meter":"3/4"}
+Done. The user can keep or undo it. It is written at 102 quarters a minute. Read it with read_idea to see whether the rhythm is plausible.
+
+> set_idea_beats {"idea":"Piano idea 1","speed":2}
+Done. The user can keep or undo it. It is written at 203 quarters a minute. Read it with read_idea to see whether the rhythm is plausible.
+
+> set_idea_beats {"idea":"Piano idea 1","seconds":[0,1]}
+error: This idea has beats already. Leave out seconds to find them again, or give speed. The user can also tap them, or undo.
+
+> take_back {}
+Took back: found the beats of the idea “Piano idea 1”. Look at the piece again before you change more.
+
+> take_back {}
+Took back: found the beats of the idea “Piano idea 1”. Look at the piece again before you change more.
+yes free again
 yes its notes sound instead
 yes nothing went wrong
 yes the take's place is beside the score again
