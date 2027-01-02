@@ -136,6 +136,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   each line, for which `makeRoom` moves the lines apart in the finished SVG. Colors are by role: blue
   tonic, green subdominant, purple dominant, as pale tints; orange and red are kept for dissonances. What the user
   corrects is `readings` in the piece's settings, with a checksum that shows when the notes changed.
+  The chord that was clicked last colors its music (`.tint`, `select`) in the harmony staves and the score, until a click in the score or Escape.
 - Harmony staves: `Reduction.reduce` takes the chords from `Harmony` and gives each chord's pitches once, and the
   dissonances: notes outside the chord, and sevenths. Each is followed in its own track to where it resolves, or to
   another track that takes over at the same moment (a dashed arrow). `clashes` are the tritones and augmented fifths

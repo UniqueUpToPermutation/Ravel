@@ -201,6 +201,18 @@ const Claude = (() => {
         const to = args.only === "all" || args.only === "open" ? { all: "all", open: "current" }[args.only] : String(trackAt(+args.only));
         if ($("part").value !== to) { $("part").value = to; $("part").dispatchEvent(new Event("change")); }
       }
+      if (args.chord) {
+        const [a] = barsOf(p, { from_bar: args.chord.bar, to_bar: args.chord.bar }), m = view.measures[a];
+        if (!$("harmonybar").checked) throw new Problem("The user sees chords only while Roman numerals are on, in change_settings.");
+        if (Ideas.shown) Ideas.open(false);
+        for (let i = 0; i < 100 && !Numerals.found; i++) await new Promise(r => setTimeout(r, 50));
+        if (!Numerals.found) throw new Problem("Ravel is still looking for chords. Try again in a moment.");
+        const t = m.start + ((args.chord.quarter ?? 1) - 1) * Q, c = Numerals.found.chords.find(c => t >= c.from && t < c.to);
+        if (!(t >= m.start && t < m.end)) throw new Problem(`Bar ${a + 1} has no quarter ${args.chord.quarter}.`);
+        if (!c || c.silent) throw new Problem("Nothing sounds there.");
+        Numerals.select(c.from); Numerals.reveal();
+        if (args.from_bar === undefined) return `The user sees the music of ${Numerals.placeOf(c).replace(/^B/, "b")} in the color of its chord` + (c.root === null ? "." : `, ${Numerals.chordName(c, Numerals.found.keys[c.key])}.`);
+      }
       if (args.from_bar === undefined) { if (args.only === undefined) throw new Problem("Say which bars to show, or which track."); return "Done."; }
       const [a, b] = barsOf(p, { from_bar: args.from_bar, to_bar: args.to_bar ?? args.from_bar }), list = (args.tracks || []).map(trackAt);
       if (Ideas.shown) Ideas.open(false);

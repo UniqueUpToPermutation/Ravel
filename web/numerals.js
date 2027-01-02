@@ -7,7 +7,7 @@ const Numerals = (() => {
     diminished7: ["°7", "diminished seventh"], dominant9: ["9", "ninth"] };
   const SIGN = { "-2": "𝄫", "-1": "♭", 0: "", 1: "♯", 2: "𝄪" };
   const bar = document.getElementById("harmony"), stage = document.getElementById("stage"), menu = document.getElementById("reading");
-  let found = null, was = "", job = 0, chosen = null;
+  let found = null, was = "", job = 0, chosen = null, picked = null; // picked: a moment in the chord whose music is colored
 
   const on = () => document.getElementById("harmonybar").checked;
   const pitchName = (pc, sharps) => { const s = Score.spell(60 + pc, sharps); return s.letter + SIGN[s.alter]; };
@@ -58,7 +58,7 @@ const Numerals = (() => {
   }
 
   // Another project: nothing found in the last one applies to it.
-  function opened() { job++; found = null; was = ""; close(); draw(); }
+  function opened() { job++; found = null; was = ""; picked = null; close(); draw(); }
 
   // For pages: moves the lines of music apart, so that each has a strip
   // and the harmony staves above its highest note.
@@ -80,7 +80,7 @@ const Numerals = (() => {
 
   const shown = () => on() && view && found && found.chords.length;
 
-  function draw() { drawBar(); Staves.draw(); }
+  function draw() { drawBar(); Staves.draw(); color(); }
 
   // While zooming: what is drawn moves and grows with the paper. Everything is
   // drawn again once the zoom settles.
@@ -89,7 +89,7 @@ const Numerals = (() => {
     place(Editor.grownLines());
     const near = innerWidth / 2, boxes = strips.flatMap(s => s.blocks.filter(b => b.e.dataset.i).map(b => [b.e, b.e.getBoundingClientRect()]));
     fitText(boxes.filter(([, r]) => r.right > -near && r.left < innerWidth + near && r.bottom > 0 && r.top < innerHeight).map(([e]) => e));
-    follow();
+    follow(); color(true);
   }
 
   // Puts every key and chord where its time falls on these lines of music.
@@ -172,6 +172,8 @@ const Numerals = (() => {
     if (!strip) return;
     const x = stage.getBoundingClientRect().left;
     strip.style.transform = `translateX(${x}px)`;
+    const band = $("staves").querySelector(".tint");
+    if (band) band.style.transform = strip.style.transform;
     for (const e of strip.querySelectorAll(".key")) {
       const left = parseFloat(e.style.left), room = parseFloat(e.style.width) - e.firstChild.offsetWidth - 8;
       e.firstChild.style.transform = `translateX(${Math.max(0, Math.min(room, -x - left + 4))}px)`;
@@ -184,7 +186,46 @@ const Numerals = (() => {
     const i = t === null || !shown() ? -1 : found.chords.findIndex(c => t < c.to);
     if (i !== sounding) { sounding = i; mark(); }
   }
-  const mark = () => document.querySelectorAll(".harmony .chord").forEach(e => e.classList.toggle("now", +e.dataset.i === sounding));
+  const mark = () => {
+    const mine = pickedAt();
+    document.querySelectorAll(".harmony .chord").forEach(e => { e.classList.toggle("now", +e.dataset.i === sounding); e.classList.toggle("picked", +e.dataset.i === mine); });
+  };
+
+  // The chord that was clicked last: the music under it takes its color, in the harmony staves and
+  // in the score, until a click in the score or Escape. It is known by its time, as chords change.
+  const pickedAt = () => picked === null || !shown() ? -1 : found.chords.findIndex(c => picked >= c.from && picked < c.to);
+  function select(t) { picked = t; mark(); color(); }
+  function color(growing) {
+    document.querySelectorAll(".tint").forEach(e => e.remove());
+    const c = found && found.chords[pickedAt()];
+    if (!c || c.silent) return;
+    const lines = growing ? Editor.grownLines() : Editor.lines(), pinned = isPinned(), ratio = pinned ? 1 : stage.clientWidth / (document.querySelector("#paper svg").viewBox.baseVal.width || stage.clientWidth);
+    for (const { n, blocks } of strips) {
+      const b = blocks.find(b => b.e.dataset.i && found.chords[b.e.dataset.i] === c), line = lines[n];
+      if (!b || !line) continue;
+      const band = () => { const e = make("div", "tint " + (c.root === null || c.sure < 0.5 ? "unsure" : c.family)); e.style.left = b.e.style.left; e.style.width = b.e.style.width; return e; };
+      const e = band(), h = line.staff.bottom - line.staff.top;
+      if (pinned) { // all the way down, as there is only one line
+        e.style.top = 0; e.style.bottom = 0; stage.insertBefore(e, $("names"));
+        if (!$("staves").hidden) $("staves").insertBefore(band(), $("staves").querySelector(".label"));
+      } else {
+        const top = (tops[n] + ROOM) * ratio, end = Math.min(line.bottom + h * 0.8, n + 1 < tops.length ? tops[n + 1] * ratio : Infinity);
+        e.style.top = top + "px"; e.style.height = end - top + "px"; stage.append(e);
+      }
+    }
+    follow();
+  }
+  function reveal() {
+    const e = document.querySelector(".harmony .picked");
+    if (!e) return;
+    const { left, right } = e.getBoundingClientRect(), mid = innerHeight / 2;
+    Editor.reveal(isPinned() ? { getBoundingClientRect: () => ({ left, right, top: mid, bottom: mid }) } : e);
+  }
+  // The click that closes the menu leaves the color, so that the music can be looked at.
+  addEventListener("pointerdown", e => {
+    if (picked !== null && !e.button && !menu.matches(":popover-open") && e.target.closest("#desk, #staves") && !e.target.closest(".harmony")) select(null);
+  }, true);
+  addEventListener("keydown", e => { if (e.key === "Escape" && picked !== null && !menu.matches(":popover-open")) select(null); }, true);
 
   // "Bar 3, beat 2" or "Bars 3 to 4".
   function placeOf(c) {
@@ -230,16 +271,16 @@ const Numerals = (() => {
     pick("Ask Claude about this chord", "", false, () => Chat.about(placeOf(c),
       `the chord in ${placeOf(c).replace(/^B/, "b")}, ` + (c.root === null ? "which Ravel can't name" : `which Ravel reads as ${chordName(c, key)} (${c.numeral.base + c.numeral.figure + (c.numeral.of ? "/" + c.numeral.of : "")}) in ${keyName(key)}`)));
     if (c.chosen) pick("Let Ravel decide again", "", false, () => keep(readings.filter(r => r.mode || r.to <= c.from || r.from >= c.to)));
-    document.querySelectorAll(".harmony .picked").forEach(x => x.classList.remove("picked"));
-    e.classList.add("picked");
+    select(c.from);
     menu.showPopover();
     const r = e.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px";
+    // Beside the chord, so that its music stays in sight, or else below it.
+    const w = menu.offsetWidth, left = r.right + 8 + w < innerWidth ? r.right + 8 : r.left - 8 - w > 0 ? r.left - 8 - w : Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    menu.style.left = left + "px";
     menu.style.top = (r.bottom + 8 + menu.offsetHeight < innerHeight ? r.bottom + 8 : Math.max(8, r.top - menu.offsetHeight - 8)) + "px";
     menu.querySelector(".option").focus({ preventScroll: true });
   }
   const close = () => { if (menu.matches(":popover-open")) menu.hidePopover(); };
-  menu.addEventListener("toggle", e => { if (e.newState === "closed") document.querySelectorAll(".harmony .picked").forEach(x => x.classList.remove("picked")); });
   menu.addEventListener("keydown", e => {
     e.stopPropagation(); // not an editing shortcut
     const all = [...menu.querySelectorAll(".option")], i = all.indexOf(document.activeElement);
@@ -274,5 +315,5 @@ const Numerals = (() => {
   const topOf = n => tops[n] + (on() ? ROOM : 0);
   const nameOf = i => { const c = found && found.chords[i]; return c && c.root !== null ? pitchName(c.root, found.keys[c.key].sharps) + " " + QUALITY[c.quality][1] + " (" + c.numeral.base + (c.numeral.of ? "/" + c.numeral.of : "") + ")" : ""; };
 
-  return { correct, keyAt, options, keyName, chordName, xOf, topOf, nameOf, update, draw, zoom, makeRoom, opened, follow, play, close, get found() { return found; } };
+  return { select, reveal, get selected() { return found && found.chords[pickedAt()]; }, placeOf, correct, keyAt, options, keyName, chordName, xOf, topOf, nameOf, update, draw, zoom, makeRoom, opened, follow, play, close, get found() { return found; } };
 })();
