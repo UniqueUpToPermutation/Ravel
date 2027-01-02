@@ -104,14 +104,17 @@
   .harmony .subdominant.now { background: var(--on-away); color: var(--away); }
   .harmony .dominant.now { background: var(--on-pull); color: var(--pull); }
   .harmony :is(.unsure, .unclear).now { background: var(--soft); color: var(--bar); }
-  .harmony .numeral { position: relative; top: .06em; }
-  .numeral .figure { display: inline-block; margin-left: 1px; font-size: .62em; font-weight: 700; vertical-align: .55em; }
-  .numeral .two { vertical-align: middle; line-height: .95; } .numeral .two i { display: block; font-style: normal; }
+  /* As tall as its capitals, whatever the font or the figures, so that centering it centers the letters. */
+  .numeral { display: inline-block; line-height: 0; white-space: nowrap; }
+  .numeral::before { content: ""; display: inline-block; height: .66em; height: 1cap; }
+  .numeral .figure { margin-left: 1px; font-size: .62em; font-weight: 700; vertical-align: .55em; }
+  .numeral .two { display: inline-block; margin-block: -.95em; line-height: .95; vertical-align: middle; position: relative; top: -.14em; }
+  .numeral .two i { display: block; font-style: normal; }
   #reading { inset: auto; width: 300px; padding: 13px; border-radius: 12px; }
   #reading h3 { margin: 0; font-size: 14px; } #reading p { margin: 1px 0 9px; color: var(--soft); }
-  #reading .option { display: flex; width: 100%; justify-content: space-between; } #reading .hint { color: var(--soft); }
+  #reading .option { display: flex; width: 100%; align-items: center; justify-content: space-between; } #reading .hint { color: var(--soft); }
   #reading .option[aria-pressed=true] { background: var(--hover); color: inherit; font-weight: 600; }
-  #reading .numeral { font: 600 16px/1 var(--serif); }
+  #reading .numeral { font: 600 16px/0 var(--serif); }
   #reading .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   #reading select { height: 29px; min-width: 0; } #reading div.row select:nth-child(2) { flex: 1; } #reading .row button { height: 29px; }
   main { width: 1120px; margin: 28px auto 80px; padding: 36px 40px 48px; background: #fff; color: #16181d;
