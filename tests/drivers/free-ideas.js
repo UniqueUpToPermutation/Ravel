@@ -30,7 +30,7 @@ addEventListener("load", async () => {
   Listen.tapBeats = async (what, more) => { check("the recording is there to tap to", what.blob && what.blob.size === 44 + sound.length * 2, what); return Listen.onBeats(what, AT, more); };
   document.querySelector("#idea select").value = "3/4"; press("#idea", "Tap the beats"); await until(() => !idea.free, 4000); await sleep(150);
   log("tapped: " + JSON.stringify({ free: idea.free, bpm: idea.bpm, meters: idea.meters, length: idea.length }) + " " + music(idea));
-  check("sheet music now", q("#idea .abcjs-note").length > 0 && q("#idea button").some(b => b.textContent === "Lay over score") && q("#idea button").some(b => b.textContent === "Tap again"));
+  check("sheet music now", Sketch.on && q("#paper .abcjs-note").length > 0 && q("#ideabar button").some(b => b.textContent === "Lay over score") && q("#ideabar button").some(b => b.textContent === "Tap again"));
   check("saved", (await disk())[0].beats.ticks.length === 8 && !(await disk())[0].free);
   press("#said", "Undo"); await sleep(100); check("undone, it is free again", idea.free === true && q("#idea .strip").length === 1 && (await disk())[0].free === true);
   Listen.tapBeats = real;
@@ -40,9 +40,9 @@ addEventListener("load", async () => {
   // Without tapping: Ravel finds the beats itself. ½ and ×2 write it again.
   const written = () => JSON.stringify({ free: idea.free, bpm: idea.bpm, beats: idea.beats?.ticks.length }), loose = Ideas.timing(idea.id);
   press("#idea", "Find the beats"); await until(() => !idea.free, 4000); await sleep(150); log("found: " + written() + " | " + $("said").textContent);
-  check("½, ×2 and tapping are beside it", ["Find again", "½", "×2", "Tap again"].every(t => q("#idea button").some(b => b.textContent === t)));
-  const beats = idea.beats.ticks.length; press("#idea", "×2"); await sleep(200); log("twice: " + written()); check("more beats", idea.beats.ticks.length > beats);
-  press("#idea", "½"); await sleep(200); check("and half again", idea.beats.ticks.length === beats, written());
+  check("½, ×2 and tapping are beside it", ["Find again", "½", "×2", "Tap again"].every(t => q("#ideabar button").some(b => b.textContent === t)));
+  const beats = idea.beats.ticks.length; press("#ideabar", "×2"); await sleep(200); log("twice: " + written()); check("more beats", idea.beats.ticks.length > beats);
+  press("#ideabar", "½"); await sleep(200); check("and half again", idea.beats.ticks.length === beats, written());
   press("#said", "Undo"); await sleep(100); check("Undo goes back one", idea.beats.ticks.length > beats); Ideas.setTiming(idea.id, loose); await sleep(100);
 
   // Claude.

@@ -412,6 +412,7 @@ const Laid = (() => {
 
   // From the ribbon, or from the menu of a bar, where it will begin.
   async function pick(from, bar = null) {
+    if (Sketch.on) return Editor.message("An idea can only lie over a score. Choose Lay over score to put this one there.");
     if (!Ideas.loaded) await Ideas.load();
     if (!Ideas.all().length) return Editor.message("You have no ideas yet. Select some bars and choose Keep as idea first.");
     open(from, pickMenu, bar);

@@ -24,7 +24,7 @@ const Claude = (() => {
   // ---- The piece ----
 
   async function piece() {
-    if (!meta || connection === "opening" || connection === "closed")
+    if (!Sketch.on && (!meta || connection === "opening" || connection === "closed"))
       throw new Problem("Ravel has no score yet. Ask the user to open the project in Instrument X and click its scripts tab.");
     if (Editor.outdated()) throw new Problem(Editor.RESCAN);
     for (let i = 0; meta.tracks.some((t, k) => !tracks[k]); i++) { // they arrive one at a time
@@ -48,7 +48,8 @@ const Claude = (() => {
 
   const barAt = (bars, t) => { const k = bars.findIndex(m => t < m.end); return k < 0 ? bars.length - 1 : k; };
   const pitch = (n, key) => { const s = Score.spell(n[2], key, n[8]); return s.letter + (s.alter < 0 ? "b" : "#").repeat(Math.abs(s.alter)) + s.octave; };
-  const old = () => connection === "clipboard" ? "\nThis is the score as Ravel last saw it. If the user changed it in Instrument X since, ask them to click Refresh in Ravel." : "";
+  // What Claude must not mix up: an idea that is open by itself has bars and tracks of its own.
+  const old = () => Sketch.on ? `\nThis is the user's idea "${Sketch.name}", open by itself, not the score. show_music with score goes back to the score.` : connection === "clipboard" ? "\nThis is the score as Ravel last saw it. If the user changed it in Instrument X since, ask them to click Refresh in Ravel." : "";
 
   // ---- What Claude has seen ----
 
@@ -127,7 +128,7 @@ const Claude = (() => {
 
     async look_at_piece() {
       const p = await piece(), { bars, key } = p; met = true;
-      const out = [`Title: ${scoreTitle()}`, `Tempo: ${number(meta.bpm)} at the start`];
+      const out = [`${Sketch.on ? "Idea" : "Title"}: ${scoreTitle()}`, `Tempo: ${number(meta.bpm)} at the start`];
       out.push("Meter: " + meta.meters.map(([bar, a, b]) => `${a}/${b}` + (bar ? ` from bar ${bar + 1}` : "")).join(", "));
       out.push(`Key signature: ${Score.KEYS[key]} major or its relative minor` + ($("key").value === "auto" ? ", as Ravel guesses" : ", chosen by the user"));
       out.push("Length: " + (bars.length ? `${bars.length} ${bars.length === 1 ? "bar" : "bars"}` : "no notes yet"));
@@ -206,6 +207,8 @@ const Claude = (() => {
 
     // Selecting leaves the score as it is. It is how the user is shown something.
     async show_music(args) {
+      if (args.score && (Sketch.on || Ideas.shown)) backToScore();
+      if (args.score && args.from_bar === undefined && !args.chord && args.only === undefined) return "The user sees the score.";
       const p = await piece();
       if (args.only !== undefined) {
         const to = args.only === "all" || args.only === "open" ? { all: "all", open: "current" }[args.only] : String(trackAt(+args.only));
@@ -490,6 +493,9 @@ const Claude = (() => {
   let stale = false; // whether Claude reached this page through another version of Ravel, which knows other tools
   // What these do can only be seen in the score.
   const ONSCORE = new Set(["write_music", "mark_music", "add_instruments", "remove_instruments", "rename_instrument", "change_settings", "correct_harmony", "copy_idea", "direct_idea"]);
+  // What an idea that is open by itself can't do, as it is about the score.
+  const ONLYSCORE = new Set(["add_instruments", "remove_instruments", "rename_instrument", "choose_sound", "lay_idea", "copy_idea", "direct_idea"]);
+  function backToScore() { if (!Ideas.open(false)) throw new Problem(Editor.drafting ? Editor.WAITING : "The user is busy in this idea. Try again in a moment."); }
   async function answer({ id, tool, args, current = true }) {
     stale = !current;
     if (!on) return Transport.answer(id, false, "The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window.");
@@ -498,6 +504,7 @@ const Claude = (() => {
     try {
       if (!Object.hasOwn(TOOLS, tool)) throw new Problem("This version of Ravel can't do that. Ask the user to update Ravel.");
       if (ONSCORE.has(tool) && Object.keys(args || {}).length && Ideas.shown) Ideas.open(false);
+      if (Sketch.on && ONLYSCORE.has(tool)) backToScore();
       const text = await TOOLS[tool](args || {});
       // The user may have switched it off in the meantime.
       on ? Transport.answer(id, true, text) : Transport.answer(id, false, "The user turned the Claude switch off.");

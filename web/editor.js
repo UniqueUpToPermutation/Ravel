@@ -2232,6 +2232,19 @@ const Editor = (() => {
     reset(); moved(); draw();
   }
 
+  // Another piece takes the place of this one for a while. Takes and returns how each was left.
+  function exchange(next) {
+    const was = { server, undo, redo, changes, attached, link, on: S.on, frozen };
+    queue = []; drag = pressed = null;
+    reset();
+    ({ server, undo = [], redo = [], changes = [], attached = true, link = { allow: true }, on: S.on = false, frozen = frozen } = next);
+    Editor.room = 0; moved(); news();
+    return was;
+  }
+
+  // Something the page did itself, as a step to undo. "back" puts it back and returns what does it again.
+  function did(back) { undo.push([{ k: "do", run: back }]); redo = []; draw(); }
+
   // What is selected, by track, and the bars if whole bars are.
   function selection() {
     const bars = S.bar && { from: S.bar.from, to: S.bar.to, tracks: [...new Set(view.voices.slice(S.bar.voice, S.bar.last + 1).flatMap(v => v.tracks))] };
@@ -2399,5 +2412,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { control, put, replacing, rest, handsFor, staffAt, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, grownLines, growth, paperWidth, zoom, staffs, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, voiceAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { exchange, did, control, put, replacing, rest, handsFor, staffAt, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, grownLines, growth, paperWidth, zoom, staffs, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, voiceAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();

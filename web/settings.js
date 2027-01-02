@@ -91,6 +91,14 @@ const Settings = (() => {
   // The host may keep fields in another order.
   const sorted = list => JSON.stringify(list.map(r => Object.entries(r).sort()));
 
+  // Another piece takes the place of this one. Takes and returns what is remembered about a piece.
+  function exchange(next) {
+    const was = { host, mine, waiting };
+    ({ host, mine = { piece: {}, clefs: {}, apart: {}, ids: {} }, waiting = false } = next);
+    show();
+    return was;
+  }
+
   function receive(meta) {
     const before = host ? host.tracks.map((t, i) => clef(i)) : [], names = m => m.tracks.map(t => t.name).join("\n");
     if (host && host.file !== meta.file) { mine = { piece: {}, clefs: {}, apart: {}, ids: {} }; waiting = false; }
@@ -157,5 +165,5 @@ const Settings = (() => {
   // Editing was allowed after all.
   function retry() { if (waiting && host && !Editor.blocked()) save(); }
 
-  return { receive, show, change, changeClef, clef, clefOf, apart, setApart, readings, changeReadings, ideas, changeIdeas, retry, piece: Object.keys(PIECE), field };
+  return { receive, exchange, show, change, changeClef, clef, clefOf, apart, setApart, readings, changeReadings, ideas, changeIdeas, retry, piece: Object.keys(PIECE), field };
 })();

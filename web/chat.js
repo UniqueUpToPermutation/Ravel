@@ -39,8 +39,9 @@ const Chat = (() => {
 
   // Opens a new chat there that starts with what it is about, and a question already typed here. The user completes and sends it.
   function toApp() {
+    const open = () => Sketch.on ? `idea “${Sketch.name}”` : "score";
     wrong.textContent = "";
-    Transport.chat("app", { text: (topic ? `About ${topic.detail}, in the score open in Ravel: ` : "About the score open in Ravel: ") + box.value.trim() });
+    Transport.chat("app", { text: (topic ? `About ${topic.detail}, in the ${open()} open in Ravel: ` : `About the ${open()} open in Ravel: `) + box.value.trim() });
     topic = null; box.value = ""; show();
   }
 

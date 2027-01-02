@@ -58,6 +58,9 @@ To catch an idea quickly, choose **Record** on the board, also with no project o
 **Find the beats**, and Ravel writes it down in bars. Free playing is hard to follow, so check the result: **½** and **×2** correct
 the tempo, and with **Tap the beats** you hear it again and tap along.
 
+An idea with beats opens like a score of its own, in panorama or pages, with the same tools for writing, marking and playing it.
+Your changes are saved on the board as you make them, and show wherever the idea lies over a score.
+
 ![Cards with a few bars of music each, under the headings Slow movement and Dance](docs/ideas.png)
 
 **Lay an idea** over your score from any bar. It stands above the instruments in teal, moved to the score's key, while

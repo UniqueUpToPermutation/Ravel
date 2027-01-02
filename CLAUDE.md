@@ -157,11 +157,16 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Folders on the board are `folders` and `homes` (which idea is in which) in its file. Each is a board of its own, and `places` count from its top left,
   so `moveTo` gives what it moves a new place. Searching (`flow`) shows ideas of all folders in rows and must not save places. Deleting a folder keeps what is in it.
   `layout` and `setLayout` are the whole arrangement, for one step to undo. `tests/drivers/folders.js` tries it.
+- An opened idea with beats is the page's piece (`sketch.js`): `exchange` in `index.html` puts it in the place of the score, and `Sketch` stands in
+  for the host, through `Transport.stand`. So whatever works on a score works there without code of its own; keep it that way, and hide what makes
+  no sense with one track (`body.sketch`). What the real host says waits in `Sketch.holds` until `leave`. The score and its undo steps come back
+  as they were; each idea keeps its own until Ravel is closed. Its look is `view` in its file, in the format of `settings.js`; `edited` says that the user wrote in it.
+  Here, and only here, edits are saved without another click, as the user asked to edit ideas. `tests/drivers/sketch.js` tries it. Half an hour of music takes about a second to draw again.
 - An idea over the score (`laid.js`) is drawn by abcjs as a part with `idea` set, first in `Score.toABC`, so its notes stand over the
   score's beats. `view.voices` and `view.map` leave it out, so nothing that edits or counts tracks sees it; `view.over` has it, and
   `view.drawn` has all voices as abcjs counts them. `dress` then cuts its staves to its bars. Only in panorama. The piece's settings keep `{ id, at, shift, speed, part }`,
   never notes. All ideas share these staves, so they can't overlap. Teal is the user's own: ideas and takes.
-- Ideas last up to half an hour, as the user improvises for minutes, so never draw or send a whole one at once. A card shows four bars, an opened
+- Ideas last up to half an hour, as the user improvises for minutes, so never draw a whole one on a card or over the score. A card shows four bars, a free
   idea is drawn as it is scrolled, and 16 bars lie over the score until the user chooses others (`part`, in bars). `Laid.list()` gives that part as `idea`,
   and the rest as `idea.whole`. Recordings are saved in pieces. `tests/drivers/long-ideas.js` tries all this.
 - An idea played freely is `free`: its notes are in seconds (960 ticks each), so it is drawn by `strip`, not engraved, and can't lie over a score.
@@ -169,7 +174,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   `set_idea_beats`. `find` asks `Listen.learnBeats` instead, which is right about half the time, so **½**, **×2** and tapping stay beside it. Recording on the board (`Listen.start({ board: true })`) is always free. `#take` moves between the score and the board with `Ideas.open`.
 - Directions for Claude (`directMenu` in `laid.js`) are saved with the idea, in its own ticks, so they follow it to other bars and pieces. Claude gets
   them with the notes from `read_idea`, which without `idea` tells only of those over the score, and doesn't count as
-  reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`. Planned next: writing inside an idea.
+  reading the score (`seen`). Orchestrate only fills in the request. The parts come through `write_music`.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.

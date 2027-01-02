@@ -51,7 +51,7 @@ addEventListener("load", async () => {
   await first("arrange_board", { change: [{ number: 1, text: "Finale" }], remove: [2] }); log(JSON.stringify((await disk()).texts));
   $("said").querySelector("button").click(); await pause(); log("undone on the board " + JSON.stringify((await disk()).texts));
   await first("change_idea", { idea: "Opening", delete: true }); log(JSON.stringify((await disk()).ideas)); await show("undo"); log(JSON.stringify((await disk()).ideas));
-  await first("show_ideas", { idea: "Opening" }); await first("play", { idea: "Opening" }); check("sounds", Sound.on); await first("play", { action: "stop" }); check("silent", !Sound.on);
+  await first("show_ideas", { idea: "Opening" }); await first("play", { idea: "Opening" }); check("sounds", Sound.on); await first("play", { action: "stop" }); check("silent", !Sound.on); await first("show_music", { score: true });
   await first("show_music", { from_bar: 1 }); check("back at the score", !Ideas.shown);
   await first("change_idea", { idea: "Nothing" }); await first("refresh");
   check("the music is as it was", JSON.stringify(tracks[0]) === violin && !tracks[1].length); check("nothing went wrong", msg() === "", msg());

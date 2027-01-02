@@ -1,0 +1,95 @@
+yes it opens like a score, in panorama
+yes with its name over it
+yes on two staves, in its tempo
+yes what is only for a score is gone
+yes looking changes nothing
+yes pages
+typed: 0-3840:48 0-960:72 960-1920:74 1920-3840:76 3840-7680:43 3840-5760:71 5760-7680:76
+yes it is saved on the board
+marked: [960,1920,76,"",["staccato"],-1,0.5,null,null,null]
+yes marks are saved
+undone twice: [960,1920,74,"",["staccato"],-1,null,null,null,null]
+yes the piano roll works
+yes its key is saved
+yes chords
+yes what is recorded into it waits to be added
+yes and keeps the idea open
+yes then it belongs to the idea
+yes in one step
+yes it plays from a bar, with the playhead
+yes and stops
+yes the host's news waits
+yes the score is as it was left
+yes its own news arrived
+yes its own steps are undone
+yes the idea can still be undone
+yes another name
+yes it has no other instruments
+yes even without notes it stays on the board
+yes back on the board, its card is there
+yes and after a restart
+yes one without beats isn't a score yet
+found: 120,16,16
+yes twice as fast
+yes says that changes are gone
+yes undo brings them back
+yes step by step
+yes to where it had no beats
+
+> show_ideas {"idea":"Answer"}
+The user sees the idea "Answer". It is open like a score of its own: look_at_piece, read_music, write_music, mark_music, play and the others are about it now, until show_music with score.
+
+> write_music {"title":"wrote a turn","bars":[{"track":1,"bar":1,"notes":"1 G4 1; 2 A4 1; 3 F4 2"}]}
+error: Use look_at_piece first: the user opened another project, or its tracks changed, since you last looked.
+
+> look_at_piece {}
+Idea: Answer
+Tempo: 90 at the start
+Meter: 4/4
+Key signature: C major or its relative minor, chosen by the user
+Length: 1 bar
+
+Tracks:
+1. Voice: 2 notes, F4 to G4, throughout
+
+Selected in Ravel: nothing
+Playhead: bar 1
+This is the user's idea "Answer", open by itself, not the score. show_music with score goes back to the score.
+
+> read_music {"from_bar":1,"to_bar":1}
+Tracks: 1. Voice
+A track that isn't listed in a bar is silent there.
+
+Bar 1 (4 quarters long)
+1: 1 G4 2; 3 F4 2
+
+This is reading …. Give it as "since" the next time you read.
+This is the user's idea "Answer", open by itself, not the score. show_music with score goes back to the score.
+
+> write_music {"title":"wrote a turn","bars":[{"track":1,"bar":1,"notes":"1 G4 1; 2 A4 1; 3 F4 2"}]}
+Done. The user sees it marked in the score, can play it, and can keep or undo it.
+These bars now:
+Tracks: 1. Voice
+A track that isn't listed in a bar is silent there.
+
+Bar 1 (4 quarters long)
+1: 1 G4 1; 2 A4 1; 3 F4 2
+yes Claude wrote into the idea, in yellow
+0-960:67 960-1920:69 1920-3840:65
+
+> take_back {}
+Took back: wrote a turn. Read those bars again before you write in them.
+yes taken back
+
+> show_music {"score":true}
+The user sees the score.
+yes the score is back
+
+> show_ideas {"idea":"Answer"}
+The user sees the idea "Answer". It is open like a score of its own: look_at_piece, read_music, write_music, mark_music, play and the others are about it now, until show_music with score.
+
+> lay_idea {"idea":"Answer","bar":1}
+Done. The user can keep or undo it. It lies over bar 1, moved down 5 semitones, at speed 1.
+yes laying it goes back to the score
+yes deleted, the board shows
+yes nothing went wrong

@@ -260,7 +260,7 @@
   body.board :is(#room, .ribbon, [role=tablist], #name, #b-ask) { display: none !important; } body.board #claude { margin-left: auto; }
   #ideas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   #boardtools { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--line); } #boardtools .gap { flex: 1; }
-  #ideas input { height: 32px; min-width: 0; padding: 0 11px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; } #findidea { width: 200px; }
+  :is(#ideas, #ideabar) input { height: 32px; min-width: 0; padding: 0 11px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; } #findidea { width: 200px; }
   #boarddesk { flex: 1; min-height: 0; overflow: auto; position: relative; scrollbar-width: none; background-color: light-dark(#e7eaee, #141518); } #boarddesk::-webkit-scrollbar { display: none; }
   #board { position: relative; min-width: 100%; min-height: 100%; background: radial-gradient(light-dark(#ccd2da, #2a2d33) 1px, transparent 1.2px) 0 0 / 22px 22px; }
   .card, .jotting { position: absolute; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; }
@@ -268,14 +268,16 @@
   :is(.card, .jotting).held { cursor: grabbing; z-index: 2; box-shadow: 0 14px 34px #0003; } .card.chosen { z-index: 1; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px #0002; }
   .card h3 { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card .notes { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; } .card .notes svg { display: block; flex: none; } .card .more { color: #626976; font-size: 18px; }
-  #ideas .meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--soft); font-size: 12px; white-space: nowrap; } #ideas .meta svg { flex: none; width: 15px; height: 15px; } #ideas .where { margin-left: auto; padding-left: 12px; color: var(--idea); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  :is(#ideas, #ideabar) .meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--soft); font-size: 12px; white-space: nowrap; } :is(#ideas, #ideabar) .meta svg { flex: none; width: 15px; height: 15px; } :is(#ideas, #ideabar) .meta .where { margin-left: auto; padding-left: 12px; color: var(--idea); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
   .card .acts { display: none; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .card.chosen .acts { display: flex; } .card .acts button { height: 29px; font-size: 12.5px; }
-  :is(#ideas, #laid, #where) button.main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+  :is(#ideas, #ideabar, #laid, #where) button.main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
   .jotting { border: 1px solid transparent; border-radius: 4px; white-space: pre-wrap; } .jotting[contenteditable=plaintext-only] { cursor: text; user-select: text; -webkit-user-select: text; min-width: 90px; }
   .jotting.heading { padding: 1px 6px; font-size: 17px; font-weight: 600; color: light-dark(#414855, #c3c9d4); } .jotting.note { width: 196px; min-height: 42px; padding: 10px 13px; line-height: 1.45; background: #fbf6e6; color: #3a3524; border-color: #e5dcc0; box-shadow: 0 4px 12px #0000000d; } .jotting.chosen { border-color: var(--accent); }
   #noideas { position: absolute; inset: 90px 0 auto; margin: 0 auto; color: var(--soft); } #noideas h2 { color: var(--ink); }
-  #idea { flex: 1; min-height: 0; display: flex; flex-direction: column; } #idea header { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--line); }
-  #idea header > button { flex: none; white-space: nowrap; } #idea header input { flex: 1 1 160px; min-width: 140px; font-size: 15px; font-weight: 600; border-color: transparent; } #idea header input:hover { border-color: var(--line); } #idea .acts { display: flex; gap: 6px; }
+  :is(#ideabar, #idea header) { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--bar); border-bottom: 1px solid var(--line); } #ideabar[hidden] { display: none; }
+  body.sketch :is(#name, .group:has(#part), .group:has(#b-instruments), #b-lay, #layhere) { display: none; }
+  #idea { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  :is(#ideabar, #idea header) > button { flex: none; white-space: nowrap; } :is(#ideabar, #idea header) input { flex: 1 1 160px; min-width: 140px; font-size: 15px; font-weight: 600; border-color: transparent; } :is(#ideabar, #idea header) input:hover { border-color: var(--line); } :is(#ideabar, #idea) .acts { display: flex; gap: 6px; }
   #idea main { flex: 1; overflow: auto; width: auto; margin: 22px; } #idea .paper { margin: 0 0 18px; } #idea .meta { color-scheme: light; margin: 0 0 18px; } #idea .meta .where { margin: 0; }
   #said { position: fixed; z-index: 4; left: 0; right: 0; bottom: 84px; margin: auto; width: fit-content; max-width: 90vw; display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 16px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; } #said:empty { display: none; } #said button { color: #9dbaff; font-weight: 600; } #said button:hover { background: #3a3f4a; }
   #lanes { position: absolute; inset: 0; pointer-events: none; } .lane { position: absolute; border: 1.5px dashed #2f9a9f; border-radius: 7px; background: #0b7f8612; pointer-events: auto; cursor: pointer; } .lane.chosen { border-style: solid; background: #0b7f861f; }
@@ -300,12 +302,12 @@
   .folder { width: 260px; background: #f5f7fa; } .folder h3 { display: flex; align-items: center; gap: 8px; } .folder h3 svg { flex: none; width: 20px; height: 20px; color: var(--accent); } .folder h3 span { min-width: 20px; overflow: hidden; text-overflow: ellipsis; cursor: inherit; } .folder h3 span[contenteditable=plaintext-only] { outline: none; cursor: text; user-select: text; -webkit-user-select: text; text-overflow: clip; }
   .folder .names { overflow: hidden; text-overflow: ellipsis; } .folder.chosen { width: auto; min-width: 260px; } .folder.aimed { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: #e6edfb; }
   #foldermenu { inset: auto; width: 250px; padding: 10px; max-height: 60vh; overflow: auto; } #foldermenu h3 { margin: 2px 4px 8px; font-size: 13px; } #foldermenu .option { width: 100%; justify-content: flex-start; text-align: left; } #foldermenu .option:disabled { opacity: .45; }
-  #ideas { position: relative; } #ideas #take[data-mode=checking] { display: none; } .strip rect { fill: var(--idea); } .strip line { stroke: var(--line); } .strip text { fill: var(--soft); font-size: 11px; } #idea .hint { margin: 0 0 20px; color: var(--soft); } #idea .acts { flex-wrap: wrap; justify-content: flex-end; } #idea .acts select { height: 32px; }
+  #ideas { position: relative; } #ideas #take[data-mode=checking] { display: none; } .strip rect { fill: var(--idea); } .strip line { stroke: var(--line); } .strip text { fill: var(--soft); font-size: 11px; } #idea .hint { margin: 0 0 20px; color: var(--soft); } :is(#ideabar, #idea) .acts { flex-wrap: wrap; justify-content: flex-end; } :is(#ideabar, #idea) .acts select { height: 32px; }
   :is(#room, #ideas):has(#take:not([hidden])) ~ #message { bottom: 92px; }
   #message:empty { display: none; }
   body:has(:is(#laid, #where, #strip):not([hidden])) #message { bottom: 142px; }
   @media (max-width: 800px) { main { margin-top: 12px; } #b-ask { padding: 0 6px; } #b-ask span { display: none; } }
-  @media print { #top, #ask, #strip, #take, #trace, #harmony, #staves, #overlay, #playhead, #names, #message, .tint, #lanes, #aim, #laid, #where, #said, #ideas, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
+  @media print { #top, #ask, #strip, #take, #trace, #harmony, #staves, #overlay, #playhead, #names, #message, .tint, #lanes, #aim, #laid, #where, #said, #ideas, #ideabar, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
     #room, #sheet { display: block; } #desk { overflow: visible; } #table { width: auto; padding: 0; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>
@@ -405,6 +407,7 @@
   <button type="button" id="explore" class="outlined">List script functions</button>
 </div>
 <div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button><button type="button" role="menuitem" id="recordhere">Record from here</button><button type="button" role="menuitem" id="askhere">Ask Claude</button><button type="button" role="menuitem" id="keephere">Keep as an idea</button><button type="button" role="menuitem" id="layhere">Lay an idea here…</button></div>
+<div id="ideabar" hidden></div>
 <div id="laidmenu" popover="manual" role="dialog" aria-label="Idea"></div>
 <div id="room">
 <div id="sheet">
@@ -455,6 +458,7 @@
 <script src="editor.js"></script>
 <script src="sound.js"></script>
 <script src="ideas.js"></script>
+<script src="sketch.js"></script>
 <script src="laid.js"></script>
 <script src="instruments.js"></script>
 <script src="rhythm.js"></script>
@@ -508,7 +512,30 @@ function rearranged(now, place) {
 const leaves = (was, now) => was.file !== now.file || now.tracks.length < was.tracks.length
   || !!(was.settings && now.settings && was.settings.id !== now.settings.id);
 
-const scoreTitle = () => meta.file.replace(/\.[^.]+$/, "") || "Untitled";
+const scoreTitle = () => meta.title || meta.file.replace(/\.[^.]+$/, "") || "Untitled";
+
+// Scrolls to where a piece was left, as soon as it is in sight.
+let resume = null;
+function goBack() { if (resume) desk.scrollTo(...resume); resume = null; }
+
+// Puts another piece in the place of this one: an idea from the board, or the score again.
+// Takes and returns all that the page knows about a piece.
+function exchange(next) {
+  clearTimeout(timer); Laid.cancel();
+  const was = { meta, tracks, pos, part: $("part").value, at: [desk.scrollLeft, desk.scrollTop], settings: null, editor: null };
+  ({ meta, tracks, pos } = next); view = null;
+  clock = null; lit = lastAbc = ""; strayed = false;
+  was.editor = Editor.exchange(next.editor);
+  was.settings = Settings.exchange(next.settings || { host: meta });
+  Claude.forget(); Numerals.opened(); Chat.opened(); Instruments.update(true);
+  if (meta) updateParts();
+  $("part").value = next.part;
+  $("name").textContent = $("name").title = meta ? scoreTitle() : "Ravel";
+  if (meta) render(); else showEmpty();
+  resume = next.at || [around.x, around.y];
+  if (!Ideas.shown) goBack();
+  return was;
+}
 
 function updateParts() {
   const sel = $("part"), old = sel.value;
@@ -589,15 +616,15 @@ function render() {
 // Nothing to draw: clears all that was there and says why. A score may have been
 // wide and scrolled far along, which would leave the words out of sight.
 function showEmpty(choice) {
-  const main = document.querySelector("main"), shown = choice === "all" ? order() : [choice === "current" ? meta.current : +choice];
-  const known = shown.every(i => tracks[i] || !meta.tracks[i]), several = meta.tracks.length > shown.length; // else they are still on their way
+  const main = document.querySelector("main"), shown = !meta ? [] : choice === "all" ? order() : [choice === "current" ? meta.current : +choice];
+  const known = !!meta && shown.every(i => tracks[i] || !meta.tracks[i]), several = known && meta.tracks.length > shown.length; // else they are still on their way
   lastAbc = lit = ""; view = visual = natural = null;
   $("paper").innerHTML = ""; $("paper").removeAttribute("style");
   main.style.width = ""; main.classList.remove("panorama", "scrolled");
   desk.scrollTo(around.x, around.y);
   $("empty").hidden = known; $("silent").hidden = !known;
-  $("silent").querySelector("h2").textContent = !meta.tracks.length ? "This project has no tracks yet" : several ? "This track has no notes yet" : "This project has no notes yet";
-  $("silent").querySelector("p").textContent = !meta.tracks.length ? "Choose Instruments in the Home tab to add one, or add a track in Instrument X."
+  if (known) $("silent").querySelector("h2").textContent = Sketch.on ? "This idea has no notes" : !meta.tracks.length ? "This project has no tracks yet" : several ? "This track has no notes yet" : "This project has no notes yet";
+  if (known) $("silent").querySelector("p").textContent = Sketch.on ? "Click Edit to write some here." : !meta.tracks.length ? "Choose Instruments in the Home tab to add one, or add a track in Instrument X."
     : "Click Edit to write some here, or add them in Instrument X." + (several ? " To see the other tracks, choose All tracks." : "");
   $("harmony").hidden = $("staves").hidden = true;
   Editor.moved(); Editor.draw(); Laid.draw(); Numerals.update(); showPosition();
@@ -928,6 +955,7 @@ $("clef").addEventListener("change", () => {
 addEventListener("paste", e => {
   const found = [...e.clipboardData.getData("text").matchAll(/@@IXS([\s\S]*?)IXS@@/g)];
   if (!found.length) return;
+  if (Sketch.on && !Ideas.open(false)) return;
   tracks = {}; Editor.detach();
   found.forEach(m => receive(JSON.parse(m[1])));
   setStatus("Pasted score", "live");
@@ -979,7 +1007,7 @@ Transport.start(msg => {
   if (msg.t === "piano") return Listen.heard(msg);
   if (msg.t === "notice") return Editor.message(msg.text);
   if (!heard) { heard = true; if (connection === "live") showMode("live"); }
-  receive(msg);
+  if (!Sketch.holds(msg)) receive(msg);
 });
 Ideas.load();
 </script>

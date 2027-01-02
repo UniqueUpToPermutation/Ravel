@@ -43,9 +43,9 @@ addEventListener("load", async () => {
   $("findidea").value = "bar 1"; $("findidea").dispatchEvent(new Event("input")); await sleep(50); log("found: " + names());
   $("findidea").value = ""; $("findidea").dispatchEvent(new Event("input"));
   q("#board .card").find(c => c.dataset.id === one.id).querySelector(".acts .main").click(); await sleep(150);
-  const input = document.querySelector("#idea input"); input.focus(); input.value = "Answer"; input.blur();
-  check("an idea opens and takes a new name", q("#idea .abcjs-note").length > 0 && (await disk()).ideas.some(i => i.name === "Answer"));
-  key("Delete"); await until(() => Ideas.all().length === 1); check("Delete puts it away", !Ideas.get(one.id) && !q("#idea:not([hidden])").length);
+  await settle(); const input = document.querySelector("#ideabar input"); input.focus(); input.value = "Answer"; input.blur();
+  check("an idea opens and takes a new name", q("#paper .abcjs-note").length > 0 && (await disk()).ideas.some(i => i.name === "Answer"));
+  press("#ideabar", "‹"); await sleep(50); key("Delete"); await until(() => Ideas.all().length === 1); check("Delete puts it away", !Ideas.get(one.id) && !q("#idea:not([hidden])").length);
   press("#said", "Undo"); await until(() => Ideas.all().length === 2); check("and Undo brings it back", !!Ideas.get(one.id));
   $("b-score").click(); await sleep(150);
 
@@ -94,7 +94,7 @@ addEventListener("load", async () => {
   const sung = Ideas.all()[2]; log("sung: " + [sung.name, sung.source, sung.bpm, sung.meters, sung.notes.map(n => n[0] + "-" + n[1] + "/" + n[2]).join(" "), JSON.stringify(sung.recording)].join(" | "));
   check("the score is as it was before the take", music(0) === before);
   const wav = await (await fetch("/recording/" + sung.id)).arrayBuffer(); check("its recording is kept beside it", wav.byteLength === 44 + 3200, wav.byteLength);
-  Ideas.open(true, sung.id); press("#idea", "Delete the recording"); await sleep(200);
+  Ideas.open(true, sung.id); press("#ideabar", "Delete the recording"); await sleep(200);
   check("and can be deleted alone", !(await disk()).ideas.find(i => i.id === sung.id).recording && (await fetch("/recording/" + sung.id)).status === 404 && Ideas.all().length === 3);
   Ideas.open(false);
   check("nothing went wrong", msg() === "", msg());

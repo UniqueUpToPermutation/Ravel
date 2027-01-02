@@ -171,7 +171,7 @@ Undid 1 step. Look at the piece and read the bars again before you change more.
 ["Bars 1–2","Opening"]
 
 > show_ideas {"idea":"Opening"}
-The user sees the idea "Opening".
+The user sees the idea "Opening". It is open like a score of its own: look_at_piece, read_music, write_music, mark_music, play and the others are about it now, until show_music with score.
 
 > play {"idea":"Opening"}
 Playing the idea "Opening" in Ravel, by itself.
@@ -180,6 +180,9 @@ yes sounds
 > play {"action":"stop"}
 Stopped.
 yes silent
+
+> show_music {"score":true}
+The user sees the score.
 
 > show_music {"from_bar":1}
 The user sees bar 1, selected.
