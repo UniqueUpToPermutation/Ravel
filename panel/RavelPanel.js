@@ -352,7 +352,9 @@ function findNote(track, n) {
     var group = ref.getTarget();
     var offset = ref.getTimeOffset();
     for(var i = 0; i < group.getNumNotes(); i ++) {
-      var note = group.getNote(i);
+      var note = group.getNote(i), on = note.getOnset() + offset;
+      // Splitting or trimming a group leaves hidden notes outside its range.
+      if(!ref.isMain() && (on < ref.getOnset() || on >= ref.getEnd())) continue;
       if(toTicks(note.getOnset() + offset) == n[0] &&
          toTicks(note.getEnd() + offset) == n[1] &&
          Math.round(note.getPitch() + ref.getPitchOffset()) == n[2])

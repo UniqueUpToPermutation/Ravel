@@ -104,7 +104,12 @@ const Editor = (() => {
     if (!result.ok) {
       queue = []; undo = []; redo = []; settled();
       message(refusal(result, stopped));
-    } else message(result.errors.length ? "Instrument X refused a change: " + result.errors[0] : "");
+    } else {
+      const now = new Map(result.tracks.map(t => [t.i, t.notes]));
+      const kept = ops.some(o => o.k === "del" && (now.get(o.i) || []).some(n => same(n, o.from)) && !ops.some(p => p.to && p.i === o.i && same(p.to, o.from)));
+      message(result.errors.length ? "Instrument X refused a change: " + result.errors[0]
+        : kept ? "Instrument X kept a note that was deleted here. Delete it in Instrument X instead." : "");
+    }
     if (queue.length) { flush(); return outcome; }
     Object.keys(server).forEach(i => tracks[i] = server[i]);
     render();
@@ -631,6 +636,13 @@ const Editor = (() => {
       });
       return;
     }
+    // While writing, with nothing selected, it takes back the note before the caret.
+    if (S.input && S.caret && !parts().length) {
+      const before = voice().notes.filter(n => n.layer === S.layer && n.on < S.caret.t), on = Math.max(...before.map(n => n.on));
+      choose(before.filter(n => n.on === on).map(n => ({ track: trackOf(voice(), n.layer), raw: n.raw })));
+    }
+    if (!parts().length) return message(S.input ? "There is no note before the caret to delete." : S.bar ? "There are no notes to delete in the selected bars." : "Click a note to select it first, then press Delete.");
+    if (S.input && S.caret) S.caret.t = Math.min(...parts().flatMap(p => p.sel.map(n => n[0]))); // what is typed next takes its place
     each(() => {
       const gone = S.sel; S.sel = [];
       commit(S.track, tracks[S.track].filter(n => !gone.some(s => same(s, n))));
@@ -905,6 +917,7 @@ const Editor = (() => {
   function startDrag(event) {
     if (event.button || !view) return;
     // Editing makes room for more bars, so work out first what was clicked.
+    first = !S.on; skipClick = false;
     pressed = S.on ? null : { at: aim(event) };
     if (!S.on) toggle();
     if (!S.on) return;
@@ -981,14 +994,18 @@ const Editor = (() => {
     el("overlay").append(d);
   }
 
-  function released() {
-    const done = drag;
-    drag = null;
-    if (!done || !done.moved) return;
+  function released(event) {
+    const done = drag, moved = done && done.moved, opened = first;
+    drag = null; first = false;
+    // Turning editing on drew the page again under the pointer, and a browser sends no
+    // click when what was pressed is gone, so this press is finished here.
+    if (!moved && pressed) click(event);
+    if (!moved && !opened) return;
     skipClick = true; setTimeout(() => skipClick = false, 0);
+    if (!moved) return;
     if (done.note && done.note.steps) move("step", done.note.steps); else draw();
   }
-  let skipClick = false;
+  let skipClick = false, first = false; // first: this press turned editing on
 
   function click(event) {
     if (!S.on || skipClick) return;
@@ -1620,7 +1637,9 @@ const Editor = (() => {
   function detach() { attached = false; if (S.on) toggle(); server = {}; }
 
   function keys(e) {
-    if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName) || arranging || document.querySelector("dialog[open]")) return;
+    // Delete means nothing to a menu or a checkbox, so there it still goes to the score.
+    const erases = /^(Backspace|Delete)$/.test(e.key) && e.target.matches("select, [type=checkbox], [type=radio]");
+    if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName) && !erases || arranging || document.querySelector("dialog[open]")) return;
     const cmd = e.metaKey || e.ctrlKey, k = e.key;
     if (drag && drag.note && drag.moved) { // Esc puts the note back; other keys wait
       if (k === "Escape") { drag.note.canceled = true; drag.note.steps = 0; draw(); }
