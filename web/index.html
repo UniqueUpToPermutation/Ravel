@@ -70,8 +70,8 @@
   .dyn { font: italic 700 18px/1 var(--serif); }
   [popover] { position: fixed; inset: 142px 16px auto auto; margin: 0; padding: 16px; color: var(--ink);
     background: var(--bar); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 36px #0003; }
-  #menu { inset: auto; padding: 5px; border-radius: 9px; }
-  #menu:popover-open { display: flex; flex-direction: column; } #menu button { height: 28px; justify-content: flex-start; }
+  :is(#menu, #boardmenu) { inset: auto; padding: 5px; border-radius: 9px; }
+  :is(#menu, #boardmenu):popover-open { display: flex; flex-direction: column; } :is(#menu, #boardmenu) button { height: 28px; justify-content: flex-start; }
   #b-play { min-width: 64px; }
   #instruments { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; color: var(--ink); background: var(--bar);
     border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 70px #0006; overflow: hidden; }
@@ -436,12 +436,13 @@
 <aside id="ask" aria-label="Conversation with Claude" hidden></aside>
 </div>
 <section id="ideas" aria-label="Board of ideas" hidden>
-  <div id="boardtools"><button type="button" id="recordidea" class="main" title="Record an idea, without a click (M)">Record</button><select id="boardear" aria-label="What you record"><option value="voice">Voice</option><option value="piano">Piano</option></select><button type="button" id="addheading" class="outlined">Add a heading</button><button type="button" id="addnote" class="outlined">Add a note</button><button type="button" id="addfolder" class="outlined">New folder</button><span class="gap"></span>
+  <div id="boardtools"><button type="button" id="recordidea" class="main" title="Record an idea, without a click (M)">Record</button><select id="boardear" aria-label="What you record"><option value="voice">Voice</option><option value="piano">Piano</option></select><span class="gap"></span>
     <input id="findidea" type="search" placeholder="Find an idea" aria-label="Find an idea"><select id="whichideas" aria-label="Which ideas to show"><option value="all">All ideas</option><option value="here">This piece</option></select><button type="button" id="ideasfolder" title="Ideas are files on this computer">Show files</button></div>
   <nav id="boardpath" aria-label="Folder" hidden></nav>
   <div id="boarddesk"><div id="noideas" class="empty" hidden><h2></h2><p></p></div><div id="board"></div></div>
   <div id="idea" hidden></div>
 </section>
+<div id="boardmenu" popover="manual" role="menu" aria-label="Board"><button type="button" role="menuitem" id="addheading">Add a heading</button><button type="button" role="menuitem" id="addnote">Add a note</button><button type="button" role="menuitem" id="addfolder">New folder</button></div>
 <div id="foldermenu" popover role="dialog" aria-label="Move to a folder"></div>
 <div id="said" role="status"></div>
 <div id="message" role="alert"></div>

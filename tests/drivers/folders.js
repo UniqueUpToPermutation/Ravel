@@ -4,6 +4,8 @@ addEventListener("load", async () => {
   await sleep(300);
   const check = (name, ok, got) => log((ok ? "yes " : "NO  ") + name + (ok || got === undefined ? "" : ": " + JSON.stringify(got)));
   const q = s => [...document.querySelectorAll(s)], press = (box, text) => { const b = q(box + " button").find(b => b.textContent.startsWith(text)); if (b) b.click(); else log("NO BUTTON " + text); };
+  // Adds something from the menu of the empty board, in the middle of it.
+  const fresh = (id, dx = 0) => { const d = $("boarddesk"), r = d.getBoundingClientRect(), x = r.left + r.width * 0.6 + dx, y = r.top + r.height * 0.8; for (const [t, b] of [["mousedown", 2], ["mouseup", 0]]) d.dispatchEvent(new MouseEvent(t, { clientX: x, clientY: y, button: 2, buttons: b, bubbles: true })); if (!$("boardmenu").matches(":popover-open")) log("NO MENU"); $(id).click(); return [x - r.left + d.scrollLeft, y - r.top + d.scrollTop].map(Math.round); };
   const mouse = (type, to, x, y) => to.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, buttons: /up/.test(type) ? 0 : 1, bubbles: true, cancelable: true }));
   const disk = async () => { await sleep(150); return (await Transport.request({ do: "ideas", what: "load" })).board; };
   const seen = () => q("#board > *").map(e => e.querySelector("h3")?.textContent ?? e.textContent).sort().join(", "), path = () => $("boardpath").hidden ? "" : [...$("boardpath").children].map(e => e.textContent).join(" ");
@@ -23,8 +25,8 @@ addEventListener("load", async () => {
   Ideas.all().forEach((i, k) => Ideas.rename(i.id, ["Opening", "Answer"][k]));
   Ideas.open(true); await sleep(150); const names = Ideas.all().map(i => i.name); log("ideas: " + seen());
 
-  $("addfolder").click(); check("a new folder asks for its name", document.activeElement.isContentEditable); type("Quartet"); await sleep(50);
-  $("addfolder").click(); type("Songs"); await sleep(50); log("with folders: " + seen());
+  fresh("addfolder"); check("a new folder asks for its name", document.activeElement.isContentEditable); type("Quartet"); await sleep(50);
+  fresh("addfolder", 290); type("Songs"); await sleep(50); log("with folders: " + seen());
   check("dragging over a folder lights it up", await drag(cardOf(names[0]), cardOf("Quartet"))); log("after: " + seen() + " | " + $("said").textContent);
   check("it is saved", Object.keys((await disk()).homes).length === 1 && (await disk()).folders.length === 2);
   press("#said", "Undo"); await sleep(50); check("Undo takes it out", !!cardOf(names[0]));
@@ -34,7 +36,7 @@ addEventListener("load", async () => {
   await drag(cardOf("Songs"), cardOf("Quartet")); log("top: " + seen());
 
   cardOf("Quartet").focus(); key("Enter"); await sleep(100); log("inside: " + seen() + " | " + path());
-  $("addnote").click(); type("Try mutes"); await sleep(50); check("a note stays in its folder", (await disk()).texts[0].in === (await disk()).folders[0].id);
+  fresh("addnote"); type("Try mutes"); await sleep(50); check("a note stays in its folder", (await disk()).texts[0].in === (await disk()).folders[0].id);
   cardOf("Songs").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await sleep(50); log("deeper: " + path() + " | " + $("noideas").querySelector("h2").textContent);
   await Ideas.keepSelection(view.measures[0]); await sleep(50); check("what is kept here stays here", q("#board .card").length === 1);
   key("Escape"); key("Escape"); await sleep(50); check("Escape goes up", path() === "All ideas › Quartet", path());

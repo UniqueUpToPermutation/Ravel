@@ -4,6 +4,8 @@ addEventListener("load", async () => {
   await sleep(300);
   const check = (name, ok, got) => log((ok ? "yes " : "NO  ") + name + (ok || got === undefined ? "" : ": " + JSON.stringify(got)));
   const q = s => [...document.querySelectorAll(s)], named = (box, text) => q(box + " button").find(b => b.textContent.startsWith(text)), press = (box, text) => { const b = named(box, text); if (b) b.click(); else log("NO BUTTON " + text); };
+  // Adds something from the menu of the empty board, in the middle of it.
+  const fresh = (id, dx = 0) => { const d = $("boarddesk"), r = d.getBoundingClientRect(), x = r.left + r.width * 0.6 + dx, y = r.top + r.height * 0.8; for (const [t, b] of [["mousedown", 2], ["mouseup", 0]]) d.dispatchEvent(new MouseEvent(t, { clientX: x, clientY: y, button: 2, buttons: b, bubbles: true })); if (!$("boardmenu").matches(":popover-open")) log("NO MENU"); $(id).click(); return [x - r.left + d.scrollLeft, y - r.top + d.scrollTop].map(Math.round); };
   const mouse = (type, to, x, y, more) => to.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, buttons: /up|click/.test(type) ? 0 : 1, bubbles: true, cancelable: true, ...more }));
   const inBar = k => { const s = Editor.lines()[0].staff, o = $("stage").getBoundingClientRect(); return [o.left + (k ? s.bars[k - 1] : s.left) + 12, o.top + s.bottom - 2]; };
   const music = i => tracks[i].map(n => n[0] + "-" + n[1] + "/" + n[2]).join(" "), before = music(0), names = () => q("#board .card h3").map(h => h.textContent).sort().join(", ");
@@ -34,8 +36,9 @@ addEventListener("load", async () => {
   const card = q("#board .card").find(c => c.dataset.id === one.id), r = card.getBoundingClientRect(), title = card.querySelector("h3");
   mouse("mousedown", title, r.left + 20, r.top + 20); mouse("mousemove", $("boarddesk"), r.left + 90, r.top + 260); mouse("mouseup", $("boarddesk"), r.left + 90, r.top + 260);
   const place = (await disk()).board.places[one.id]; check("dragging a card moves it, and it stays", place && Math.abs(card.getBoundingClientRect().left - r.left - 70) < 2 && place[0] === card.offsetLeft && place[1] === card.offsetTop, place);
-  $("addheading").click(); document.activeElement.textContent = "Slow movement"; document.activeElement.blur();
-  $("addnote").click(); document.activeElement.textContent = ""; document.activeElement.blur();
+  const at = fresh("addheading"); document.activeElement.textContent = "Slow movement"; document.activeElement.blur();
+  fresh("addnote"); document.activeElement.textContent = ""; document.activeElement.blur();
+  check("the heading is where the click was", Math.hypot((await disk()).board.texts[0].x - at[0], (await disk()).board.texts[0].y - at[1]) < 2 && !$("boardmenu").matches(":popover-open"), at);
   check("a heading stays, an empty note doesn't", (await disk()).board.texts.map(t => t.kind + " " + t.text).join() === "heading Slow movement");
   $("findidea").value = "bar 1"; $("findidea").dispatchEvent(new Event("input")); await sleep(50); log("found: " + names());
   $("findidea").value = ""; $("findidea").dispatchEvent(new Event("input"));
