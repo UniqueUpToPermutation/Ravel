@@ -30,7 +30,7 @@ async function answer(question) {
   await say("I’ll look.");
   event({ type: "content_block_start", content_block: { type: "tool_use", name: "mcp__ravel__look_at_piece" } });
   await ready;
-  const piece = (await ask("tools/call", { name: "look_at_piece", arguments: {} })).content[0].text.split("\n")[0];
+  const piece = (await ask("tools/call", { name: "look_at_piece", arguments: {} })).content[0].text.split("\n").filter(l => /^(Title|Length)/.test(l)).join(", ");
   await say(`Question ${count}, asked ${safe ? "safely" : "UNSAFELY"}:\n${question}\n\n${piece}. **Bar 2** and bars 1 to 2, not bar 99.\n\n- one *two*\n- <b>three</b>`);
   result();
 }

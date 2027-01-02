@@ -113,7 +113,7 @@
   #ask form > div { display: flex; align-items: center; gap: 8px; } #ask form .tag { height: 24px; max-width: 230px; } #ask form .tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #ask .send { margin-left: auto; width: 28px; height: 28px; padding: 0; background: var(--accent); color: var(--on-accent); } #ask .send svg { width: 17px; height: 17px; }
   #ask .off { margin: 0 14px 14px; display: flex; align-items: center; gap: 10px; color: var(--soft); } #ask .off button { flex: none; height: 30px; background: var(--accent); color: var(--on-accent); font-weight: 500; }
-  #b-ask { width: 30px; height: 26px; padding: 0; } #b-ask svg { width: 18px; height: 18px; }
+  #b-ask { height: 28px; padding: 0 10px; gap: 6px; white-space: nowrap; font-weight: 500; } #b-ask svg { width: 18px; height: 18px; }
 
   /* Moved by dragging with the right button and zoomed with the wheel. */
   #room { flex: 1; min-height: 0; display: flex; } #sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -209,7 +209,7 @@
   #message { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw);
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
   #message:empty { display: none; }
-  @media (max-width: 800px) { main { margin-top: 12px; } }
+  @media (max-width: 800px) { main { margin-top: 12px; } #b-ask { padding: 0 6px; } #b-ask span { display: none; } }
   @media print { #top, #ask, #harmony, #staves, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
     #room, #sheet { display: block; } #desk { overflow: visible; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
@@ -226,7 +226,7 @@
       <button role="tab" id="tab-play" aria-controls="rib-play" aria-selected="false" tabindex="-1">Play</button>
       <button role="tab" id="tab-view" aria-controls="rib-view" aria-selected="false" tabindex="-1">View</button>
     </div>
-    <button type="button" id="b-ask" class="push" aria-pressed="false" aria-controls="ask" aria-label="Ask Claude" title="Ask Claude about the music"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 4.500h13v9h-7L6 16.500v-3H3.500z"/></svg></button>
+    <button type="button" id="b-ask" class="push" aria-label="Ask Claude" aria-pressed="false" aria-controls="ask" title="Open the conversation with Claude"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 4.500h13v9h-7L6 16.500v-3H3.500z"/></svg><span>Ask Claude</span></button>
     <button type="button" id="claude" role="switch" aria-checked="false">Claude</button>
     <span id="status" role="status">Connecting…</span>
     <span id="actions"></span>

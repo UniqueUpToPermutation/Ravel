@@ -44,6 +44,17 @@ addEventListener("load", async () => {
   box.value = "slowly"; press("Enter"); await until(() => last() === "This goes on"); $("claude").click();
   tell("switched off while answering", idle() + ", can type " + shown(box)); $("claude").click();
   panel.querySelector("header button").click(); tell("new conversation", last()); await ask("Hello?"); tell("knows nothing before", last());
+
+  // A project without notes, then one without tracks.
+  receive({ t: "track", i: 0, notes: [] }); receive({ t: "track", i: 1, notes: [] }); Editor.on && $("b-edit").click(); render();
+  tell("no notes", !view + ", " + $("silent").querySelector("h2").textContent);
+  panel.querySelector("[aria-label=Close]").click(); $("b-ask").click(); tell("opens", shown(box));
+  desk.dispatchEvent(new MouseEvent("contextmenu", { clientX: 300, clientY: 400, button: 2, bubbles: true, cancelable: true })); right(300, 400);
+  tell("menu on the empty page", $("menu").matches(":popover-open"));
+  await ask("How do I begin?"); tell("asked", last());
+  receive({ ...meta, tracks: [] }); await sleep(100);
+  tell("no tracks", $("silent").querySelector("h2").textContent); await ask("And now?"); tell("asked", last());
+
   panel.querySelector("[aria-label=Close]").click(); tell("closed", !shown(panel) + ", room again " + (desk.clientWidth === room));
   tell("nothing went wrong", msg() === "");
   log("done"); post({ do: "quit" });

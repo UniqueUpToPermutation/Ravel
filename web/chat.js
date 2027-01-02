@@ -12,7 +12,7 @@ const Chat = (() => {
   let topic = null, moved = false, asked = null; // what the next question is about; another piece was opened; the last question
   let answer = null, text = "", busy = null, job = 0;
 
-  const log = make("div", "log"), hint = make("p", "hint", "Ask about the music, or right-click a bar or a chord to ask about it.");
+  const log = make("div", "log"), hint = make("p", "hint", "Ask about the music, or for ideas to start with. Right-click a bar or a chord to ask about it.");
   log.setAttribute("role", "log");
   const box = make("textarea"), tag = make("span"), chip = make("button", "tag", tag, " ✕"), send = make("button", "send"), form = make("form", "", box, make("div", "", chip, send));
   const fresh = make("button", "", "New conversation"), shut = make("button", "", "✕"), on = make("button", "", "Turn on");
