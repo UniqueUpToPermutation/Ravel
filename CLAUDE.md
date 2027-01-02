@@ -308,7 +308,7 @@ Not yet confirmed in the real Instrument X:
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
 - recording a piano with a real microphone, tapping the beats, and Fix delay, all tried only in Chromium with made-up takes. The user has reported a delay after recording on the Mac, so the microphone itself seems to work, in
-  `Ravel.app` (`cargo run` has no usage text)
+  `Ravel.app`. Debug builds carry `assets/source-Info.plist` inside, so that `cargo run` has a microphone too; that is untried on a Mac
 - directions for an idea, and how well Claude orchestrates one
 - ideas: the folder, sound in the web view, and whether laid ideas are saved with the project
 - Claude adding and naming instruments, changing settings and chords, and working on the board of ideas

@@ -27,6 +27,14 @@ use wry::{PermissionKind, PermissionResponse, WebContext, WebViewBuilder, http::
 
 const PANEL: &str = include_str!("../panel/RavelPanel.js");
 
+// macOS gives the web view a microphone only if the program says what for. Ravel.app says so in its Info.plist;
+// a copy run from its source code has no such file, so it carries one inside. It has no bundle id on purpose:
+// with one, the web view might keep its settings elsewhere, or share them with Ravel.app.
+#[cfg(all(target_os = "macos", debug_assertions))]
+#[used]
+#[unsafe(link_section = "__TEXT,__info_plist")]
+static INFO: [u8; include_bytes!("../assets/source-Info.plist").len()] = *include_bytes!("../assets/source-Info.plist");
+
 enum Task {
     Tell(Value),
     Reply(Value, Value),
