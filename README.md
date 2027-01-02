@@ -109,6 +109,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | 2–7 | Note length, from a 32nd to a whole note |
 | Option+1 to 4 | Choose a voice |
 | ↑ ↓ | Move by step; add Shift for a semitone, or Cmd for an octave |
+| Drag a note | Change its pitch, along with any other selected notes |
 | Cmd+Z | Undo |
 
 The scroll wheel zooms, and dragging with the right button moves the score.

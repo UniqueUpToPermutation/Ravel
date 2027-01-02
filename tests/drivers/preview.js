@@ -35,6 +35,8 @@ addEventListener("load", async () => {
   await write("last beat of an empty bar", 1, 10560, 29, 3); await undo();
   await write("first bar of the other staff", 1, 0, 40); await undo();
   await write("added to a chord", 0, 960, 37); await undo();
+  await write("a second above", 0, 960, 34); log("  chord " + tracks[0].filter(n => n[0] === 960).map(n => n[2])); await undo();
+  await write("a second below", 0, 960, 32); log("  chord " + tracks[0].filter(n => n[0] === 960).map(n => n[2])); await undo();
   key("2", { altKey: true, code: "Digit2" }); point(Editor.place(4800).x, yAt(0, 31)); check("in the color of the voice", ghost().classList.contains("second"));
   await write("second voice", 0, 4800, 31); await undo(); key("1", { altKey: true, code: "Digit1" });
 
