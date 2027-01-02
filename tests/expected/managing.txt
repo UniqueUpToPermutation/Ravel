@@ -1,0 +1,197 @@
+
+> change_settings {}
+Settings now:
+key: auto
+shortest_note: 16
+triplets: on
+combine_players: on
+dynamics: on
+lyrics: off
+roman_numerals: off
+harmony_staves: off
+every_note: off
+dissonances: on
+resolutions: on
+layout: panorama
+zoom: fit
+follow_playback: on
+hear_notes: on
+editing: off
+clefs: all auto
+harmony_tracks: all
+
+> change_settings {"key":"B minor","shortest_note":32,"lyrics":true,"roman_numerals":true,"clefs":[{"track":2,"clef":"bass"}],"harmony_tracks":[1],"layout":"pages","zoom":"80","follow_playback":false}
+Done. The user can keep or undo it.
+Settings now:
+key: D major or its relative minor
+shortest_note: 32
+triplets: on
+combine_players: on
+dynamics: on
+lyrics: on
+roman_numerals: on
+harmony_staves: off
+every_note: off
+dissonances: on
+resolutions: on
+layout: pages
+zoom: 80
+follow_playback: off
+hear_notes: on
+editing: off
+clefs: 2. Line: bass
+harmony_tracks: 1
+strip: Claude set the key to B minor, set the shortest note to a 32nd, turned on lyrics, turned on Roman numerals, changed the clef of Line, chose the tracks of the harmony staves, switched to pages, zoomed to 80%, and turned off following playback
+yes all of it goes as one step
+yes and comes back
+yes a choice of the user's stays
+
+> change_settings {"key":"H major"}
+error: "H major" isn't a key. Write it like "D major" or "F# minor".
+
+> change_settings {"key":"G# major"}
+error: G# major needs more than seven sharps or flats. Use its other name.
+
+> change_settings {"zoom":"9"}
+error: zoom must be "fit" or a percentage from 20 to 400.
+
+> change_settings {"clefs":[{"track":9,"clef":"bass"}]}
+error: There is no track 9. Use the numbers from look_at_piece.
+
+> change_settings {"lyrics":"yes"}
+error: lyrics must be true or false.
+
+> correct_harmony {"corrections":[{"from_bar":1,"to_quarter":3,"chord":"Em7"},{"from_bar":2,"chord":"C/E","key":"C major"}]}
+Done. The user can keep or undo it.
+Keys:
+Bar 1: C major
+Bar 2: C major (chosen by the user)
+
+Chords, by bar and the quarter note where each starts:
+Bar 1, 1: Em7/G, iii65 (chosen by the user)
+Bar 1, 3: G/B, V6 (unsure; other readings: B°, Em, Cmaj7)
+Bar 1, 4: C, I
+Bar 2, 1: C, I (chosen by the user)
+Bar 2, 3: C/G, I64 (chosen by the user)
+yes the readings are gone
+
+> correct_harmony {"corrections":[{"from_bar":1,"chord":"Gsus"}]}
+error: Ravel can't name "Gsus". It knows chords like G, Gm, Gdim, Gaug, G7, Gmaj7, Gm7, Gm7b5, Gdim7 and G9. The bass comes from the notes.
+
+> correct_harmony {"corrections":[{"from_bar":1}]}
+error: Give a chord or a key for each correction.
+
+> correct_harmony {"corrections":[{"from_bar":1,"from_quarter":3,"to_quarter":2,"chord":"G"}]}
+error: There is nothing from quarter 3 of bar 1 to quarter 2 of bar 1.
+
+> look_at_ideas {}
+The board of ideas, newest first. It belongs to the user and is shared by all pieces.
+There are no ideas yet.
+
+> keep_idea {"from_bar":1,"to_bar":1,"tracks":[1],"name":"Opening"}
+Done. The user can keep or undo it. It is called "Opening" on the board.
+
+> keep_idea {"from_bar":1,"to_bar":2}
+Done. The user can keep or undo it. It is called "Bars 1–2" on the board.
+{"ideas":["Bars 1–2","Opening"],"texts":[]}
+undone {"ideas":["Opening"],"texts":[]}
+redone {"ideas":["Bars 1–2","Opening"],"texts":[]}
+
+> change_idea {"idea":"opening","name":"First bar"}
+Done. The user can keep or undo it.
+
+> read_idea {"idea":"First bar"}
+Idea "First bar" as it is on the board, in bars of its own, G major or its relative minor:
+yes has its old name
+
+> read_idea {"idea":"Opening"}
+Idea "Opening" as it is on the board, in bars of its own, G major or its relative minor:
+Bar 1: 1 G4 1 [p, slur]; 2 A4 1 [slur]; 3 B4 1; 4 C5 1 [ff, staccato, accent]
+
+> lay_idea {"idea":"Opening","bar":2}
+Done. The user can keep or undo it. It lies over bar 2, at its own pitch, at speed 1.
+yes lies there
+
+> lay_idea {"idea":"Opening","semitones":-12,"speed":2,"beat":3}
+Done. The user can keep or undo it. It lies over bar 2, moved down 12 semitones, at speed 2.
+
+> lay_idea {"idea":"Bars 1–2","bar":2}
+error: “Opening” already lies there, and ideas can't overlap.
+
+> direct_idea {"idea":"Opening","directions":[{"from_bar":2,"text":"Strings alone"}]}
+Done. The user can keep or undo it.
+
+> direct_idea {"idea":"Opening","directions":[{"from_bar":7,"text":"x"}]}
+error: The idea doesn't lie over bar 7.
+yes the direction shows
+
+> copy_idea {"idea":"Opening","track":2,"line":"top"}
+Done. The user sees it marked in the score, can play it, and can keep or undo it.
+These bars now:
+Tracks: 2. Line
+A track that isn't listed in a bar is silent there.
+
+Bar 2 (4 quarters long)
+2: 3 G3 0.5 [p, slur]; 3.5 A3 0.5 [slur]; 4 B3 0.5; 4.5 C4 0.5 [ff, staccato, accent]
+yes in yellow
+strip: Claude copied the idea “Opening” to Line, and 5 more
+yes no direction
+yes as it was laid
+yes off again
+
+> lay_idea {"idea":"Opening","off":true}
+Done. The user can keep or undo it. It is still on the board.
+yes lies there again
+
+> show_ideas {}
+The user sees the board of ideas.
+yes the board is open, with the switch in sight
+
+> arrange_board {"add":[{"kind":"heading","text":"Slow movement","x":40,"y":20},{"kind":"note","text":"Try the oboe"}],"move":[{"idea":"Opening","x":40,"y":80}]}
+Done. The user can keep or undo it.
+The board of ideas, newest first. It belongs to the user and is shared by all pieces.
+"Bars 1–2": 2 bars of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score on (today), at (place)
+"Opening": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score on (today), lies over this score from bar 1, at (place)
+
+Headings and notes between them:
+1. heading: Slow movement, at (place)
+2. note: Try the oboe, at (place)
+["Slow movement","Try the oboe"] Slow movement, Try the oboe | Claude arranged the board of ideas.Undo
+
+> arrange_board {"change":[{"number":1,"text":"Finale"}],"remove":[2]}
+Done. The user can keep or undo it.
+["Finale"]
+undone on the board ["Slow movement","Try the oboe"]
+
+> change_idea {"idea":"Opening","delete":true}
+Done. The user can keep or undo it.
+["Bars 1–2"]
+
+> undo {}
+Undid 1 step. Look at the piece and read the bars again before you change more.
+["Bars 1–2","Opening"]
+
+> show_ideas {"idea":"Opening"}
+The user sees the idea "Opening".
+
+> play {"idea":"Opening"}
+Playing the idea "Opening" in Ravel, by itself.
+yes sounds
+
+> play {"action":"stop"}
+Stopped.
+yes silent
+
+> show_music {"from_bar":1}
+The user sees bar 1, selected.
+yes back at the score
+
+> change_idea {"idea":"Nothing"}
+error: There is no idea called "Nothing". Use look_at_ideas for the names.
+
+> refresh {}
+Ravel is live with Instrument X, so the score is up to date.
+yes the music is as it was
+yes nothing went wrong
+"Bars 1–2":  "Opening": 1
+done

@@ -483,12 +483,14 @@ const Editor = (() => {
     return ok ? { left, count: ops.length, errors, change } : { problem: reason };
   }
 
+  const replacing = (track, from, to, notes) => tracks[track].filter(n => n[0] < from || n[0] >= to).map(n => n[0] < from && n[1] > from ? [n[0], from, ...n.slice(2)] : n).concat(notes);
+
   // Puts notes into a track from one time to another, in place of what is there. One step to undo.
   // Resolves to what went wrong, or "".
   async function put(track, from, to, notes) {
     const problem = draft ? DECIDE : await rest();
     if (problem) return problem;
-    const after = tracks[track].filter(n => n[0] < from || n[0] >= to).map(n => n[0] < from && n[1] > from ? [n[0], from, ...n.slice(2)] : n).concat(notes);
+    const after = replacing(track, from, to, notes);
     if (diff(track, tracks[track], after).length > MOST) return `That is more than ${MOST} notes at once. Copy a shorter idea.`;
     commit(track, after);
     return "";
@@ -1300,6 +1302,7 @@ const Editor = (() => {
   const tint = (part, layer) => part.classList.add("chosen", ...COLORS[Math.min(layer, 3)].split(" ").filter(Boolean));
 
   function draw() {
+    if (document.body.classList.contains("board")) return buttons(); // nothing can be measured behind the board of ideas
     fitCaret();
     const over = el("overlay");
     over.innerHTML = "";
@@ -2354,5 +2357,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { control, put, rest, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { control, put, replacing, rest, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();
