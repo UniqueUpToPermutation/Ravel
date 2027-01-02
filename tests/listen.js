@@ -1,0 +1,75 @@
+// Notes sung to a click: made-up sound through pitch.js, and made-up timing through rhythm.js.
+const fs = require("fs"), path = require("path"), web = path.join(__dirname, "../web/");
+const Pitch = require(web + "pitch.js"), WEIGHTS = require(web + "pitch-weights.js"), Rhythm = require(web + "rhythm.js");
+let bad = 0, seed = 7;
+const check = (name, ok, more = "") => { if (!ok) bad++; console.log((ok ? "yes " : "NO  ") + name + (more && " " + more)); };
+const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+const normal = () => Math.sqrt(-2 * Math.log(random() + 1e-9)) * Math.cos(2 * Math.PI * random());
+// [pitch, beats]; null is a rest
+const TUNE = [[62, 1], [66, 1], [69, 1.5], [67, .5], [66, 1], [64, 1], [62, 2], [null, 1], [69, .5], [69, .5], [71, 1], [69, 1], [66, 2], [64, 1], [62, 3]];
+const laid = tune => { let t = 0; return tune.flatMap(([p, d]) => { const on = t * 960; t += d; return p === null ? [] : [{ on, off: t * 960, pitch: p }]; }); };
+const text = list => list.map(n => `${n.on / 960}-${n.off / 960}:${n.pitch}`).join(" ");
+
+// A voice: harmonics, vibrato, a soft start and breath between the notes.
+function sing(notes, bpm, rate, { late = 0, off = 0 } = {}) {
+  const beat = 60 / bpm, end = notes[notes.length - 1].off / 960 * beat + 1, out = new Float32Array(Math.ceil(end * rate));
+  for (const n of notes) {
+    const a = n.on / 960 * beat + late, long = (n.off - n.on) / 960 * beat - 0.06;
+    let phase = 0;
+    for (let i = 0; i < long * rate; i++) {
+      const t = i / rate, hz = 440 * 2 ** ((n.pitch + off + 0.25 * Math.sin(2 * Math.PI * 5.5 * t) * Math.min(1, t * 3) - 69) / 12);
+      phase += 2 * Math.PI * hz / rate;
+      let v = 0;
+      for (let h = 1; h < 9; h++) v += Math.sin(h * phase) / h ** 1.3;
+      out[Math.floor(a * rate) + i] += 0.12 * v * Math.min(1, t / 0.03, (long - t) / 0.05);
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i] += 0.0008 * normal();
+  return out;
+}
+function hear(sound, rate, piece) {
+  const to16 = Pitch.resampler(rate), ear = Pitch.listener(WEIGHTS), frames = [];
+  for (let i = 0; i < sound.length; i += piece) { const last = i + piece >= sound.length; frames.push(...ear.push(to16(sound.subarray(i, i + piece), last), last)); }
+  return Pitch.notes(frames);
+}
+
+const tune = laid(TUNE), options = { bpm: 96, key: 2, shortest: 240 };
+for (const [rate, piece] of [[48000, 4096], [44100, 128]]) {
+  const heard = hear(sing(tune, 96, rate, { late: 0.11, off: -0.3 }), rate, piece), r = Rhythm.write(heard, options);
+  check(`a tune at ${rate}, 0.11 s late and flat`, text(r.notes) === text(tune), text(r.notes) === text(tune) ? `late ${r.late.toFixed(2)}` : "\n  " + text(r.notes) + "\n  " + text(tune));
+}
+check("silence", hear(new Float32Array(48000), 48000, 4096).length === 0 && Rhythm.write([], options).notes.length === 0);
+check("an octave for a higher part", Rhythm.write(hear(sing(laid([[50, 1], [52, 1], [54, 1], [55, 1]]), 96, 48000), 48000, 4096), { ...options, middle: 74 }).notes.map(n => n.pitch).join() === "74,76,78,79");
+
+// Timing and pitch as uneven as people's, without the sound.
+const RHYTHMS = [[1, 1, 1, 1], [1.5, .5, 2], [.5, .5, 1, .5, .5, 1], [2, 1, 1], [3, 1], [.75, .25, 1, 2], [1, .5, .25, .25, 2], [1 / 3, 1 / 3, 1 / 3, 1, 2], [4]];
+function trial(bpm, blur, cents, options = {}) {
+  let right = 0, place = 0, name = 0, doubt = 0, sure = 0, all = 0;
+  for (let k = 0; k < 150; k++) {
+    let p = 62 + Math.floor(random() * 10);
+    const scale = [0, 2, 4, 5, 7, 9, 11], off = (random() - 0.5) * 0.7, late = random() * 0.12;
+    const steps = [...Array(4)].flatMap(() => RHYTHMS[Math.floor(random() * RHYTHMS.length)]).map(d => {
+      do p += Math.floor(random() * 9) - 4; while (!scale.includes((p % 12 + 12) % 12) || p < 55 || p > 79);
+      return [p, d];
+    });
+    const notes = laid(steps).map(n => ({ ...n, on: Math.round(n.on), off: Math.round(n.off) })), s = t => t / 960 * 60 / bpm + late;
+    const heard = notes.map(n => ({ start: s(n.on) + normal() * blur, end: s(n.off) - 0.04 - random() * 0.08, pitch: n.pitch + off + normal() * cents / 100, sure: 0.9 }));
+    const got = Rhythm.write(heard, { bpm, key: 0, ...options }).notes;
+    notes.forEach((n, i) => {
+      const g = got.find(g => g.heard === heard[i]); all++;
+      if (!g) return;
+      const okay = g.on === n.on, named = g.pitch === n.pitch; place += okay; name += named; right += okay && g.off === n.off && named;
+      if (g.other !== null) doubt++; else if (!named) sure++;
+    });
+  }
+  const share = x => Math.round(x / all * 100);
+  return { right: share(right), place: share(place), name: share(name), doubt: share(doubt), wrong: share(sure) };
+}
+for (const [what, least, ...more] of [["steady singer", 90, 80, 0.025, 12], ["less steady", 75, 80, 0.045, 20], ["fast", 75, 126, 0.03, 15]]) {
+  const r = trial(...more);
+  check(`${what}: most notes right`, r.right >= least, JSON.stringify(r));
+}
+// Beats that come and go, as when no click was used.
+const free = { ticks: [0, 960, 1920, 2880, 3840], seconds: [0.5, 1.1, 1.9, 2.4, 3.2] };
+check("beats of uneven length", Rhythm.write([[0.5, 1.1, 60], [1.1, 1.5, 62], [1.5, 1.9, 64], [1.9, 3.2, 65]].map(([start, end, pitch]) => ({ start, end, pitch, sure: 1 })), { beats: free, exact: true, key: 0 }).notes.map(n => n.on).join() === "0,960,1440,1920");
+process.exit(bad ? 1 : 0);

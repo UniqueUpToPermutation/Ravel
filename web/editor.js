@@ -71,10 +71,13 @@ const Editor = (() => {
 
   function received(msg) {
     server[msg.i] = msg.notes;
-    if (busy || queue.length) return false; // keep showing local edits until confirmed
+    if (busy || queue.length || draft && draft.i === msg.i) return false; // keep showing local edits until confirmed
     tracks[msg.i] = msg.notes;
     return true;
   }
+
+  // Shows what the host holds, except where a draft is being checked.
+  const confirmed = () => Object.keys(server).forEach(i => { if (!draft || +i !== draft.i) tracks[i] = server[i]; });
 
   const linked = msg => { link = msg; Settings.retry(); };
   const outdated = () => !!meta && meta.protocol !== 2;
@@ -113,7 +116,7 @@ const Editor = (() => {
         : kept ? "Instrument X kept a note that was deleted here. Delete it in Instrument X instead." : "");
     }
     if (queue.length) { flush(); return outcome; }
-    Object.keys(server).forEach(i => tracks[i] = server[i]);
+    confirmed();
     render();
     return outcome;
   }
@@ -134,6 +137,7 @@ const Editor = (() => {
   // Resolves to what went wrong, or "". Each one is a step to undo; "to" is the
   // list it goes on, if it is itself undoing or redoing.
   async function arrange(op, to = null) {
+    if (draft) return DECIDE;
     if (arranging) return "Ravel is still busy with the last change.";
     arranging = true; held = null;
     while (busy || queue.length) await new Promise(done => setTimeout(done, 30));
@@ -147,7 +151,7 @@ const Editor = (() => {
       if (!result.ok || to) { undo = []; redo = []; settled(); }
       if (now) receive(now);
       if (queue.length) flush();
-      Object.keys(server).forEach(i => tracks[i] = server[i]);
+      confirmed();
       render();
       return result.ok && result.errors.length ? "Instrument X refused the change: " + result.errors[0].replace(/^track-\w+: /, "") + "." : refusal(result, stopped);
     }
@@ -168,7 +172,10 @@ const Editor = (() => {
     return "";
   }
 
-  const send = ops => { queue.push(...ops); flush(); };
+  function send(ops) {
+    if (draft && ops.some(o => o.from || o.to)) return keepInDraft(ops);
+    queue.push(...ops); flush();
+  }
 
   // Works out the smallest set of changes between two versions of a track, so
   // edited notes keep details the page doesn't show (dynamics, pitch curves).
@@ -253,12 +260,100 @@ const Editor = (() => {
     apply(back);
   }
 
+  // ---- A take to check ----
+
+  // Notes that were sung or played stand in the score as a draft: "tracks" shows them, but
+  // the host hears of them only when they are added. Until then the draft has its own steps to undo.
+  let draft = null; // { i, v, layer, from, base, own, rest, before: { undo, redo } }; base is the track without it
+  const DECIDE = "Add or discard the notes you recorded first.";
+  const drafted = () => draft ? tracks[draft.i].filter(n => !draft.rest.includes(n)) : [];
+
+  function keepInDraft(ops) {
+    if (ops.every(o => o.i === draft.i && !(o.from && draft.rest.some(n => same(n, o.from))))) return message("");
+    alter(invert(ops));
+    for (const list of [undo, redo]) { const k = list.indexOf(ops); if (k >= 0) list.splice(k, 1); }
+    S.sel = []; plain();
+    message(DECIDE);
+  }
+
+  // Where a take would go: the caret, or the start of what is selected.
+  function spotForTake() {
+    if (!S.on) toggle();
+    if (!S.on || !view) return null;
+    fitCaret();
+    const v = voice() || view.voices[0], t = S.caret ? Math.round(S.caret.t) : 0, i = trackOf(v, S.layer), own = v.notes.filter(n => n.layer === S.layer);
+    const pitches = own.map(n => n.p).sort((a, b) => a - b);
+    return { voice: view.voices.indexOf(v), v, i, layer: S.layer, t, name: meta.tracks[i].name || "Track " + (i + 1),
+      middle: pitches.length ? pitches[pitches.length >> 1] : pitchAt(BOTTOM[v.clef] + 4, 0) };
+  }
+
+  // Shows notes, as { on, off, pitch }, as a draft in a place from spotForTake.
+  function layDraft(spot, list) {
+    const { v, i, layer, t } = spot;
+    if (!draft) {
+      draft = { i, v, layer, from: t, base: tracks[i], own: v.notes.filter(q => q.layer === layer).map(q => q.raw), before: { undo, redo } };
+      undo = []; redo = [];
+    }
+    const a = Math.min(draft.from, ...list.map(n => n.on)), b = Math.max(...list.map(n => n.off)), own = n => draft.own.some(o => same(o, n));
+    draft.rest = draft.base.filter(n => !(own(n) && n[0] >= a && n[0] < b)).map(n => own(n) && n[0] < a && n[1] > a ? [n[0], a, ...n.slice(2)] : n);
+    const before = draft.own.filter(n => n[0] < a).pop(); // as loud as the note before
+    const made = list.map(n => n.raw ? [n.on, n.off, ...n.raw.slice(2)] : [n.on, n.off, n.pitch, "", [], -1, before ? before[6] : null, null, null, inTrack(v, layer)])
+      .filter(n => !draft.rest.some(o => same(o, n)));
+    tracks[i] = [...draft.rest, ...made].sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+    S.input = false; S.sel = []; plain();
+    S.caret = { voice: Math.max(0, view.voices.findIndex(x => x.tracks.includes(i) && x.staff === v.staff)), t: a };
+    render();
+  }
+
+  // Moves the whole draft in time. False if it would begin before the music does.
+  function shiftDraft(by) {
+    const list = drafted().map(raw => ({ on: raw[0] + by, off: raw[1] + by, raw }));
+    if (!list.length || list.some(n => n.on < 0)) return false;
+    draft.from += by;
+    undo = []; redo = []; // those steps are about the old places
+    layDraft(draft, list);
+    return true;
+  }
+
+  // Gives a note of the draft another pitch, or takes it out if that is null.
+  function redraft(raw, pitch) {
+    if (!draft) return;
+    S.sel = []; plain();
+    commit(draft.i, tracks[draft.i].flatMap(n => !same(n, raw) ? [n] : pitch === null ? [] : [[n[0], n[1], pitch, ...n.slice(3, 8), null, ...n.slice(9)]]));
+  }
+
+  // Ends the draft. Its notes go to the host as one step to undo, or nowhere.
+  function endDraft(add) {
+    if (!draft) return;
+    const { i, base, before } = draft, after = tracks[i], end = Math.max(0, ...drafted().map(n => n[1]));
+    draft = null; undo = before.undo; redo = before.redo;
+    tracks[i] = add ? base : server[i] || base;
+    S.sel = []; plain();
+    if (!add) return render();
+    if (S.caret) S.caret.t = end;
+    commit(i, after);
+  }
+
+  // Where a time and a pitch, which may lie between two notes, fall on a staff.
+  function pointAt(k, t, pitch) {
+    refresh();
+    const at = place(t), row = line(k), e = row.find(e => e.a <= t && t < e.b);
+    if (!at || !e) return null;
+    const low = Math.floor(pitch), a = stepOf(low, null), b = stepOf(low + 1, null);
+    return { x: at.x, y: yOf(e, a + (b - a) * (pitch - low)), staff: e.staff, row: e.system };
+  }
+
+  // The drawn notes of the draft, for the marks beside them.
+  const draftSpots = () => !draft ? [] : layout.filter(e => trackOf(view.voices[e.voice], e.layer) === draft.i)
+    .flatMap(e => e.notes.filter(n => n.on === e.a && !draft.rest.some(o => same(o, n.raw))).map(n => ({ raw: n.raw, x: (e.left + e.right) / 2, top: Math.min(e.high, e.staff.top), bottom: Math.max(e.low, e.staff.bottom) })));
+
   // ---- Changes by Claude ----
 
   // Each is one step to undo. Its bars stay marked until the user keeps it or takes it back.
   let changes = []; // { title, where: [{ track, bars }] }, oldest first
   const news = () => document.dispatchEvent(new Event("changes"));
   const settled = () => { changes = []; news(); };
+  const WAITING = "The user is checking notes they recorded, and has to add or discard them first. Ask them to, then try again.";
   const MOST = 500; // notes at once, as the host has only a few seconds to confirm them
 
   // Waits for the user's own edits to arrive first.
@@ -272,7 +367,7 @@ const Editor = (() => {
 
   // "make" returns the new notes of each track it changes, as [track, notes], from the tracks as they are then.
   async function propose(title, make) {
-    const problem = await rest();
+    const problem = draft ? WAITING : await rest();
     if (problem) return { problem };
     const ops = make().flatMap(([i, after]) => diff(i, tracks[i], after));
     if (!ops.length) return { count: 0, errors: [] };
@@ -296,7 +391,7 @@ const Editor = (() => {
 
   // Takes back the last one, but leaves alone what the user has changed since.
   async function takeBack() {
-    const problem = await rest(), change = changes[changes.length - 1], step = undo.find(o => o.change === change);
+    const problem = draft ? WAITING : await rest(), change = changes[changes.length - 1], step = undo.find(o => o.change === change);
     if (problem) return { problem };
     if (!change || !step) return { problem: "There is no change by Claude to take back. The user may have kept or undone it." };
     const id = n => JSON.stringify([...n.slice(0, 4), n[4].slice().sort(), n[6] === null ? null : Math.round(n[6] * 1000), n[8] ?? null, n[9] ?? null]);
@@ -325,7 +420,7 @@ const Editor = (() => {
   // Puts notes into a track from one time to another, in place of what is there. One step to undo.
   // Resolves to what went wrong, or "".
   async function put(track, from, to, notes) {
-    const problem = await rest();
+    const problem = draft ? DECIDE : await rest();
     if (problem) return problem;
     const after = tracks[track].filter(n => n[0] < from || n[0] >= to).map(n => n[0] < from && n[1] > from ? [n[0], from, ...n.slice(2)] : n).concat(notes);
     if (diff(track, tracks[track], after).length > MOST) return `That is more than ${MOST} notes at once. Copy a shorter idea.`;
@@ -1112,13 +1207,13 @@ const Editor = (() => {
   const COLORS = ["", " second", " third", " fourth"]; // of the voices
 
   // Colors selected notes: their heads, and the stem and the rest once the whole chord is.
-  function color(e, notes) {
+  function color(e, notes, paint = part => tint(part, e.layer)) {
     const top = el("stage").getBoundingClientRect().top, heads = [...e.svg.querySelectorAll(".abcjs-notehead")]
       .map(part => { const r = part.getBoundingClientRect(); return { part, y: (r.top + r.bottom) / 2 - top }; });
     if (!heads.length) return;
     const parts = notes.map(n => { const y = yOf(e, stepOf(n.p, n.raw[8])); return heads.reduce((a, b) => Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a).part; });
     if (notes.length === e.notes.length) parts.push(...e.svg.querySelectorAll('.abcjs-stem, [data-name^="flags."], [data-name^="accidentals."], [data-name="dots.dot"]'));
-    for (const part of parts) tint(part, e.layer);
+    for (const part of parts) paint(part);
   }
   const tint = (part, layer) => part.classList.add("chosen", ...COLORS[Math.min(layer, 3)].split(" ").filter(Boolean));
 
@@ -1127,7 +1222,7 @@ const Editor = (() => {
     const over = el("overlay");
     over.innerHTML = "";
     hidePointer(false);
-    el("paper").querySelectorAll(".picked, .chosen").forEach(e => e.classList.remove("picked", "chosen", "second", "third", "fourth"));
+    el("paper").querySelectorAll(".picked, .chosen, .drafted").forEach(e => e.classList.remove("picked", "chosen", "drafted", "second", "third", "fourth"));
     el("stage").className = S.on ? "editing" + (S.input ? " input" : "") : "";
     refresh();
     if (S.mark && !picked()) S.mark = null; // it was removed in Instrument X
@@ -1151,6 +1246,17 @@ const Editor = (() => {
       const fresh = bars.filter(b => !marked.has(k + "|" + b) && marked.add(k + "|" + b));
       for (let i = 0, j; i < fresh.length; i = j) { for (j = i + 1; fresh[j] === fresh[j - 1] + 1;) j++; box("claude" + (c === changes[changes.length - 1] ? " last" : ""), k, k, fresh[i], fresh[j - 1]); }
     });
+    if (draft) {
+      const own = draftSpots(), bar = t => view.measures.findIndex(m => t < m.end), ons = own.map(o => o.raw);
+      view.voices.forEach((v, k) => { if (ons.length && v.tracks.includes(draft.i) && layout.some(e => e.voice === k && e.notes.some(n => ons.some(o => same(o, n.raw)))))
+        box("draft", k, k, bar(Math.min(...ons.map(n => n[0]))), bar(Math.max(...ons.map(n => n[1])) - 1)); });
+      for (const e of layout) if (trackOf(view.voices[e.voice], e.layer) === draft.i) {
+        const on = e.notes.filter(n => !draft.rest.some(o => same(o, n.raw)));
+        if (on.length) color(e, on, part => part.classList.add("drafted"));
+      }
+      for (const b of beams) if (b.joins.length && b.joins.every(e => trackOf(view.voices[e.voice], e.layer) === draft.i && e.notes.every(n => !draft.rest.some(o => same(o, n.raw))))) b.part.classList.add("drafted");
+    }
+    document.dispatchEvent(new Event("drawn"));
     if (!S.on) return;
     if (S.bar) box("box bar", S.bar.voice, S.bar.last, S.bar.from, S.bar.to);
     const chosen = parts(), pieces = marks.filter(m => m.id === S.mark);
@@ -1644,6 +1750,7 @@ const Editor = (() => {
       [4, 10, 16].map(x => `<circle class="f" cx="${x}" cy="15" r="1.5"/>`).join("")),
     rest: icon('<path d="M8 3l4 4.6L9.2 11l3.6 4c-3-1-4.6.6-2.6 2.6" stroke-width="1.9"/>'),
     roll: icon('<path d="M2 4.500h16M2 10h16M2 15.500h16" stroke-width=".9"/><path class="f" stroke="none" d="M3 11h5.500v3.400H3zM8.500 5.600h4v3.400h-4zM12.500 11H18v3.400h-5.500z"/>'),
+    listen: icon('<rect x="7.500" y="2.500" width="5" height="9" rx="2.500"/><path d="M4.500 9.500a5.500 5.500 0 0 0 11 0M10 15v2.500M7 17.500h6"/>'),
     edit: icon('<path d="M4 16l.8-3.4L13.6 3.8l2.6 2.6-8.8 8.8L4 16z"/>'),
     del: icon('<path d="M4 6h12M8 6V4h4v2M5.500 6l.8 10h7.400l.8-10M8.500 9v4.500M11.500 9v4.500"/>'),
     all: icon('<path d="M3.500 6V3.500H6M14 3.500h2.500V6M16.500 14v2.500H14M6 16.500H3.500V14"/><path class="f" d="M7 7h6v6H7z" stroke="none"/>'),
@@ -1795,7 +1902,8 @@ const Editor = (() => {
     group("home", "Help", "", button("help", "Shortcuts", "", () => el("help").togglePopover(), look));
 
     group("input", "Input", "", button("input", "Note input", "N", () => toggleInput(), big),
-      button("roll", "Piano roll", "R", toggleRoll, big));
+      button("roll", "Piano roll", "R", toggleRoll, big),
+      button("listen", "Record", "M", () => Listen.toggle(), big));
     group("input", "Note length", "", ...LENGTHS.map(([name, ticks, key]) => button("len" + ticks, name, key, () => setLength(ticks), big)));
     group("input", "Rhythm", "", button("dot", "Dotted", ".", () => { S.dot = !S.dot; S.trip = false; resize(); draw(); }, big),
       button("trip", "Triplet", "T", () => { S.trip = !S.trip; S.dot = false; resize(); draw(); }, big),
@@ -1990,7 +2098,7 @@ const Editor = (() => {
 
   // Another project: nothing chosen or done in the last one applies to it.
   function opened() {
-    queue = []; undo = []; redo = []; settled();
+    queue = []; undo = []; redo = []; draft = null; settled();
     drag = pressed = null;
     reset(); moved(); draw();
   }
@@ -2066,7 +2174,7 @@ const Editor = (() => {
       e.preventDefault();
       return home ? seekStart() : seekBar(back ? -1 : 1);
     }
-    if (!S.on && (cmd || e.altKey || !/^[ pP]$/.test(k))) return;
+    if (!S.on && (cmd || e.altKey || !/^[ pPmM]$/.test(k))) return;
     const digit = /^Digit(\d)$/.exec(e.code) || /^Numpad(\d)$/.exec(e.code);
     let done = true;
     if (cmd && k.toLowerCase() === "z") e.shiftKey ? history(redo, undo) : history(undo, redo);
@@ -2085,6 +2193,7 @@ const Editor = (() => {
     else if (k === ".") controls.dot.onclick();
     else if (/^[nN]$/.test(k)) toggleInput();
     else if (/^[rR]$/.test(k)) toggleRoll();
+    else if (/^[mM]$/.test(k)) Listen.toggle();
     else if (/^[tT]$/.test(k)) controls.trip.onclick();
     else if (/^[a-gA-G]$/.test(k)) {
       if (!S.input) message("Press N to start note input.");
@@ -2130,5 +2239,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { put, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { put, rest, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();

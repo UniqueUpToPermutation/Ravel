@@ -50,7 +50,7 @@ const Laid = (() => {
     for (const kind of [".abcjs-note", ".abcjs-slur", ".abcjs-beam-elem", ".abcjs-dynamics"]) for (const e of own(kind)) e.classList.add("idea");
     for (const e of own(".abcjs-rest")) if (inside(e.getBBox())) e.classList.add("idea"); else e.remove();
     for (const e of own(".abcjs-bar")) if (!inside(e.getBBox())) e.remove();
-    for (const h of heads) if (!inside(h.b)) h.e.style.visibility = "hidden"; // still measured
+    for (const h of heads) if (inside(h.b)) h.e.classList.add("idea"); else h.e.style.visibility = "hidden"; // still measured
     // What joins the staves at the left, and barlines that run down, begin at the score's first staff.
     for (const e of svg.querySelectorAll("path")) {
       if (e.closest(".abcjs-staff, .abcjs-note, .abcjs-staff-extra, .abcjs-slur, .abcjs-beam-elem, defs")) continue;
@@ -75,8 +75,8 @@ const Laid = (() => {
       svg.append(c); e.setAttribute("clip-path", `url(#${id})`);
     }
     // Where the lanes lie, as the drawing counts, for draw().
-    const ink = own(".abcjs-note").map(e => e.getBBox()).concat(over.map(s => s.b));
-    frame = { top: Math.min(...ink.map(b => b.y)) - unit, bottom: Math.max(...ink.map(b => b.y + b.height)) + unit, bars, start, wide };
+    const ink = own(".abcjs-note").concat(own(".abcjs-dynamics")).map(e => e.getBBox()).concat(over.map(s => s.b));
+    frame = { top: Math.min(...ink.map(b => b.y)) - unit, bottom: Math.max(...ink.map(b => b.y + b.height)) + unit, bars, start, tempo: svg.querySelector(".abcjs-tempo")?.getBBox() };
   }
   let frame = null;
 
@@ -94,7 +94,9 @@ const Laid = (() => {
       const lane = make("div", "lane" + (x.id === chosen ? " chosen" : "")), tag = button(x.idea.name, "tag", () => choose(x.id));
       Object.assign(lane.style, { left: left + "px", top: frame.top * k + "px", width: right - left + "px", height: (frame.bottom - frame.top) * k + "px" });
       tag.title = "Drag it to another bar"; tag.style.maxWidth = Math.max(60, right - left) + "px";
-      lane.append(tag); lane.dataset.id = x.id; box.append(lane);
+      lane.append(tag);
+      if (!a && frame.tempo) tag.style.bottom = `calc(100% + ${Math.max(3, (frame.top - frame.tempo.y) * k + 3)}px)`; // over the tempo
+      lane.dataset.id = x.id; box.append(lane);
     }
   }
 
@@ -159,7 +161,7 @@ const Laid = (() => {
     if (!idea) return null;
     const x = list().find(x => x.id === id), lines = Editor.lines()[0], end = bar.start + idea.length / (x ? x.speed : 1) - 1;
     const a = view.measures.indexOf(bar), b = Math.min(view.measures.length - 1, end >= view.measures[view.measures.length - 1].end ? Infinity : barOf(end)), s = lines.staff;
-    const left = a ? s.bars[a - 1] : s.left, right = s.bars[b] ?? s.right, all = Editor.lines().map(l => l.staff);
+    const left = a ? s.bars[a - 1] : s.left, right = s.bars[b] ?? s.right, all = Editor._layout().map(e => e.staff);
     Object.assign(el("aim").style, { left: left + "px", width: right - left + "px", top: Math.min(...all.map(s => s.top)) - 22 + "px", height: Math.max(...all.map(s => s.bottom)) - Math.min(...all.map(s => s.top)) + 44 + "px" });
     el("aim").hidden = false;
     return bar;

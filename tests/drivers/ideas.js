@@ -60,6 +60,7 @@ addEventListener("load", async () => {
   check("the project saved that", (await until(() => meta.settings && (meta.settings.ideas || []).length === 1)) && msg() === "", msg());
   const tops = () => { const s = Editor.lines()[0].staff, lane = document.querySelector(".lane").getBoundingClientRect(), o = $("stage").getBoundingClientRect(); return lane.bottom <= o.top + s.top + 2; };
   check("it lies above the staves", tops());
+  const fills = q("#paper .idea path").map(e => getComputedStyle(e).fill); check("all of it is teal", new Set(fills).size === 1 && fills[0] === "rgb(11, 127, 134)", [...new Set(fills)]);
 
   // Key and speed.
   press("#laid", "Key and speed"); press("#laidmenu", "+ Octave"); await settle(); log("an octave up: " + spot() + " " + Laid.notesOf(Laid.list()[0]).map(n => n[2]));
@@ -81,6 +82,18 @@ addEventListener("load", async () => {
   $("panorama").click(); await sleep(250); check("and panorama shows them again", q("#lanes .lane").length === 2);
   q(".lane .tag")[0].click(); key("Delete"); await settle(); check("Delete takes one off, not its notes", Settings.ideas().length === 1 && Ideas.all().length === 2 && music(0) === before);
   q(".lane .tag")[0].click(); $("laid").lastChild.click(); await settle(); await sleep(100); check("nothing is left over the score", !view.over && !Settings.ideas().length && places() === drawing);
+
+  // A take that was sung, with its sound.
+  const sound = Float32Array.from({ length: 1600 }, (_, k) => Math.sin(k / 6) / 2), S = Editor._state;
+  $("b-edit").click(); await sleep(100); S.caret = { voice: 0, t: 3840 }; S.layer = 0;
+  Listen.check({ spot: Editor.spotForTake(), perSecond: 960, offset: 0, late: 0 }, [[59, 0], [60, 1], [62, 2]].map(([pitch, t]) => ({ start: t, end: t + 0.9, pitch, sure: 0.9 })), { sound, rate: 16000 });
+  press("#take", "Keep as idea"); await until(() => Ideas.all().length === 3 && !Editor.drafting);
+  const sung = Ideas.all()[2]; log("sung: " + [sung.name, sung.source, sung.bpm, sung.meters, sung.notes.map(n => n[0] + "-" + n[1] + "/" + n[2]).join(" "), JSON.stringify(sung.recording)].join(" | "));
+  check("the score is as it was before the take", music(0) === before);
+  const wav = await (await fetch("/recording/" + sung.id)).arrayBuffer(); check("its recording is kept beside it", wav.byteLength === 44 + 3200, wav.byteLength);
+  Ideas.open(true, sung.id); press("#idea", "Delete the recording"); await sleep(200);
+  check("and can be deleted alone", !(await disk()).ideas.find(i => i.id === sung.id).recording && (await fetch("/recording/" + sung.id)).status === 404 && Ideas.all().length === 3);
+  Ideas.open(false);
   check("nothing went wrong", msg() === "", msg());
   post({ do: "quit" });
 });

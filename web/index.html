@@ -11,6 +11,7 @@
     --strip: light-dark(#e1e5ea, #16181b); --line: light-dark(#dfe2e7, #32353c); --ink: light-dark(#1d2026, #eceef2);
     --soft: light-dark(#626976, #9ba2b0); --hover: light-dark(#eff1f4, #2b2e35);
     --accent: light-dark(#2557d6, #7ba0ff); --on-accent: light-dark(#ffffff, #10131a);
+    --draft: light-dark(#0c7a84, #3fb3be);
     --serif: "Iowan Old Style", "Palatino", Georgia, serif;
   }
   * { box-sizing: border-box; }
@@ -123,9 +124,18 @@
   #strip { position: absolute; z-index: 2; left: 0; right: 0; bottom: 26px; margin: auto; width: fit-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--bar); box-shadow: 0 10px 30px #0000002e; } #strip[hidden] { display: none; }
   #strip::before { content: ""; flex: none; width: 13px; height: 13px; border-radius: 4px; background: #ffdf70; border: 1px solid #d9b43a; } #strip button { flex: none; height: 32px; font-weight: 500; }
   #strip .what { flex: 0 1 auto; min-width: 60px; display: block; padding: 0 6px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; background: none; } #strip .main { background: var(--accent); color: var(--on-accent); }
+  /* A take that was sung: teal until it is added. */
+  #take { position: absolute; z-index: 2; left: 0; right: 0; bottom: 26px; margin: auto; width: fit-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--bar); box-shadow: 0 10px 30px #0000002e; }
+  .choices { display: grid; grid-template-rows: repeat(2, 29px); gap: 2px; align-items: center; } .choices label { justify-content: flex-start; }
+  #take:not([hidden]) ~ #strip { display: none; } #take button { flex: none; height: 32px; font-weight: 500; } #take .main, #doubt .main { background: var(--accent); color: var(--on-accent); } #take button:disabled { opacity: .45; }
+  #take .sign { flex: none; width: 13px; height: 13px; border-radius: 4px; border: 1.5px dashed var(--draft); background: color-mix(in srgb, var(--draft) 20%, transparent); } #take[data-mode=recording] .sign { border: 0; border-radius: 50%; background: #d14343; }
+  #take .what { flex: 0 1 auto; min-width: 90px; padding-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #take .soft { color: var(--soft); } #take .pair { display: flex; gap: 2px; } #take .pair button { padding: 0 10px; }
+  #take[data-mode=finishing] { padding: 14px 18px; } #take .beats { display: flex; gap: 6px; } #take .beats i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); font: 600 12px/22px system-ui; text-align: center; color: var(--soft); } #take .beats i.on { background: var(--draft); color: #fff; }
+  #take.counting .beats i { width: 22px; height: 22px; } #take .level { width: 84px; height: 6px; margin: 0 6px; border-radius: 3px; background: var(--line); overflow: hidden; } #take .level i { display: block; height: 100%; background: var(--draft); border-radius: 3px; }
+  #doubt { position: fixed; inset: auto; margin: 0; padding: 12px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--bar); color: var(--ink); box-shadow: 0 12px 36px #0003; } #doubt h3 { margin: 0; font-size: 14px; } #doubt p { margin: 1px 0 9px; color: var(--soft); } #doubt div { display: flex; gap: 6px; } #doubt button { height: 30px; min-width: 56px; justify-content: center; border: 1px solid var(--line); }
   #desk { flex: 1; min-height: 0; overflow: hidden; }
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
-  .zooming :is(#lanes, #overlay, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
+  .zooming :is(#lanes, #overlay, #trace, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
 
   /* Keys and Roman numerals. Three colors say what a chord does in its key. */
   :root { --rest: light-dark(#cbe2fb, #1f3a57); --on-rest: light-dark(#1b4f86, #b5d8fb); --away: light-dark(#c6e9d3, #1b4231); --on-away: light-dark(#1c6a45, #a5e0bf);
@@ -206,6 +216,9 @@
   #overlay .box { border: 1px solid #2557d6; background: #2557d61a; border-radius: 2px; }
   #overlay .bar { border-width: 2px; }
   #overlay .claude { background: #ffecb0; border-radius: 4px; mix-blend-mode: multiply; }
+  #overlay .draft { background: #0c7a8414; border: 1.5px dashed #0c7a84aa; border-radius: 6px; } #paper .drafted { fill: #0c7a84; }
+  #overlay button.ask { position: absolute; z-index: 1; width: 18px; height: 18px; min-width: 0; padding: 0; justify-content: center; border: 0; border-radius: 50%; background: #0c7a84; color: #fff; font: 700 12px/18px system-ui; cursor: pointer; }
+  #trace { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; } #trace .now { stroke: #0c7a84; stroke-width: 2; opacity: .55; } #trace .voice { fill: none; stroke: #0c7a84; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } #trace .found { fill: #0c7a8440; }
   #paper .picked { fill: #2557d6; } #paper .shape.picked { fill: none; stroke: #2557d6; stroke-width: 1.6; }
   #paper .chosen { fill: #2557d6 !important; } #paper .chosen.second { fill: #1f8f4e !important; } #paper .chosen.third { fill: #b8620f !important; } #paper .chosen.fourth { fill: #a8328c !important; }
   #overlay .caret { width: 2px; border-radius: 1px; background: #2557d6; }
@@ -232,7 +245,7 @@
   #overlay .size svg { position: absolute; left: 0; top: 0; overflow: visible; fill: currentColor; font: italic 600 10px var(--serif); }
   [aria-pressed=true] .sign { color: inherit; }
   /* The board of ideas, and ideas over the score, which are teal. */
-  :root { --idea: #0b7f86; } #paper .idea, #paper .idea.now { fill: var(--idea); }
+  :root { --idea: #0b7f86; } #paper :is(.idea, .idea.now), #paper .idea :is(path, text) { fill: var(--idea); }
   #views { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 8px; background: light-dark(#cfd5dd, #0d0e10); }
   #views button { height: 24px; padding: 0 12px; border-radius: 6px; font-weight: 500; color: light-dark(#4d5563, #a9b0bc); background: none; } #views button[aria-pressed=true] { background: var(--bar); color: var(--accent); }
   .tabs { min-height: 40px; } #views { margin-right: 12px; }
@@ -262,17 +275,18 @@
   .lane .tag:hover { background: #09696f; } #stage.input .lane { pointer-events: none; } #stage.input .lane .tag { pointer-events: auto; }
   #aim { position: absolute; border: 2px solid var(--idea); border-radius: 7px; background: #0b7f8614; pointer-events: none; } body.placing #desk, body.placing #desk * { cursor: copy !important; } body.placing #overlay { visibility: hidden; }
   :is(#laid, #where) { position: absolute; z-index: 2; left: 0; right: 0; bottom: 26px; margin: auto; width: fit-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--bar); box-shadow: 0 10px 30px #0000002e; }
-  #laid::before, #where::before { content: ""; flex: none; width: 13px; height: 13px; border-radius: 4px; background: #0b7f8633; border: 1.5px dashed var(--idea); } #strip:not([hidden]) ~ :is(#laid, #where) { bottom: 84px; } :is(#laid, #where) button { flex: none; }
+  #laid::before, #where::before { content: ""; flex: none; width: 13px; height: 13px; border-radius: 4px; background: #0b7f8633; border: 1.5px dashed var(--idea); } :is(#strip, #take):not([hidden]) ~ :is(#laid, #where) { bottom: 84px; } :is(#laid, #where) button { flex: none; }
   #laid .what { min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; } .soft { color: var(--soft); } #laid .off { padding: 0 9px; }
   #laidmenu { inset: auto; width: 320px; padding: 12px; } #laidmenu h3 { margin: 2px 4px 8px; font-size: 13px; } #laidmenu .row { display: flex; gap: 6px; margin: 8px 0 14px; } #laidmenu .row button { flex: 1; padding: 0 4px; }
   #laidmenu .option { width: 100%; justify-content: space-between; } #laidmenu .option b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #laidmenu .option[aria-pressed=true] { background: var(--hover); color: inherit; font-weight: 600; } #laidmenu .option svg { flex: none; width: 15px; height: 15px; color: var(--soft); }
   #laidmenu label { display: flex; align-items: center; justify-content: space-between; margin: 5px 4px; } #laidmenu .choices { display: flex; gap: 6px; margin-bottom: 8px; } #laidmenu .choices button { flex: 1; padding: 0 4px; height: 29px; } #laidmenu .rows { max-height: 300px; overflow: auto; }
   #message { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw);
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
+  #room:has(#take:not([hidden])) ~ #message { bottom: 92px; }
   #message:empty { display: none; }
   body:has(:is(#laid, #where, #strip):not([hidden])) #message { bottom: 142px; }
   @media (max-width: 800px) { main { margin-top: 12px; } #b-ask { padding: 0 6px; } #b-ask span { display: none; } }
-  @media print { #top, #ask, #strip, #harmony, #staves, #overlay, #playhead, #names, #message, #lanes, #aim, #laid, #where, #said, #ideas, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
+  @media print { #top, #ask, #strip, #take, #trace, #harmony, #staves, #overlay, #playhead, #names, #message, #lanes, #aim, #laid, #where, #said, #ideas, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
     #room, #sheet { display: block; } #desk { overflow: visible; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>
@@ -335,6 +349,7 @@
   <dl>
     <dt>N</dt><dd>Note input on or off</dd>
     <dt>R</dt><dd>Piano roll on or off: the bar under the pointer shows notes as bars. Drag to draw one, drag an end to change its length, drag its middle to move it</dd>
+    <dt>M</dt><dd>Record: sing from the caret on, after one bar of clicks. Space stops, Esc cancels. Headphones keep the click out of the recording</dd>
     <dt>A–G</dt><dd>Enter a note</dd>
     <dt>Shift+A–G</dt><dd>Add to the chord</dd>
     <dt>0</dt><dd>Enter a rest</dd>
@@ -378,6 +393,7 @@
 <div id="staves" hidden></div>
 <div id="dissonance" popover role="dialog" aria-label="Dissonance"></div>
 <div id="harmonytracks" popover role="dialog" aria-label="Tracks on the harmony staves"></div>
+<div id="doubt" popover role="dialog" aria-label="Check this note"></div>
 <div id="reading" popover role="dialog" aria-label="Chord"></div>
 <dialog id="instruments" aria-labelledby="instrumentstitle"></dialog>
 <div id="desk">
@@ -391,6 +407,7 @@
   <div id="stage"><div id="paper"></div><div id="lanes"></div><div id="aim" hidden></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
 </main>
 </div>
+<div id="take" role="status" hidden></div>
 <div id="strip" role="status" hidden><button type="button" class="what"></button><button type="button" class="outlined">Play</button><button type="button" class="outlined">Undo</button><button type="button" class="main">Keep</button></div>
 <div id="laid" role="group" aria-label="Idea over the score" hidden></div>
 <div id="where" role="status" hidden></div>
@@ -416,6 +433,8 @@
 <script src="ideas.js"></script>
 <script src="laid.js"></script>
 <script src="instruments.js"></script>
+<script src="rhythm.js"></script>
+<script src="listen.js"></script>
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
 <script src="writing.js"></script>
@@ -502,7 +521,7 @@ function render() {
     meters: meta.meters, bpm: meta.bpm, grid: +$("grid").value, triplets: $("triplets").checked,
     key: $("key").value !== "auto" ? +$("key").value : Editor.keyFor(parts), lyrics: $("lyrics").checked,
     dynamics: $("dynamics").checked, levels: meta.levels,
-    minEnd: editing ? Math.max(8 * 3840, end + 4 * 3840) : 0, // room to write
+    minEnd: editing ? Math.max(8 * 3840, end + 4 * 3840, Editor.room) : 0, // room to write
     title: panorama ? "" : scoreTitle() });
   view.ids = ids;
   Editor.keepSpread();

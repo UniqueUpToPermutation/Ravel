@@ -46,6 +46,18 @@ written on two staves, the higher pair on top.
 
 ![Four horn voices on a treble and a bass staff](docs/horns.png)
 
+### Keep your ideas
+
+Choose **Ideas** at the top left for a board of musical ideas, shared by all your pieces. Arrange the cards as you like, and
+add headings and notes. To make one, select some bars and choose **Keep as idea** in the Home tab, or sing one with Record.
+
+![Cards with a few bars of music each, under the headings Slow movement and Dance](docs/ideas.png)
+
+**Lay an idea** over your score from any bar. It stands above the instruments in teal, moved to the score's key, while
+you write the parts below it. You can change its key and speed, or copy all of it or just one line to an instrument.
+
+![A piano idea in teal above the last four bars of a small orchestral score](docs/idea-over-score.png)
+
 ### See the harmony
 
 Tick **Roman numerals** in the View tab for a bar of Roman numerals over the score, colored by what each chord
@@ -114,6 +126,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | Home, or Cmd+Shift+← | Move the playhead to the start |
 | I | Add or remove instruments |
 | N | Turn note input on or off |
+| M | Record: sing from the caret on, in time with a click. Check the notes, then add them to the score |
 | R | Turn the piano roll on or off |
 | A–G | Write a note; add Shift to add it to the chord |
 | 2–7 | Note length, from a 32nd to a whole note |
@@ -132,7 +145,8 @@ The scroll wheel zooms, and dragging with the right button moves the score.
   the new track's sound in Instrument X.
 - To change a clef, click a bar of that track first.
 - To give every track its own staff, turn off **View > Combine players and voices**.
-- Ravel never writes your music to disk. Edits travel through the clipboard, which is put back afterwards.
+- Ravel never writes your scores to disk. Ideas are the exception: each is a file on your computer, with its recording if you sang
+  it. **Show folder** on the board opens them. Edits travel through the clipboard, which is put back afterwards.
 - What Claude reads while its switch is on leaves Ravel: it becomes part of your conversation with Claude, and is kept with it.
 
 ## Building it
@@ -171,4 +185,5 @@ To block merging when a test fails, import `.github/protect-main.json` once unde
 ## Credits
 
 Notation is drawn by [abcjs](https://www.abcjs.net) (MIT; see [its license](web/abcjs-LICENSE.md)).
+Singing is heard by [SwiftF0](https://github.com/lars76/swift-f0) (MIT; see [its license](web/pitch-LICENSE.md)), on your computer.
 Ravel is an independent project, not made by Dreamtonics.

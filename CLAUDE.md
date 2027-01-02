@@ -88,6 +88,16 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - A press that turns editing on draws the page again, so the browser sends no click for it:
   `released` finishes it. Test presses on the notehead itself, as `tests/drivers/delete.js` does.
 - During note input, Delete with nothing selected takes back the note before the caret.
+- Recording (M, `listen.js`): microphone > `capture.js` > `pitch.js` (notes in seconds, in a worker) > `rhythm.js` (notes in ticks) >
+  `Editor.layDraft`. `pitch.js` runs SwiftF0 in plain JavaScript; `scripts/pitch-weights.py` makes its weights. Nothing is added to the Rust side but
+  permission for the microphone. The sound stays in the page's memory until the take is added or discarded; **never save or send it**, except with a take that
+  the user keeps as an idea.
+  `Listen.check` takes notes as `{ start, end, pitch, sure }` from anywhere, so MIDI and the piano can come in there. Piano by microphone is next
+  (Transkun did best in trials), then step by step, then MIDI.
+- A take is a draft, in teal, by the user's choice: `tracks` shows it, but the host hears nothing until "Add to score", which is one step to undo. While it is open,
+  `draft` in `editor.js` has its own undo steps, `send` keeps changes to its notes and refuses others, and Claude and the Instruments window have to wait.
+- `Rhythm.write` finds how late and how uneven the singer was from the take itself, and moves it by octaves to where the part lies.
+  `localStorage.late` remembers the lateness of this computer. `tests/listen.js` tests hearing and rhythm with made-up singing.
 - Settings: key, shortest note, triplets and what's shown belong to the piece, clefs and
   staves to a track. The format (top of `settings.js`) is ours, versioned and the same for
   every host; the script in the host keeps it. Here that is script data on the project and
@@ -119,6 +129,14 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   touches the score's layout. In panorama it is pinned in `#staves` and as large as the score; `Staves.fit` finds
   the zoom at which both fit. In pages `Numerals.makeRoom` leaves room for it. Arrows stop beside notes, never on them.
   A selection reaches it as the `selection` event; `Editor.select` goes the other way.
+- Ideas: the board (`ideas.js`) belongs to no piece and works while the host is closed. `src/ideas.rs` keeps one file per idea, in
+  `RAVEL_IDEAS` or the user's application data; the format is at the top of `ideas.js`. `Ideas.keep` takes one from anywhere. Deleted
+  ones can come back until Ravel is opened again. Claude can't read the board. `sound.js` plays notes without the host.
+- An idea over the score (`laid.js`) is drawn by abcjs as a part with `idea` set, first in `Score.toABC`, so its notes stand over the
+  score's beats. `view.voices` and `view.map` leave it out, so nothing that edits or counts tracks sees it; `view.over` has it, and
+  `view.drawn` has all voices as abcjs counts them. `dress` then cuts its staves to its bars. Only in panorama. The piece's settings keep `{ id, at, shift, speed }`,
+  never notes. All ideas share these staves, so they can't overlap. Teal is the user's own: ideas and takes.
+  Planned next: directions for Claude over an idea's bars, then piano takes, then writing inside an idea.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.
@@ -227,7 +245,8 @@ Staccato is `.`, not `!staccato!`. Write long rests as separate full-measure res
 - **Don't open windows on the user's screen.** They interrupt the user's other work. Tests
   and `--picture` run hidden and take no focus. Leave `cargo run`, `--open`, `SHOW=1` and
   the VS Code launch setups to the user unless they ask.
-- **Never write score data to disk.** The user asked for this explicitly.
+- **Never write score data to disk.** The user asked for this explicitly. The one exception, also the user's choice, is ideas
+  on the board, with their recordings (`src/ideas.rs`). Never add to them by themselves, without the user's click.
 - Never test against the user's open project, scripts folder or clipboard. Debug builds
   read `RAVEL_*` overrides (`src/config.rs`); `tests/run.sh` sets them all.
 - Never quit Instrument X except when the user clicks Relaunch; use the polite quit so
@@ -249,6 +268,9 @@ Not yet confirmed in the real Instrument X:
 - adding and removing tracks: whether a copy keeps its instrument, and whether a removed one comes back whole
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
+- the microphone inside the app's web view on a Mac (`getUserMedia` on a `ravel:` page), and its permission prompt. It needs `Ravel.app`, as
+  `cargo run` has no usage text. Recording was tried in Chromium, also with recorded voices
+- ideas: the folder, sound in the web view, and whether laid ideas are saved with the project
 - Claude's changes, and how many notes the host confirms within 4 seconds (`MOST` in `editor.js`)
 
 Also untested: printing, dark mode, Intel Macs, macOS's paste permission prompt.

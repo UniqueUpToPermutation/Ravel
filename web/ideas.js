@@ -15,7 +15,7 @@ const Ideas = (() => {
   const icon = path => { const s = document.createElement("span"); s.innerHTML = `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${path}</svg>`; return s.firstChild; };
   const ICONS = { voice: '<rect x="7.500" y="2.500" width="5" height="9" rx="2.500"/><path d="M4.500 9.500a5.500 5.500 0 0 0 11 0M10 15v2.500"/>',
     piano: '<rect x="3" y="4" width="14" height="12" rx="1.500"/><path d="M7.700 10v6M12.300 10v6"/><path class="f" d="M6.500 4h2.400v6.500H6.500zM11.100 4h2.400v6.500h-2.400z"/>',
-    score: '<path d="M3 5.500h14M3 8.500h14M3 11.500h14M3 14.500h14"/><ellipse class="f" cx="8" cy="11.500" rx="2" ry="1.500"/><path d="M10 11V4"/>' };
+    score: '<ellipse class="f" cx="6" cy="14.500" rx="2.300" ry="1.800"/><ellipse class="f" cx="14" cy="13" rx="2.300" ry="1.800"/><path d="M8.300 14.500V5.500l8-1.500v9"/>' };
   const makeId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join("");
 
   let list = [], places = {}, texts = [], rest = {}, loaded = false, trouble = "", chosen = null, opened = null, drawn = "";
@@ -84,15 +84,36 @@ const Ideas = (() => {
       from = bar.start; to = bar.end;
     } else if (parts.length) ({ from, to } = bars ? { from: view.measures[bars.from].start, to: view.measures[bars.to].end } : span(parts));
     if (!parts.length) return Editor.message(bar || bars ? "There are no notes in these bars to keep." : "Select some bars or notes first, then choose Keep as idea.");
-    const first = view.measures.findIndex(m => m.start === from), last = view.measures.findIndex(m => m.end >= to), known = new Map();
+    const known = new Map();
     for (const n of parts.flatMap(p => p.notes)) { const id = n[0] + "/" + n[2], o = known.get(id); if (!o || o[1] < n[1]) known.set(id, n); } // what instruments double is there once
-    const made = [...known.values()].sort((a, b) => a[0] - b[0] || a[2] - b[2]).map(n => [n[0] - from, Math.min(n[1], to) - from, n[2], "", n[4], -1, n[6], n[7], n[8], null]);
+    const who = parts.length === 1 ? (meta.tracks[parts[0].track].name || "Track " + (parts[0].track + 1)) + ", " : "";
+    return keepBars([...known.values()], from, to, bars => ({ name: who ? who + bars : bars[0].toUpperCase() + bars.slice(1), source: "score", bpm: meta.bpm }));
+  }
+
+  // Keeps notes of this piece that lie in whole bars, counted from the first of them. "more" gets the bars in words.
+  function keepBars(notes, from, to, more) {
+    const ms = Score.buildMeasures(meta.meters, to - 1), first = ms.findIndex(m => m.start === from), last = ms.length - 1;
+    const made = notes.sort((a, b) => a[0] - b[0] || a[2] - b[2]).map(n => [n[0] - from, Math.min(n[1], to) - from, n[2], "", n[4], -1, n[6], n[7], n[8], null]);
     const meters = [];
-    for (let k = first; k <= last; k++) { const m = view.measures[k], was = meters[meters.length - 1]; if (!was || was[1] !== m.num || was[2] !== m.den) meters.push([k - first, m.num, m.den]); }
-    const where = first === last ? `bar ${first + 1}` : `bars ${first + 1}–${last + 1}`, who = parts.length === 1 ? (meta.tracks[parts[0].track].name || "Track " + (parts[0].track + 1)) + ", " : "";
-    const name = who ? who + where : where[0].toUpperCase() + where.slice(1);
-    return keep({ name, source: "score", notes: made, meters, length: to - from, bpm: meta.bpm, key: view.key })
-      .then(idea => { if (idea) say(`Kept “${name}” on the board of ideas.`, "Show it", () => open(true)); return idea; });
+    for (let k = first; k <= last; k++) { const m = ms[k], was = meters[meters.length - 1]; if (!was || was[1] !== m.num || was[2] !== m.den) meters.push([k - first, m.num, m.den]); }
+    return keep({ notes: made, meters, length: to - from, key: view ? view.key : undefined, ...more(first === last ? `bar ${first + 1}` : `bars ${first + 1}–${last + 1}`) })
+      .then(idea => { if (idea) say(`Kept “${idea.name}” on the board of ideas.`, "Show it", () => open(true)); return idea; });
+  }
+
+  // A take that was sung. "take" is as in listen.js, and "notes" are those of its draft. Its sound is kept with it, as the user chose.
+  function keepTake(notes, take) {
+    const a = Math.min(...notes.map(n => n[0])), b = Math.max(...notes.map(n => n[0])), ms = Score.buildMeasures(meta.meters, b + 1);
+    const count = list.filter(i => i.source === "voice").length + 1, second = t => Math.round(t * 1000) / 1000;
+    return keepBars(notes, ms.find(m => a < m.end).start, ms[ms.length - 1].end, () => ({ name: "Sung idea " + count, source: "voice", bpm: Math.round(take.perSecond / 16),
+      heard: take.notes.map(n => [second(n.start - take.offset), second(n.end - take.offset), second(n.pitch), n.sure]), // from the start of the recording
+      ...(take.sound ? { recording: { data: wave(take.sound, take.rate), type: "audio/wav", seconds: take.sound.length / take.rate } } : {}) }));
+  }
+  function wave(sound, rate) {
+    const v = new DataView(new ArrayBuffer(44 + sound.length * 2)), words = (at, s) => [...s].forEach((c, k) => v.setUint8(at + k, c.charCodeAt(0)));
+    words(0, "RIFF"); v.setUint32(4, 36 + sound.length * 2, true); words(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); words(36, "data"); v.setUint32(40, sound.length * 2, true);
+    sound.forEach((x, k) => v.setInt16(44 + k * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+    return v.buffer;
   }
   function span(parts) {
     const all = parts.flatMap(p => p.notes), a = Math.min(...all.map(n => n[0])), b = Math.max(...all.map(n => n[0]));
@@ -157,6 +178,7 @@ const Ideas = (() => {
     Sound.stop();
     if (yes && !loaded && !trouble) load();
     if (yes) Laid.cancel();
+    if (yes && Listen.mode === "recording") Listen.stop();
     room.hidden = !yes; opened = id; drawn = "";
     document.body.classList.toggle("board", yes);
     for (const [b, on] of [["b-score", !yes], ["b-ideas", yes]]) el(b).setAttribute("aria-pressed", on);
@@ -342,5 +364,5 @@ const Ideas = (() => {
     drawn = ""; save(idea);
   }
 
-  return { load, keep, keepSelection, open, get, note, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
+  return { load, keep, keepSelection, keepTake, open, get, note, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
 })();
