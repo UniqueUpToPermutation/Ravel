@@ -813,7 +813,8 @@ const Editor = (() => {
     const near = [];
     for (const c of row) if (over(c)) for (const n of c.notes) {
       const off = Math.round(Math.abs(yOf(c, stepOf(n.p, n.raw[8])) - y) / space);
-      if (off <= 1) near.push({ off, c, raw: n.raw });
+      // In note input, a step above or below is where a second goes.
+      if (off <= (S.input ? 0 : 1)) near.push({ off, c, raw: n.raw });
     }
     // Where voices share a note, clicking again takes the next one.
     const closest = near.filter(h => h.off === Math.min(...near.map(h => h.off))), on = parts();
@@ -1097,7 +1098,8 @@ const Editor = (() => {
     } });
     const staff = div.querySelector(".abcjs-staff").getBBox(), note = div.querySelector(".abcjs-note"), head = note.querySelector(".abcjs-notehead").getBBox();
     const gap = staff.height / 4, x = head.x + head.width / 2, y = staff.y + staff.height / 2, box = note.getBBox();
-    const shape = { parts: [...note.querySelectorAll("path")].map(p => p.getAttribute("d")), move: `scale(${1 / gap}) translate(${-x} ${-y})`,
+    const bare = [...note.querySelectorAll('path:not(.abcjs-stem, [data-name^="flags."])')].map(p => p.getAttribute("d"));
+    const shape = { bare, width: head.width / gap, parts: [...note.querySelectorAll("path")].map(p => p.getAttribute("d")), move: `scale(${1 / gap}) translate(${-x} ${-y})`,
       head: (head.y + head.height / 2 - y) / gap, left: (box.x - x) / gap, right: (box.x + box.width - x) / gap, top: (box.y - y) / gap, bottom: (box.y + box.height - y) / gap };
     div.remove();
     shapes.set(id, shape);
@@ -1147,9 +1149,15 @@ const Editor = (() => {
       // With two voices on the staff their stems point apart.
       const busy = v.notes.some(n => n.layer !== to.layer && view.measures[at.e.measure].start < n.off && n.on < view.measures[at.e.measure].end);
       const stem = to.under ? to.under.svg.querySelector(".abcjs-stem") && stemOf(to.under) : busy ? (place < 0 ? slots.length : place) % 2 ? "down" : "up" : "";
-      const x = to.under ? (to.under.left + to.under.right) / 2 : spotOf(at.t, at.e.staff, at.e.measure);
+      let x = to.under ? (to.under.left + to.under.right) / 2 : spotOf(at.t, at.e.staff, at.e.measure);
       const own = to.under && lengthOf(to.under.b - to.under.a);
-      const shape = shapeOfNote(at.step, v.clef, own ? own.ticks : ticks, signBefore(v, to.layer, at.step, at.t, to.written), stem || "");
+      let shape = shapeOfNote(at.step, v.clef, own ? own.ticks : ticks, signBefore(v, to.layer, at.step, at.t, to.written), stem || "");
+      // A second shares the stem, with one head on each side of it.
+      const side = stem === "down" ? -1 : 1;
+      if (to.under && v === to.v && to.under.notes.some(n => at.step - stepOf(n.p, n.raw[8]) === side)) {
+        x += side * shape.width * gap * 0.95;
+        shape = { ...shape, parts: shape.bare };
+      }
       const d = document.createElement("div");
       d.className = "ghost" + color(to.layer);
       drawNote(d, shape, x, (top + bottom) / 2, gap, own ? own.triplet : S.trip);
