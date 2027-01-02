@@ -85,7 +85,7 @@ const Numerals = (() => {
         return width;
       };
       for (const k of found.keys) if (k.to > line.from && k.from < line.to) {
-        const e = make("div", "key" + (k.from < line.from ? " goes-on" : ""));
+        const e = make("div", "key");
         e.append(make("span", "", keyName(k)));
         put(e, k.from, k.to);
       }

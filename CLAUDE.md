@@ -84,7 +84,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   chorales with published analyses; on nine others about 90% of roots and 67% of keys agreed.
 - Harmony bar: `numerals.js` draws it in `#harmony`, pinned under the ribbon, or in pages as a strip over
   each line, for which `makeRoom` moves the lines apart in the finished SVG. Colors are by role: blue
-  tonic, green subdominant, purple dominant; orange and red are kept for dissonances. What the user
+  tonic, green subdominant, purple dominant, as pale tints; orange and red are kept for dissonances. What the user
   corrects is `readings` in the piece's settings, with a checksum that shows when the notes changed.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
