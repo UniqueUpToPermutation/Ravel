@@ -70,7 +70,7 @@
   [popover] { position: fixed; inset: 142px 16px auto auto; margin: 0; padding: 16px; color: var(--ink);
     background: var(--bar); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 36px #0003; }
   #menu { inset: auto; padding: 5px; border-radius: 9px; }
-  #menu button { height: 28px; }
+  #menu:popover-open { display: flex; flex-direction: column; } #menu button { height: 28px; justify-content: flex-start; }
   #b-play { min-width: 64px; }
   #instruments { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; color: var(--ink); background: var(--bar);
     border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 70px #0006; overflow: hidden; }
@@ -95,7 +95,27 @@
   #help dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; }
   #help dt { font-weight: 600; white-space: nowrap; } #help dd { margin: 0; color: var(--soft); }
 
+  #ask { width: min(350px, 45vw); flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--bar); border-left: 1px solid var(--line); font-size: 13.5px; line-height: 1.5; }
+  #ask header { display: flex; align-items: center; gap: 2px; padding: 9px 8px 9px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  #ask header button { height: 26px; padding: 0 8px; color: var(--soft); font-weight: 500; }
+  #ask .log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 13px; user-select: text; -webkit-user-select: text; }
+  #ask .log > * { flex: none; overflow-wrap: anywhere; } #ask :is(p, ul, ol) { margin: 0; } #ask .it > * + * { margin-top: 8px; } #ask :is(ul, ol) { padding-left: 20px; } #ask li + li { margin-top: 3px; } #ask b { font-weight: 600; }
+  #ask .me { align-self: flex-end; max-width: 88%; padding: 8px 12px; border-radius: 12px 12px 3px; background: var(--strip); white-space: pre-wrap; }
+  #ask .me .tag { display: block; width: fit-content; margin-bottom: 5px; }
+  #ask .tag, #ask .bars { padding: 2px 9px; border-radius: 11px; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+  #ask .bars { display: inline; height: auto; padding: 1px 7px; } #ask .bars:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  #ask .note { padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; } #ask .note button { margin-top: 9px; height: 28px; } #ask .note code { font-size: 12.5px; }
+  #ask .busy { color: var(--soft); animation: reading .8s ease-in-out infinite alternate; }
+  #ask .hint { margin: auto 10px; text-align: center; color: var(--soft); }
+  #ask form { margin: 0 14px 14px; padding: 9px 10px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 10px; } #ask form:focus-within { border-color: var(--accent); }
+  #ask textarea { resize: none; height: 42px; max-height: 160px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+  #ask form > div { display: flex; align-items: center; gap: 8px; } #ask form .tag { height: 24px; max-width: 230px; } #ask form .tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #ask .send { margin-left: auto; width: 28px; height: 28px; padding: 0; background: var(--accent); color: var(--on-accent); } #ask .send svg { width: 17px; height: 17px; }
+  #ask .off { margin: 0 14px 14px; display: flex; align-items: center; gap: 10px; color: var(--soft); } #ask .off button { flex: none; height: 30px; background: var(--accent); color: var(--on-accent); font-weight: 500; }
+  #b-ask { width: 30px; height: 26px; padding: 0; } #b-ask svg { width: 18px; height: 18px; }
+
   /* Moved by dragging with the right button and zoomed with the wheel. */
+  #room { flex: 1; min-height: 0; display: flex; } #sheet { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   #desk { flex: 1; min-height: 0; overflow: hidden; }
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
   .zooming :is(#overlay, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
@@ -188,8 +208,8 @@
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
   #message:empty { display: none; }
   @media (max-width: 800px) { main { margin-top: 12px; } }
-  @media print { #top, #harmony, #staves, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
-    #desk { overflow: visible; }
+  @media print { #top, #ask, #harmony, #staves, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
+    #room, #sheet { display: block; } #desk { overflow: visible; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>
 </head>
@@ -204,7 +224,8 @@
       <button role="tab" id="tab-play" aria-controls="rib-play" aria-selected="false" tabindex="-1">Play</button>
       <button role="tab" id="tab-view" aria-controls="rib-view" aria-selected="false" tabindex="-1">View</button>
     </div>
-    <button type="button" id="claude" class="push" role="switch" aria-checked="false">Claude</button>
+    <button type="button" id="b-ask" class="push" aria-pressed="false" aria-controls="ask" aria-label="Ask Claude" title="Ask Claude about the music"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 4.500h13v9h-7L6 16.500v-3H3.500z"/></svg></button>
+    <button type="button" id="claude" role="switch" aria-checked="false">Claude</button>
     <span id="status" role="status">Connecting…</span>
     <span id="actions"></span>
   </div>
@@ -270,13 +291,15 @@
     <dt>P</dt><dd>Play from the selection</dd>
     <dt>I</dt><dd>Add or remove instruments</dd>
     <dt>H</dt><dd>Show or hide the harmony staves</dd>
-    <dt>Right-click</dt><dd>Play from that bar</dd>
+    <dt>Right-click</dt><dd>Play from that bar, or ask Claude about it</dd>
     <dt>Right-drag</dt><dd>Move around the score</dd>
     <dt>Scroll wheel</dt><dd>Zoom in or out at the pointer</dd>
     <dt>Esc</dt><dd>Stop input or clear the selection</dd>
   </dl>
 </div>
-<div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button></div>
+<div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button><button type="button" role="menuitem" id="askhere">Ask Claude</button></div>
+<div id="room">
+<div id="sheet">
 <div id="harmony" role="group" aria-label="Harmony"></div>
 <div id="staves" hidden></div>
 <div id="dissonance" popover role="dialog" aria-label="Dissonance"></div>
@@ -294,6 +317,9 @@
   <div id="stage"><div id="paper"></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
 </main>
 </div>
+</div>
+<aside id="ask" aria-label="Conversation with Claude" hidden></aside>
+</div>
 <div id="message" role="alert"></div>
 <script src="abcjs-basic-min.js"></script>
 <script src="transport.js"></script>
@@ -306,6 +332,7 @@
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
 <script src="claude.js"></script>
+<script src="chat.js"></script>
 <script>
 document.querySelectorAll("#help dt").forEach(d => d.textContent = Editor.keyName(d.textContent));
 const $ = id => document.getElementById(id);
@@ -320,7 +347,7 @@ function receive(msg) {
     if (Editor.holdsBack(msg)) return;
     const old = meta && Editor.outdated(), left = meta && leaves(meta, msg);
     meta = msg;
-    if (left) { Editor.opened(); Numerals.opened(); }
+    if (left) { Editor.opened(); Numerals.opened(); Chat.opened(); }
     Settings.receive(msg); updateParts();
     Instruments.update(left);
     if (Editor.outdated()) Editor.message(Editor.RESCAN); else if (old) Editor.message("");
@@ -559,10 +586,12 @@ addEventListener("mouseup", e => {
 addEventListener("blur", () => { letGo(); closeMenu(); });
 
 const menu = $("menu");
-let from = null, dismissing = false;
+let from = null, about = null, dismissing = false;
 function openMenu(x, y) {
   from = view && Editor.measureAt(x, y);
   if (!from) return;
+  about = Chat.pointed(from);
+  $("askhere").textContent = "Ask Claude about " + about[0][0].toLowerCase() + about[0].slice(1);
   menu.showPopover();
   menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + "px";
   menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + "px";
@@ -570,8 +599,10 @@ function openMenu(x, y) {
 }
 const closeMenu = () => { if (menu.matches(":popover-open")) menu.hidePopover(); };
 $("playhere").onclick = () => { closeMenu(); strayed = false; Editor.playFrom(from.start); };
+$("askhere").onclick = () => { closeMenu(); Chat.about(...about); };
 menu.addEventListener("keydown", e => {
   e.stopPropagation(); // not an editing shortcut
+  if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); $(document.activeElement === $("playhere") ? "askhere" : "playhere").focus(); }
   if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); closeMenu(); }
 });
 // A click elsewhere only closes the menu; it doesn't also edit the score.
@@ -648,8 +679,8 @@ function showPosition() {
     if ($("panorama").checked) {
       // Keep the playhead about a third of the way across. The paper eases after
       // it, because the spacing of the notes, and so its speed, keeps changing.
-      const ahead = r.left - innerWidth * 0.35;
-      const step = Math.abs(ahead) > innerWidth * 0.3 ? ahead : ahead * (1 - Math.exp(-since / 350));
+      const ahead = r.left - desk.clientWidth * 0.35;
+      const step = Math.abs(ahead) > desk.clientWidth * 0.3 ? ahead : ahead * (1 - Math.exp(-since / 350));
       const want = desk.scrollLeft + step + drift;
       desk.scrollLeft = Math.round(want);
       drift = Math.max(-1, Math.min(1, want - desk.scrollLeft)); // scrolling is in whole pixels
@@ -717,6 +748,7 @@ function showMode(mode) {
 Transport.start(msg => {
   if (msg.t === "status") return showMode(msg.mode);
   if (msg.t === "claude") return Claude.answer(msg);
+  if (msg.t === "chat") return Chat.receive(msg);
   if (msg.t === "notice") return Editor.message(msg.text);
   if (!heard) { heard = true; if (connection === "live") showMode("live"); }
   receive(msg);

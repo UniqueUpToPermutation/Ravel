@@ -13,7 +13,7 @@ const Claude = (() => {
     button.title = on ? "Claude can read this score. What it reads is kept with your conversation. Click to stop."
       : "Let Claude read the score that is open here. What it reads is kept with your conversation.";
   }
-  button.onclick = () => { button.blur(); on = !on; show(); };
+  button.onclick = () => { button.blur(); on = !on; show(); document.dispatchEvent(new Event("claude")); };
   show();
 
   const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -162,5 +162,5 @@ const Claude = (() => {
     }
   }
 
-  return { answer };
+  return { answer, pitch, nameOf, get on() { return on; } };
 })();

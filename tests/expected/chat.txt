@@ -1,0 +1,27 @@
+starts closed: true
+menu: Ask Claude about bar 2
+open with the switch off: true, can type false, makes room true
+switched on: true, can type true, about Bar 2
+question: Bar 2 / What happens here?
+answer: Question 1, asked safely: / About: bar 2, all tracks / What happens here? / Title: Edit Test. Bar 2 and bars 1 to 2, not bar 99. / one two / <b>three</b>
+parts: 2, links bar 2, Bar 2, bars 1 to 2, bold 1, items 2
+a link selects: 0 to 1 on 2 tracks, drawn true
+menu on the selection: Ask Claude about bars 1 to 2
+menu on a note: Ask Claude about this note
+keys stay in the panel: true
+same conversation: Question 2, asked safely: / About: the selected note (bar, and quarter note in it) of 1. Violin: G4 in bar 1 at 1 / And this? / Title: Edit Test. Bar 2 and bars 1 to 2, not bar 99. / one two / <b>three</b>
+stopped: true
+after stopping: Question 4, asked safely: / Next? / Title: Edit Test. Bar 2 and bars 1 to 2, not bar 99. / one two / <b>three</b>
+about a chord: Question 5, asked safely: / About: the chord in bar 1, beat 1, which Ravel reads as G (I) in G major / Why this chord? / Title: Edit Test. Bar 2 and bars 1 to 2, not bar 99. / one two / <b>three</b>
+limit: You've hit your limit.
+signed out: Claude Code isn’t signed in yet. Open Terminal, type claude and press Return, and follow its steps. Then ask again here.
+question kept: signed out
+old: Your Claude Code is too old for this. Open Terminal, run claude update, then ask again here.
+left: Claude Code stopped. Ask again to start over. It said: broken
+starts over: Question 1, asked safely: / Again? / Title: Edit Test. Bar 2 and bars 1 to 2, not bar 99. / one two / <b>three</b>
+switched off while answering: true, can type false
+new conversation: Ask about the music, or right-click a bar or a chord to ask about it.
+knows nothing before: Question 1, asked safely: / Hello? / Title: Edit Test. Bar 2 and bars 1 to 2, not bar 99. / one two / <b>three</b>
+closed: true, room again true
+nothing went wrong: true
+done

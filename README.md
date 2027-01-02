@@ -52,6 +52,9 @@ see what it is and who plays it.
 Turn on the **Claude** switch at the top right, and Claude can read the open score: its notes, its chords and the
 bars you selected. It can't change anything yet. [Set it up](#connect-claude) once first.
 
+Right-click a bar, a selection or a chord and choose **Ask Claude**, and the conversation opens beside the score.
+Bars that Claude mentions are links.
+
 ### Play from any bar
 
 Right-click a bar and choose **Play from here**. The playhead glides along with Instrument X.
@@ -74,6 +77,12 @@ If Instrument X was already open, Ravel still connects, but the score updates on
 edit or click **Refresh**, and the playhead doesn't move. Click **Relaunch for live updates** to fix that.
 
 ### Connect Claude
+
+To talk with Claude inside Ravel, [install Claude Code](https://code.claude.com/docs/en/setup), run `claude` once in
+Terminal and sign in. Questions count toward your Claude plan. Ravel doesn't save the conversation, and it ends when
+you close Ravel.
+
+To use the Claude desktop app instead:
 
 1. Open `Ravel.mcpb`, which comes with the app, and choose **Install** in the Claude desktop app.
 2. In Ravel, turn on the **Claude** switch. It is off again each time you open Ravel.

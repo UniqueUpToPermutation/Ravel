@@ -103,15 +103,21 @@ pub fn claude_socket_path() -> PathBuf {
     PathBuf::from(setting("RAVEL_CLAUDE_SOCKET", &private_folder().join("ravel-claude.sock").to_string_lossy()))
 }
 
+/// The user's Claude Code. Empty means look for it.
+pub fn claude_code() -> String {
+    setting("RAVEL_CLAUDE_CODE", "")
+}
+
+/// A folder only this user can open.
 #[cfg(target_os = "macos")]
-fn private_folder() -> PathBuf {
+pub fn private_folder() -> PathBuf {
     let mut text = [0u8; 1024];
     let n = unsafe { libc::confstr(libc::_CS_DARWIN_USER_TEMP_DIR, text.as_mut_ptr().cast(), text.len()) };
     if n > 1 && n <= text.len() { PathBuf::from(String::from_utf8_lossy(&text[..n - 1]).as_ref()) } else { std::env::temp_dir() }
 }
 
 #[cfg(not(target_os = "macos"))]
-fn private_folder() -> PathBuf {
+pub fn private_folder() -> PathBuf {
     std::env::temp_dir()
 }
 

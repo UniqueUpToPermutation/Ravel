@@ -25,7 +25,7 @@ addEventListener("load", async () => {
 
   // Choose another reading for the second chord.
   blocks()[1].click(); await sleep(100);
-  log("menu " + $("reading").querySelector("h3").textContent + ", " + $("reading").querySelectorAll(".option").length + " readings");
+  log("menu " + $("reading").querySelector("h3").textContent + ", " + [...$("reading").querySelectorAll(".option")].filter(b => !b.textContent.startsWith("Ask Claude")).length + " readings");
   const [root, kind] = $("reading").querySelectorAll("div.row select"); root.value = 0; kind.value = "major";
   $("reading").querySelector("div.row button").click();
   check("menu closes", !$("reading").matches(":popover-open"));

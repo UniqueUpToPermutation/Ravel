@@ -3,6 +3,7 @@
 #[cfg(not(any(target_os = "macos", windows)))]
 compile_error!("Only macOS and Windows are supported so far.");
 
+mod chat;
 mod claude;
 #[cfg_attr(windows, path = "clipboard_windows.rs")]
 mod clipboard;
@@ -41,6 +42,7 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
         "/reduction.js" => ("text/javascript", include_bytes!("../web/reduction.js")),
         "/staves.js" => ("text/javascript", include_bytes!("../web/staves.js")),
         "/claude.js" => ("text/javascript", include_bytes!("../web/claude.js")),
+        "/chat.js" => ("text/javascript", include_bytes!("../web/chat.js")),
         "/settings.js" => ("text/javascript", include_bytes!("../web/settings.js")),
         "/instruments.js" => ("text/javascript", include_bytes!("../web/instruments.js")),
         "/editor.js" => ("text/javascript", include_bytes!("../web/editor.js")),
@@ -178,6 +180,9 @@ fn main() {
     let link = Link::start(move |message| drop(teller.send_event(Task::Tell(message))));
     let asker = events.create_proxy();
     let door = claude::Door::open(move |request| drop(asker.send_event(Task::Tell(request))));
+    let talker = events.create_proxy();
+    let chat = chat::Chat::new(move |message| drop(talker.send_event(Task::Tell(message))));
+    let conversation = chat.clone();
     let proxy = events.create_proxy();
     // Windows would otherwise put the page's own files next to the program.
     let mut context = WebContext::new(if cfg!(windows) { std::env::var_os("LOCALAPPDATA").map(|f| std::path::Path::new(&f).join("Ravel")) } else { None });
@@ -213,6 +218,13 @@ fn main() {
                     std::thread::spawn(move || link.refresh());
                 }
                 Some("claude") => door.answer(&message),
+                Some("chat-say") => {
+                    let chat = chat.clone();
+                    std::thread::spawn(move || chat.say(message["run"].as_u64().unwrap_or(0), message["text"].as_str().unwrap_or("")));
+                }
+                Some("chat-stop") => chat.stop(),
+                Some("chat-end") => chat.end(),
+                Some("chat-help") => chat::help(),
                 Some("open") => link.open(),
                 Some("relaunch") => link.relaunch(),
                 Some("print") => drop(proxy.send_event(Task::Print)),
@@ -245,6 +257,7 @@ fn main() {
             Event::UserEvent(Task::Picture(file)) => picture(&webview, file),
             Event::UserEvent(Task::Print) => drop(webview.print()),
             Event::UserEvent(Task::Quit) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                conversation.end();
                 *flow = ControlFlow::Exit;
             }
             _ => {}

@@ -793,7 +793,7 @@ const Editor = (() => {
     if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
     drag.moved = true; pressed = null; plain();
     const page = el("desk"); // keep going past the window's edge
-    if (event.clientX > innerWidth - 40) page.scrollLeft += 24;
+    if (event.clientX > page.clientWidth - 40) page.scrollLeft += 24;
     else if (event.clientX < 40) page.scrollLeft -= 24;
     event.preventDefault();
     const box = { left: Math.min(x, drag.x), right: Math.max(x, drag.x), top: Math.min(y, drag.y), bottom: Math.max(y, drag.y) };
@@ -1060,7 +1060,7 @@ const Editor = (() => {
   function reveal(node) {
     const r = node.getBoundingClientRect(), page = el("desk");
     if (r.bottom > innerHeight - 20 || r.top < page.getBoundingClientRect().top + 8) page.scrollTop += r.top - innerHeight / 2;
-    if (r.left < 30 || r.right > innerWidth - 60) page.scrollLeft += r.left - innerWidth * 0.3;
+    if (r.left < 30 || r.right > page.clientWidth - 60) page.scrollLeft += r.left - page.clientWidth * 0.3;
   }
 
   const controls = {};
@@ -1372,5 +1372,17 @@ const Editor = (() => {
     if (mark) reveal(mark);
   }
 
-  return { get on() { return S.on; }, keyName, draw, lines, select, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || queue.length > 0 };
+  // Selects whole bars on every staff and brings them into view.
+  function selectBars(from, to) {
+    if (!view || from < 0 || from >= view.measures.length) return;
+    if (!S.on) toggle();
+    if (!S.on) return;
+    message(""); S.input = false;
+    selectBar(0, from); selectBar(view.voices.length - 1, Math.min(to, view.measures.length - 1), true);
+    draw();
+    const box = el("overlay").querySelector(".bar");
+    if (box) reveal(box);
+  }
+
+  return { selectBars, get on() { return S.on; }, keyName, draw, lines, select, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || queue.length > 0 };
 })();

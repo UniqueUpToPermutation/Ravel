@@ -205,6 +205,8 @@ const Numerals = (() => {
     keys.onchange = () => { close(); chooseKey(key, keys.value); };
     label.append(keys); menu.append(label);
 
+    pick("Ask Claude about this chord", "", false, () => Chat.about(placeOf(c),
+      `the chord in ${placeOf(c).replace(/^B/, "b")}, ` + (c.root === null ? "which Ravel can't name" : `which Ravel reads as ${chordName(c, key)} (${c.numeral.base + c.numeral.figure + (c.numeral.of ? "/" + c.numeral.of : "")}) in ${keyName(key)}`)));
     if (c.chosen) pick("Let Ravel decide again", "", false, () => keep(readings.filter(r => r.mode || r.to <= c.from || r.from >= c.to)));
     document.querySelectorAll(".harmony .picked").forEach(x => x.classList.remove("picked"));
     e.classList.add("picked");

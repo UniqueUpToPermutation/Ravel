@@ -43,7 +43,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   `numerals.js` (the harmony bar), `reduction.js` (chords and dissonances for the harmony staves, pure, also loads in
   Node), `staves.js` (draws those staves), `index.html` (ribbon, layout, playhead,
   navigation).
-  `instruments.js` is the window that adds and removes tracks. `claude.js` answers Claude. There is no web server; files are compiled in, so rebuild after changing them.
+  `instruments.js` is the window that adds and removes tracks. `claude.js` answers Claude, and `chat.js` is the conversation with it. There is no web server; files are compiled in, so rebuild after changing them.
 
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
@@ -118,6 +118,18 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - So far Claude only reads. Next, agreed with the user: changes go straight into the score as one undo
   step, highlighted in yellow until kept, with Play, Undo and Keep in a strip.
 - `tests/claude.js` stands in for Claude; the `claude` check runs it against the page.
+
+### The conversation in the window
+
+`web/chat.js` (panel beside the score, and "Ask Claude" in the right-click and chord menus) ── IPC ──> `src/chat.rs`
+── stdin, stdout ──> the user's own Claude Code ── MCP ──> `ravel --mcp`, as above.
+
+- The user chose this over an API key. Anthropic doesn't let other apps offer a claude.ai sign-in or handle its
+  credentials, so Claude Code must stay unmodified and the user signs in to it in Terminal. Never add a sign-in to Ravel.
+- It is started without its own tools, the user's settings or a saved session. `MAX_MCP_OUTPUT_TOKENS` is high because it
+  writes longer answers from tools to a file, and notes must not reach the disk. Check this again when changing the options.
+- One process is one conversation, in memory only. `run` numbers them, so that late words from an old one are dropped.
+- `tests/claude_code.js` stands in for Claude Code in the `chat` check.
 
 ## Windows and CI
 
@@ -202,6 +214,7 @@ Not yet confirmed in the real Instrument X:
 
 - adding and removing tracks: whether a copy keeps its instrument, what a new track plays, and whether a removed one comes back whole
 - Claude through the real Claude app, and installing `Ravel.mcpb`
+- the conversation in the window with a signed-in Claude Code
 
 Also untested: printing, dark mode, Intel Macs, macOS's paste permission prompt.
 
