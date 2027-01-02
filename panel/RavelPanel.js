@@ -10,7 +10,7 @@ function getClientInfo() {
     "name": SCRIPT_TITLE,
     "category": "Utilities",
     "author": "Local",
-    "versionNumber": 8,
+    "versionNumber": 9,
     "minEditorVersion": 65537,
     "type": "SidePanelSection"
   };
@@ -247,7 +247,7 @@ function readMeta() {
     "protocol": 2, // 2: our own articulation names, and settings
     "storage": typeof project.setScriptData == "function",
     "explore": true,
-    "arrange": typeof project.addTrack == "function" && typeof project.removeTrack == "function",
+    "arrange": typeof project.addTrack == "function" && typeof project.removeTrack == "function" ? 2 : 0, // 2: can rename in the same step
     "settings": readSettings(project),
     "file": String(project.getFileName() || "").split(/[\/\\]/).pop(),
     "tracks": tracks,
@@ -433,6 +433,13 @@ function emptyCopy(track) {
   return copy;
 }
 
+// A second violin makes the first "Violin I", and undoing that changes it back, unless
+// the user has given it another name since.
+function rename(change) {
+  var track = change && SV.getProject().getTrack(change.i);
+  if(track && track.getName() == change.was) track.setName(change.to);
+}
+
 // Returns the index of the track that came or went.
 function arrange(op) {
   var project = SV.getProject(), track, at;
@@ -440,6 +447,7 @@ function arrange(op) {
     if(project.getNumTracks() < 2) throw new Error("a project needs at least one track");
     track = sameTrack(op.i, op.name, op.notes);
     removed[op.key] = { "track": track.clone(), "notes": op.notes };
+    rename(op.rename);
     project.removeTrack(op.i);
     return op.i;
   }
@@ -448,6 +456,7 @@ function arrange(op) {
     if(!saved) throw new Error("Ravel no longer has a copy of that track, so choose Undo in Instrument X");
     at = project.addTrack(saved.track.clone());
   } else {
+    if(op.rename) sameTrack(op.rename.i, op.rename.was);
     track = typeof op.like == "number" ? emptyCopy(sameTrack(op.like, op.likeName)) : SV.create("Track");
     track.setName(op.name);
     at = project.addTrack(track);
@@ -457,6 +466,7 @@ function arrange(op) {
     project.removeTrack(at);
     throw new Error("the track didn't come back whole, so choose Undo in Instrument X");
   }
+  rename(op.rename);
   return at;
 }
 

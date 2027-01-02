@@ -120,7 +120,8 @@ const Editor = (() => {
   const holdsBack = msg => { if (arranging) held = msg; return arranging; };
   const makeKey = () => "gone" + crypto.getRandomValues(new Uint32Array(2)).join("-");
 
-  const addTrack = (name, like) => arrange({ k: "track-new", name, ...(like === null ? {} : { like, likeName: meta.tracks[like].name }) });
+  // "rename" is { i, was, to } for a track that gets another name in the same step.
+  const addTrack = (name, like, rename) => arrange({ k: "track-new", name, ...(rename ? { rename } : {}), ...(like === null ? {} : { like, likeName: meta.tracks[like].name }) });
   const removeTrack = i => arrange({ k: "track-del", i, key: makeKey(), name: meta.tracks[i].name, notes: tracks[i].length });
 
   // Resolves to what went wrong, or "". Each one is a step to undo; "to" is the
@@ -146,10 +147,12 @@ const Editor = (() => {
     // Steps to undo on a track that went are kept under its key until it is back.
     const at = result.at, went = op.k === "track-del";
     const place = i => went ? i === at ? op.key : i > at ? i - 1 : i : i === op.key ? at : i >= at ? i + 1 : i;
-    for (const list of [undo, redo]) list.forEach((ops, k) => { list[k] = ops.map(o => ({ ...o, i: place(o.i) })); list[k].change = ops.change; });
+    const shifted = o => o.rename ? { ...o, rename: { ...o.rename, i: place(o.rename.i) } } : o;
+    for (const list of [undo, redo]) list.forEach((ops, k) => { list[k] = ops.map(o => shifted({ ...o, i: place(o.i) })); list[k].change = ops.change; });
     changes.forEach(c => c.where.forEach(w => w.track = place(w.track)));
     if (!to) { redo = []; to = undo; }
-    to.push([{ ...op, i: at }]);
+    to.push([shifted({ ...op, i: at })]);
+    if (op.rename) Instruments.renamed(op.rename);
     for (const i in server) if (i >= now.tracks.length) delete server[i];
     tracks = { ...server };
     reset();
@@ -230,8 +233,8 @@ const Editor = (() => {
     const ops = from.pop();
     if (!ops) return "";
     if (ops[0].k.startsWith("track-")) {
-      const { k, i, key, name } = ops[0];
-      return arrange(k === "track-del" ? { k: "track-back", key, name } : { k: "track-del", i, key: makeKey(), name, notes: tracks[i].length }, to)
+      const { k, i, key, name, rename: r } = ops[0], back = r ? { rename: { i: r.i, was: r.to, to: r.was } } : {};
+      return arrange(k === "track-del" ? { k: "track-back", key, name, ...back } : { k: "track-del", i, key: makeKey(), name, notes: tracks[i].length, ...back }, to)
         .then(problem => { message(problem); return problem; });
     }
     const back = invert(ops), change = back.change = ops.change;

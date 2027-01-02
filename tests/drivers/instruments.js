@@ -31,7 +31,7 @@ addEventListener("load", async () => {
   await press("Undo"); log(names() + " | " + says());
 
   // Removing the first renumbers the others.
-  await press("Remove Violin"); log(names() + " | " + says());
+  await press("Remove Violin I"); log(names() + " | " + says());
   check("its notes went with it", !tracks.hasOwnProperty(4) && Object.values(tracks).every(n => !n.length));
   await press("Remove Flute"); await press("Remove Oboe"); await press("Remove Cello");
   log(names() + " | " + says());
@@ -41,13 +41,13 @@ addEventListener("load", async () => {
 
   // Undoing in the window says where the track went.
   key("i"); await press("Add Cello"); await press("Add Cello"); log(names() + " | " + says());
-  await press("Remove Cello 2"); await press("Undo"); log(names() + " | " + says());
+  await press("Remove Cello II"); await press("Undo"); log(names() + " | " + says());
   await press("Undo"); await press("Undo"); await press("Done");
 
   // Back again, one step at a time.
   await undo(); await undo(); await undo(); log(names());
   await undo(); log(names());
-  const home = () => meta.tracks.findIndex(t => t.name === "Violin");
+  const home = () => meta.tracks.findIndex(t => /^Violin( I)?$/.test(t.name));
   check("the violin is back with every note", same(tracks[home()], violin));
   await undo(); await undo(); await undo(); log(names());
   await undo(); check("the edit from before is undone", same(tracks[home()], first) && $("b-undo").disabled);
@@ -59,7 +59,7 @@ addEventListener("load", async () => {
 
   // A track that changed in the meantime is left alone.
   const real = tracks[home()], at = home();
-  tracks[at] = real.slice(1); key("i"); await press("Remove Violin");
+  tracks[at] = real.slice(1); key("i"); await press("Remove Violin I");
   log(names() + " | " + says());
   check("still undoable", !$("b-undo").disabled);
   check("its notes are right again", same(tracks[at], real));
@@ -68,16 +68,28 @@ addEventListener("load", async () => {
   // Showing one track, then removing another before it.
   $("part").value = String(at); $("part").dispatchEvent(new Event("change"));
   key("i"); await press("Remove Flute"); await press("Done");
-  check("the same track is still shown", meta.tracks[+$("part").value].name === "Violin" && view.voices.length === 1);
+  check("the same track is still shown", meta.tracks[+$("part").value].name === "Violin I" && view.voices.length === 1);
   // Closing goes to the staff of what was added.
   $("part").value = "all"; $("part").dispatchEvent(new Event("change")); $("b-edit").click(); await sleep(100);
   key("i"); await press("Add Tuba"); await press("Done");
   check("the new track is selected", Editor.on && same(Editor._state.bar && Editor.selection().bars.tracks.map(i => meta.tracks[i].name), ["Tuba"]));
   key("i"); await press("Add Violin"); await press("Done");
-  check("also on a shared staff", meta.tracks[Editor._state.track].name === "Violin 3" && !Editor.selection().notes.length);
+  check("also on a shared staff", meta.tracks[Editor._state.track].name === "Violin III" && !Editor.selection().notes.length);
   key("i"); await press("Add Piccolo"); await press("Add Trumpet"); await press("Choose sound…");
   log(msg());
   check("opens the one whose sound is chosen", await until(() => meta.tracks[meta.current].name === "Oboe"));
+  // Names: the first of a pair is renamed with the second, unless the user numbered it.
+  const naming = async (have, add) => {
+    const was = meta, sent = [], edit = Transport.edit;
+    receive({ ...was, file: "Names" + Math.random(), tracks: have.map((name, order) => ({ name, order, settings: null })) });
+    have.forEach((_, i) => receive({ t: "track", i, notes: [] }));
+    Transport.edit = async ops => { sent.push(...ops); return { ok: true, errors: ["only looking"], tracks: [] }; };
+    key("i"); box.querySelector("input").value = add; box.querySelector("form").requestSubmit(); await settle(); await sleep(50);
+    await press("Done"); Transport.edit = edit; receive(was);
+    log(have.join(", ") + " + " + add + " = " + sent[0].name + (sent[0].rename ? ", and " + sent[0].rename.was + " becomes " + sent[0].rename.to : ""));
+  };
+  for (const [have, add] of [[["Cello"], "Cello"], [["French Horn", "Viola"], "Horn"], [["Violin 1"], "Violin"], [["Violin I", "Violin II"], "Violin"], [["Violin I", "Violin I.2"], "Violin"],
+    [["Violin II"], "Violin"], [["1st Violin"], "Violin"], [["Solo Violin"], "Violin"], [["Violin"], "Violin I.2"], [["Violin", "Violin 2"], "Violin"]]) await naming(have, add);
   // What scripts can do, without any music in it.
   $("explore").click(); await until(() => !$("found").hidden);
   const list = JSON.parse($("found").value);

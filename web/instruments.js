@@ -25,12 +25,28 @@ const Instruments = (() => {
   const silentTrack = i => mute.includes(meta.tracks[i].name);
   const sources = name => mates(name).sort((a, b) => silentTrack(a) - silentTrack(b));
 
-  // "Violin" is followed by "Violin 2", and "Horn 3" by "Horn 4".
+  // "Violin I.2" is the second voice of the first violins. Numbers may be Roman or not.
+  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
+  function partOf(name) {
+    const [, text, voice] = /\s(\d+|[ivx]+)(?:\.(\d+))?$/i.exec(name.trim()) || [], roman = !!text && !/\d/.test(text);
+    const part = roman ? ROMAN.indexOf(text.toUpperCase()) : +text;
+    return part > 0 ? { part, roman, voice: !!voice } : null;
+  }
+
+  // What to call one more of an instrument. The first is just "Violin"; with a second they
+  // are "Violin I" and "Violin II". Names that the user numbered otherwise stay, and the
+  // new one follows them, with the lowest number that is free.
   function nextName(name) {
-    const same = mates(name);
-    if (!same.length) return name;
-    const numbers = same.map(i => +(/(\d+)\)?$/.exec(meta.tracks[i].name.trim()) || [])[1] || 0);
-    return Score.baseName(meta.tracks[same[0]].name) + " " + (Math.max(same.length, ...numbers) + 1);
+    const same = mates(name).map(i => ({ i, name: meta.tracks[i].name.trim(), part: partOf(meta.tracks[i].name) }));
+    if (!same.length) return { name };
+    const base = Score.baseName(same[0].name.replace(/\.\d+$/, "")), plain = same.filter(t => !t.part);
+    if (same.length === 1 && plain.length && same[0].name === base)
+      return { name: base + " II", rename: { i: same[0].i, was: meta.tracks[same[0].i].name, to: base + " I" } };
+    const used = new Set(same.filter(t => t.part).map(t => t.part.part));
+    const free = () => { let n = 1; while (used.has(n)) n++; used.add(n); return n; };
+    plain.forEach(free); // they count, though their names don't say so
+    const n = free(), roman = !same.some(t => t.part && !t.part.roman) && ROMAN[n];
+    return { name: base + " " + (roman || n) };
   }
 
   async function run(work, done) {
@@ -43,13 +59,18 @@ const Instruments = (() => {
   }
 
   function add(wanted) {
-    const like = sources(wanted)[0] ?? null, quiet = like === null || silentTrack(like), from = like === null ? "" : nameOf(like), name = /\d\)?$/.test(wanted) ? wanted : nextName(wanted);
-    return run(() => Editor.addTrack(name, like), () => {
+    const like = sources(wanted)[0] ?? null, quiet = like === null || silentTrack(like);
+    const { name, rename } = partOf(wanted) ? { name: wanted } : nextName(wanted);
+    const from = like === null ? "" : rename && rename.i === like ? rename.to : nameOf(like);
+    return run(() => Editor.addTrack(name, like, rename), () => {
       steps++; added = name;
       if (quiet) mute.push(name);
-      return `Added ${name}` + (quiet ? "." : ` as a copy of ${from}, with the same sound, or none if ${from} has none.`);
+      return `Added ${name}` + (rename ? `, and ${rename.was} is now ${rename.to}.` : ".") + (quiet ? "" : ` It has the sound of ${from}, or none if ${from} has none.`);
     });
   }
+
+  // Undoing can change a name back, too.
+  const renamed = ({ was, to }) => { mute = mute.map(name => name === was ? to : name); };
 
   function remove(i) {
     const name = nameOf(i), count = tracks[i].length;
@@ -140,7 +161,7 @@ const Instruments = (() => {
     Editor.message("");
     if (!Editor.attached()) return Editor.message("A pasted score is view-only, so its instruments can't be changed.");
     if (!meta || connection === "closed" || connection === "opening") return Editor.message("Open a project in Instrument X first.");
-    if (Editor.outdated() || !meta.arrange) return Editor.message(Editor.RESCAN);
+    if (Editor.outdated() || !(meta.arrange >= 2)) return Editor.message(Editor.RESCAN);
     if (Editor.blocked()) return Editor.message("Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X.");
     steps = 0; said = ""; problem = false; added = null;
     box.showModal();
@@ -161,5 +182,5 @@ const Instruments = (() => {
     if (silent.length) Editor.message(`${listed(silent)} ${silent.length > 1 ? "have" : "has"} no sound yet. Choose the instrument in Instrument X, or open Instruments and click Choose sound.`);
   });
 
-  return { open, update };
+  return { open, update, renamed };
 })();

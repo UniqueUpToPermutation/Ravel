@@ -83,6 +83,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Adding and removing tracks: `Editor.arrange` sends one such op at a time and holds back the host's `meta` until it is
   answered, because track numbers shift. Then it renumbers the steps to undo; those of a removed track wait under its
   `key`. The panel keeps a copy of each removed track until it is rescanned. A track comes back last, not where it was.
+  With a second violin, "Violin" becomes "Violin I" in the same step (`rename` in the op), by request; undoing changes it back.
 - Another project: `leaves` in `index.html` notices that one was opened or tracks went away, and
   `Editor.opened` drops the selection and undo. The page keeps `tracks`, as the panel sends only
   what changed. `showEmpty` is the page without notes.
@@ -165,8 +166,8 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - In: `@@IXE{"id","ops","reply"}IXE@@`; `reply` is `print` or `clipboard`. Ops: `set {i,from,to}`,
   `del {i,from}`, `add {i,to}`, `play {at?}`, `stop`, `read`, `open {i,name}` (shows that track),
   `settings {was,piece,tracks:[{i,was,settings}]}`; `was` is the id it replaces, or null.
-  `track-new {name,like?,likeName?}`, `track-del {i,key,name,notes}` and `track-back {key}` are sent alone; the ack's `at` is the
-  track's number. `like` is a track to copy without its notes. `meta.arrange` says whether the host can do this.
+  `track-new {name,like?,likeName?,rename?: {i,was,to}}`, `track-del {i,key,name,notes}` and `track-back {key}` are sent alone; the ack's `at` is the
+  track's number. `like` is a track to copy without its notes. `meta.arrange` says whether the host can do this (2: also `rename`).
   `explore` is answered with a `found` message, which must hold no music or names.
 - `meta.protocol` is 2. The page sends nothing to an older panel and asks for a Rescan.
 - Articulations have our own names (`pizzicato`, `sul-tasto`); `ARTICULATIONS` in the
