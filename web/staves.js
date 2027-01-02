@@ -6,7 +6,8 @@ const Staves = (() => {
   const MIN = 0.55, MAX = 1.25, BETWEEN = 5.5, MIDDLE = 60;
   const SIGN = { "-2": "𝄫", "-1": "♭", 0: "", 1: "♯", 2: "𝄪" }, ACCIDENTAL = { "-2": "dblflat", "-1": "flat", 0: "nat", 1: "sharp", 2: "dblsharp" };
   const KINDS = { passing: "Passing tone", neighbor: "Neighbor tone", suspension: "Suspension", retardation: "Retardation", appoggiatura: "Appoggiatura",
-    anticipation: "Anticipation", pedal: "Pedal tone", escape: "Escape tone", free: "Outside the chord", seventh: "Seventh of the chord", ninth: "Ninth of the chord" };
+    anticipation: "Anticipation", pedal: "Pedal tone", escape: "Escape tone", free: "Outside the chord", seventh: "Seventh of the chord", ninth: "Ninth of the chord",
+    tritone: "Tritone", augmented: "Augmented fifth" };
   const el = id => document.getElementById(id), box = el("staves"), stage = el("stage"), card = el("dissonance"), list = el("harmonytracks");
   let reduced = null, from = null, who = "", shapes = null, heads = [];
 
@@ -126,21 +127,29 @@ const Staves = (() => {
     // What goes where, by time: the chord, and after it what moves.
     const spots = new Map(), spot = t => { if (!spots.has(t)) spots.set(t, { chord: [], moving: [] }); return spots.get(t); };
     const inside = t => t >= line.from && t < line.to, has = (s, p) => [...s.chord, ...s.moving].some(h => h.p === p);
-    for (const c of reduced.chords) if (c.heads.length && c.to > line.from && c.from < line.to) spot(Math.max(c.from, line.from)).chord.push(...c.heads);
-    const odd = el("dissonances").checked ? reduced.dissonances : [], arrows = odd.length && el("resolutions").checked, every = el("everynote").checked;
-    for (const d of odd) if (inside(d.t)) spot(d.t).moving.push(d);
+    const shown = el("dissonances").checked, own = new Map(), plain = d => ({ t: d.t, p: d.p, alter: d.alter, of: d.of });
+    for (const d of reduced.dissonances) if (d.inside) { if (!own.has(d.t)) own.set(d.t, []); own.get(d.t).push(shown ? d : plain(d)); }
+    for (const c of reduced.chords) if (c.to > line.from && c.from < line.to) {
+      const pulling = own.get(c.from) || [], all = [...pulling, ...c.heads.filter(h => !pulling.some(d => d.p === h.p))];
+      if (all.length) spot(Math.max(c.from, line.from)).chord.push(...all);
+    }
+    const odd = shown ? reduced.dissonances : [], arrows = odd.length && el("resolutions").checked, every = el("everynote").checked;
+    for (const d of odd) if (!d.inside && inside(d.t)) spot(d.t).moving.push(d);
     const known = new Map(reduced.rest.map(h => [h.t + "/" + h.p, h]));
     for (const d of odd) for (const w of d.ways) if (w.t !== null && inside(w.t) && !has(spot(w.t), w.p)) spot(w.t).moving.push(known.get(w.t + "/" + w.p) || { t: w.t, p: w.p, alter: null, of: [] });
-    if (every) for (const h of reduced.rest) if (inside(h.t) && !has(spot(h.t), h.p)) spot(h.t).moving.push({ ...h, plain: true });
+    if (every) for (const h of shown ? reduced.rest : [...reduced.rest, ...reduced.dissonances.map(plain)]) if (inside(h.t) && !has(spot(h.t), h.p)) spot(h.t).moving.push({ ...h, plain: true });
 
     const places = new Map(), under = make("g", { class: "arrows" }, svg);
     let bar = null, signs = {};
     for (const [t, s] of [...spots].sort((a, b) => a[0] - b[0])) {
       const m = view.measures.find(m => t < m.end);
       if (m !== bar) { bar = m; signs = {}; }
-      const x = Numerals.xOf(line, t), edge = column(s.chord, x, "whole");
+      const x = Numerals.xOf(line, t);
+      let edge = column(s.chord, x, "whole");
       // A dissonance on a chord's own beat stands right beside it.
+      if (s.chord.length) edge = join(t, edge);
       column(s.moving, s.chord.length ? edge + 0.95 * g : x, "black", s.chord.length);
+      if (!s.chord.length || s.moving.length) join(t, 0, s.moving);
 
       function column(list, x, shape, beside) {
         let edge = x;
@@ -179,6 +188,18 @@ const Staves = (() => {
         });
         return edge;
       }
+    }
+    // A bracket beside the two notes of a clash. Arrows start outside it.
+    function join(t, edge, among) {
+      if (!shown) return edge;
+      for (const c of reduced.clashes) {
+        const a = places.get(t + "/" + c.low), b = places.get(t + "/" + c.high);
+        if (c.t !== t || !a || !b || a.joined || among && !among.some(h => h.p === c.low)) continue;
+        const from = Math.max(edge, a.end, b.end) + 0.3 * g, x = from + 0.45 * g;
+        make("path", { class: "clash", d: `M${from} ${b.y}H${x}V${a.y}H${from}`, "stroke-width": 0.19 * g }, svg);
+        a.joined = b.joined = true; a.end = b.end = x + 0.25 * g; edge = x;
+      }
+      return edge;
     }
     function ledger(x, y, wide) { rule(x - wide / 2 - 0.35 * g, y, x + wide / 2 + 0.35 * g, y); }
 
@@ -254,7 +275,7 @@ const Staves = (() => {
     card.replaceChildren();
     add("h3", "", nameOf(h.p, h.alter) + " · " + plural([...new Set(h.of.map(o => trackName(o.track)))]));
     const way = h.ways[0];
-    add("p", h.resolved ? "odd" : "open", KINDS[h.kind] + (h.resolved ? way.other !== null ? ", resolved by " + trackName(way.other) : "" : ", not resolved"));
+    add("p", h.resolved ? "odd" : "open", KINDS[h.kind] + (h.kind === "tritone" || h.kind === "augmented" ? " with " + nameOf(h.against) : "") + (h.resolved ? way.other !== null ? ", resolved by " + trackName(way.other) : "" : ", not resolved"));
     add("p", "", tell(h, way));
     card.showPopover();
     const r = place.e.getBoundingClientRect(), below = pinned() ? box.getBoundingClientRect().bottom + 6 : r.bottom + 14;
@@ -266,7 +287,8 @@ const Staves = (() => {
   // Why it counts as what it is, in words.
   function tell(h, w) {
     const near = (a, b) => Math.abs(a - b) <= 2, name = p => nameOf(p), against = Numerals.nameOf(h.chord), from = w.before, to = w.t !== null ? w.p : w.after;
-    const start = h.kind === "seventh" || h.kind === "ninth" ? (against ? `Part of ${against}, and pulls down by a step.` : "")
+    const start = h.kind === "tritone" || h.kind === "augmented" ? `Both are in ${against}.`
+      : h.kind === "seventh" || h.kind === "ninth" ? (against ? `Part of ${against}, and pulls down by a step.` : "") + (h.against !== undefined ? ` A tritone from ${name(h.against)}.` : "")
       : against ? `Against ${against}.` : "No chord is clear here, and this clashes with another note.";
     const came = from === null ? "" : from === h.p ? "Kept from before" : `Reached by ${near(from, h.p) ? "step" : "leap"} from ${name(from)}`;
     const went = w.t !== null ? w.p === h.p ? "the harmony changes and takes it in" : w.other !== null ? `${trackName(w.other)} goes on to ${name(w.p)}` : `goes by step to ${name(w.p)}`
