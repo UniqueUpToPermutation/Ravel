@@ -435,6 +435,7 @@ const Editor = (() => {
     render();
   }
 
+  // dir is how many steps, semitones or octaves up.
   function move(kind, dir) {
     change(n => {
       let p = n[2], written = null;
@@ -898,7 +899,8 @@ const Editor = (() => {
     if (mark) reveal(mark);
   }
 
-  // Dragging draws a box and selects the notes in it, on the staff where it began.
+  // Dragging a note changes its pitch. Dragging from anywhere else draws a box and selects
+  // the notes in it, on the staff where it began.
   function startDrag(event) {
     if (event.button || !view) return;
     // Editing makes room for more bars, so work out first what was clicked.
@@ -907,13 +909,54 @@ const Editor = (() => {
     if (!S.on) return;
     const o = el("stage").getBoundingClientRect();
     drag = { x: event.clientX - o.left, y: event.clientY - o.top, moved: false, add: event.shiftKey || adds(event), kept: event.shiftKey || adds(event) ? parts() : [] };
+    if (drag.add) return;
+    const at = pressed ? pressed.at : aim(event);
+    if (at && at.hit) drag.note = { raw: at.hit, track: trackOf(view.voices[at.e.voice], at.e.layer), steps: 0 };
+  }
+
+  // Moves all selected notes along if the dragged one is among them, and else only that one.
+  // Redrawing a long score takes too long to follow the pointer, so until the button is
+  // released only the notes are drawn, over the page.
+  function dragNote(y) {
+    const { raw, track } = drag.note;
+    if (!parts().some(p => p.track === track && p.sel.some(n => same(n, raw)))) {
+      plain(); choose([{ track, raw }]);
+      const e = layout.find(e => trackOf(view.voices[e.voice], e.layer) === track && e.notes.some(n => same(n.raw, raw)));
+      if (e) { S.caret = { voice: e.voice, t: e.a }; S.layer = e.layer; }
+    }
+    const { top, bottom } = layout[0].staff;
+    drag.note.steps = drag.note.canceled ? 0 : Math.round((drag.y - y) / ((bottom - top) / 8));
+    draw();
+  }
+
+  // Draws the notes being dragged where they would go.
+  function drawMove() {
+    const steps = drag && drag.note ? drag.note.steps : 0, chosen = parts();
+    if (!steps) return;
+    el("stage").classList.add("moving");
+    for (const e of layout) {
+      const v = view.voices[e.voice], track = trackOf(v, e.layer), sel = chosen.find(p => p.track === track)?.sel || [];
+      const gap = (e.staff.bottom - e.staff.top) / 4, stem = e.svg.querySelector(".abcjs-stem") ? stemOf(e) : "";
+      for (const n of e.notes) if (sel.some(s => same(s, n.raw))) {
+        const old = stepOf(n.p, n.raw[8]), pitch = pitchAt(old + steps, null), step = pitch < 0 || pitch > 127 ? old : old + steps;
+        const own = lengthOf(e.b - e.a), flag = e.svg.querySelector('[data-name^="flags."]');
+        let ticks = own.ticks;
+        while (stem && !flag && ticks < 960) ticks *= 2; // it hangs from a beam
+        const d = document.createElement("div");
+        d.className = "ghost moved" + COLORS[Math.min(e.layer, 3)];
+        drawNote(d, shapeOfNote(step, v.clef, ticks, null, stem), (e.left + e.right) / 2, (e.staff.top + e.staff.bottom) / 2, gap, false);
+        el("overlay").append(d);
+      }
+    }
   }
 
   function dragged(event) {
     if (!drag) return;
     const o = el("stage").getBoundingClientRect(), x = event.clientX - o.left, y = event.clientY - o.top;
     if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
-    drag.moved = true; pressed = null; plain();
+    drag.moved = true; pressed = null;
+    if (drag.note) { event.preventDefault(); return dragNote(y); }
+    plain();
     const page = el("desk"); // keep going past the window's edge
     if (event.clientX > page.clientWidth - 40) page.scrollLeft += 24;
     else if (event.clientX < 40) page.scrollLeft -= 24;
@@ -938,8 +981,11 @@ const Editor = (() => {
   }
 
   function released() {
-    if (drag && drag.moved) { draw(); skipClick = true; setTimeout(() => skipClick = false, 0); }
+    const done = drag;
     drag = null;
+    if (!done || !done.moved) return;
+    skipClick = true; setTimeout(() => skipClick = false, 0);
+    if (done.note && done.note.steps) move("step", done.note.steps); else draw();
   }
   let skipClick = false;
 
@@ -1074,6 +1120,7 @@ const Editor = (() => {
       reveal(d);
     }
     preview();
+    drawMove();
   }
 
   // ---- The note about to be written ----
@@ -1132,7 +1179,7 @@ const Editor = (() => {
 
   function preview() {
     const over = el("overlay"), stage = el("stage"), color = layer => COLORS[Math.min(layer, 3)];
-    over.querySelectorAll(".ghost, .next").forEach(e => e.remove());
+    over.querySelectorAll(".ghost:not(.moved), .next").forEach(e => e.remove());
     stage.classList.remove("taken");
     if (!S.on || !S.input || !view || !view.visual || drag && drag.moved) return;
     const ticks = S.base * (S.dot ? 1.5 : 1);
@@ -1567,6 +1614,10 @@ const Editor = (() => {
   function keys(e) {
     if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName) || arranging || document.querySelector("dialog[open]")) return;
     const cmd = e.metaKey || e.ctrlKey, k = e.key;
+    if (drag && drag.note && drag.moved) { // Esc puts the note back; other keys wait
+      if (k === "Escape") { drag.note.canceled = true; drag.note.steps = 0; draw(); }
+      return e.preventDefault();
+    }
     if (/^[iI]$/.test(k) && !cmd && !e.altKey) { e.preventDefault(); return Instruments.open(); }
     if (!S.on && (cmd || e.altKey || !/^[ pP]$/.test(k))) return;
     const digit = /^Digit(\d)$/.exec(e.code) || /^Numpad(\d)$/.exec(e.code);
