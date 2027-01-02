@@ -1,21 +1,21 @@
 yes an edit to undo later
 yes opens
-Violin, Flute, Violin 2 | Added Violin 2 as a copy of Violin, so it has the same sound.
+Violin, Flute, Violin 2 | Added Violin 2 as a copy of Violin, with the same sound, or none if Violin has none.
 yes starts empty and stays selected nowhere
 yes shares the staff of the first
-Violin, Flute, Violin 2, Oboe | Added Oboe. Now choose the sound of Oboe in Instrument X.
-Violin, Flute, Violin 2, Oboe, Cello | Added Cello. Now choose the sound of Oboe and Cello in Instrument X.
+Violin, Flute, Violin 2, Oboe | Added Oboe. Oboe has no sound until you click Choose sound.
+Violin, Flute, Violin 2, Oboe, Cello | Added Cello. Oboe and Cello have no sound until you click Choose sound.
 yes an empty cello has a bass clef
-Violin, Flute, Violin 2, Oboe, Cello, Harp | Added Harp. Now choose the sound of Oboe, Cello, and Harp in Instrument X.
-Violin, Flute, Violin 2, Oboe, Cello | Undone. Now choose the sound of Oboe and Cello in Instrument X.
-Flute, Violin 2, Oboe, Cello | Removed Violin and its 8 notes. Now choose the sound of Oboe and Cello in Instrument X.
+Violin, Flute, Violin 2, Oboe, Cello, Harp | Added Harp. Oboe, Cello, and Harp have no sound until you click Choose sound.
+Violin, Flute, Violin 2, Oboe, Cello | Undone. Oboe and Cello have no sound until you click Choose sound.
+Flute, Violin 2, Oboe, Cello | Removed Violin and its 8 notes. Oboe and Cello have no sound until you click Choose sound.
 yes its notes went with it
 Violin 2 | Removed Cello.
 yes the last one stays
 yes no editing behind the window
 yes closes
-Violin 2, Cello, Cello 2 | Added Cello 2. Now choose the sound of Cello and Cello 2 in Instrument X.
-Violin 2, Cello, Cello 2 | Cello 2 is back, as the last track. Now choose the sound of Cello and Cello 2 in Instrument X.
+Violin 2, Cello, Cello 2 | Added Cello 2. Cello and Cello 2 have no sound until you click Choose sound.
+Violin 2, Cello, Cello 2 | Cello 2 is back, as the last track. Cello and Cello 2 have no sound until you click Choose sound.
 Violin 2, Cello, Oboe, Flute
 Violin 2, Cello, Oboe, Flute, Violin
 yes the violin is back with every note
@@ -32,7 +32,8 @@ yes its notes are right again
 yes the same track is still shown
 yes the new track is selected
 yes also on a shared staff
-yes opens the first without a sound
+Cello, Tuba, Piccolo, and Trumpet have no sound yet. Choose the instrument in Instrument X, or open Instruments and click Choose sound.
+yes opens the one whose sound is chosen
 yes lists functions
 yes reads what is about instruments
 yes holds no names of tracks

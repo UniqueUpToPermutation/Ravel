@@ -87,6 +87,7 @@
   #instruments ul { list-style: none; margin: 6px 0 0; padding: 0; }
   #instruments li { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--line); } #instruments li:last-child { border: 0; }
   #instruments li b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #instruments li span { color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #instruments li button.sound { border-color: var(--accent); color: var(--accent); font-weight: 500; } #instruments li button.sound:hover:enabled { color: var(--accent); }
   #instruments li.new b { color: var(--accent); } #instruments li button { height: 28px; color: var(--soft); } #instruments li button:hover:enabled { color: light-dark(#c03434, #ff8d8d); }
   #instruments footer { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 10px 14px 10px 20px; border-top: 1px solid var(--line); }
   #instruments footer p { flex: 1; margin: 0; } #instruments footer p.problem { color: light-dark(#c03434, #ff8d8d); } #instruments .main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
@@ -444,7 +445,9 @@ function render() {
     if (!panorama) Numerals.makeRoom(svg);
     natural = null;
     if (panorama) {
-      natural = { w: parseFloat(svg.getAttribute("width")), h: parseFloat(svg.getAttribute("height")) };
+      // In a short piece, the tempo or words can reach past the last barline.
+      const ink = svg.getBBox();
+      natural = { w: Math.max(parseFloat(svg.getAttribute("width")), Math.ceil(ink.x + ink.width) + 15), h: parseFloat(svg.getAttribute("height")) };
       svg.setAttribute("viewBox", `0 0 ${natural.w} ${natural.h}`);
     }
     resizePaper();

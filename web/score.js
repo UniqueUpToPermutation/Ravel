@@ -700,6 +700,8 @@
     for (const v of voices) v.ids.forEach((id, k) => lines.push(`V:${id} clef=${v.clef}` + (v.name && !k ? ` name="${plain(v.name)}"` : "")));
     // Break systems by how busy the measures are.
     let text = lines.join("\n") + "\n", system = 0, width = 0;
+    // About what the names, clefs, key and meter take before the first note.
+    const head = Math.max(160, 90 + 9.5 * Math.max(...voices.map(v => plain(v.name || "").length)) + 12 * Math.abs(key));
     const map = [], above = []; // above: the characters of notes with their dynamic over the staff
     let i = 0;
     while (i < ms.length) {
@@ -726,7 +728,7 @@
         text += s + "\n";
         if (opts.lyrics && words.some(w => w !== "*")) text += "w: " + words.join(" ") + "\n";
       }
-      width = Math.max(width, weight * 33 + 160);
+      width = Math.max(width, weight * 33 + head);
       i = j; system++;
     }
     return { abc: text, key, measures: ms, map, above, voices, width };
