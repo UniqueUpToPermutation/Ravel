@@ -38,6 +38,7 @@
     { "name": "direct_idea", "description": "Writes directions for an idea" },
     { "name": "copy_idea", "description": "Copies an idea to an instrument" },
     { "name": "arrange_board", "description": "Headings, notes and places on the board" },
+    { "name": "arrange_folders", "description": "Folders on the board, and what is in them" },
     { "name": "show_ideas", "description": "Opens the board of ideas" },
     { "name": "print_score", "description": "Opens the print window" },
     { "name": "refresh", "description": "Gets the score from Instrument X again" }

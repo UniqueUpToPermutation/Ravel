@@ -265,7 +265,7 @@
   .card h3 { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card .notes { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; } .card .notes svg { display: block; flex: none; } .card .more { color: #626976; font-size: 18px; }
   #ideas .meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--soft); font-size: 12px; white-space: nowrap; } #ideas .meta svg { flex: none; width: 15px; height: 15px; } #ideas .where { margin-left: auto; padding-left: 12px; color: var(--idea); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-  .card .acts { display: none; gap: 6px; margin-top: 10px; } .card.chosen .acts { display: flex; } .card .acts button { height: 29px; font-size: 12.5px; }
+  .card .acts { display: none; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .card.chosen .acts { display: flex; } .card .acts button { height: 29px; font-size: 12.5px; }
   :is(#ideas, #laid, #where) button.main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
   .jotting { border: 1px solid transparent; border-radius: 4px; white-space: pre-wrap; } .jotting[contenteditable=plaintext-only] { cursor: text; user-select: text; -webkit-user-select: text; min-width: 90px; }
   .jotting.heading { padding: 1px 6px; font-size: 17px; font-weight: 600; color: light-dark(#414855, #c3c9d4); } .jotting.note { width: 196px; min-height: 42px; padding: 10px 13px; line-height: 1.45; background: #fbf6e6; color: #3a3524; border-color: #e5dcc0; box-shadow: 0 4px 12px #0000000d; } .jotting.chosen { border-color: var(--accent); }
@@ -291,6 +291,11 @@
   #laidmenu label { display: flex; align-items: center; justify-content: space-between; margin: 5px 4px; } #laidmenu .choices { display: flex; gap: 6px; margin-bottom: 8px; } #laidmenu .choices button { flex: 1; padding: 0 4px; height: 29px; } #laidmenu .rows { max-height: 300px; overflow: auto; }
   #message { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw);
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
+  #boardpath { flex: none; display: flex; align-items: center; gap: 4px; padding: 5px 12px; background: var(--bar); border-bottom: 1px solid var(--line); } #boardpath[hidden] { display: none; } #boardpath b { padding: 0 8px; font-weight: 600; } #boardpath button { height: 28px; } #boardpath .aimed { background: color-mix(in srgb, var(--accent) 18%, transparent); outline: 2px solid var(--accent); }
+  #ideas:has(.aimed) .held { opacity: .65; }
+  .folder { width: 260px; background: #f5f7fa; } .folder h3 { display: flex; align-items: center; gap: 8px; } .folder h3 svg { flex: none; width: 20px; height: 20px; color: var(--accent); } .folder h3 span { min-width: 20px; overflow: hidden; text-overflow: ellipsis; cursor: inherit; } .folder h3 span[contenteditable=plaintext-only] { outline: none; cursor: text; user-select: text; -webkit-user-select: text; text-overflow: clip; }
+  .folder .names { overflow: hidden; text-overflow: ellipsis; } .folder.chosen { width: auto; min-width: 260px; } .folder.aimed { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: #e6edfb; }
+  #foldermenu { inset: auto; width: 250px; padding: 10px; max-height: 60vh; overflow: auto; } #foldermenu h3 { margin: 2px 4px 8px; font-size: 13px; } #foldermenu .option { width: 100%; justify-content: flex-start; text-align: left; } #foldermenu .option:disabled { opacity: .45; }
   #ideas { position: relative; } #ideas #take[data-mode=checking] { display: none; } .strip rect { fill: var(--idea); } .strip line { stroke: var(--line); } .strip text { fill: var(--soft); font-size: 11px; } #idea .hint { margin: 0 0 20px; color: var(--soft); } #idea .acts select { height: 32px; }
   :is(#room, #ideas):has(#take:not([hidden])) ~ #message { bottom: 92px; }
   #message:empty { display: none; }
@@ -427,11 +432,13 @@
 <aside id="ask" aria-label="Conversation with Claude" hidden></aside>
 </div>
 <section id="ideas" aria-label="Board of ideas" hidden>
-  <div id="boardtools"><button type="button" id="recordidea" class="main" title="Record an idea, without a click (M)">Record</button><select id="boardear" aria-label="What you record"><option value="voice">Voice</option><option value="piano">Piano</option></select><button type="button" id="addheading" class="outlined">Add a heading</button><button type="button" id="addnote" class="outlined">Add a note</button><span class="gap"></span>
-    <input id="findidea" type="search" placeholder="Find an idea" aria-label="Find an idea"><select id="whichideas" aria-label="Which ideas to show"><option value="all">All ideas</option><option value="here">This piece</option></select><button type="button" id="ideasfolder" title="Ideas are files on this computer">Show folder</button></div>
+  <div id="boardtools"><button type="button" id="recordidea" class="main" title="Record an idea, without a click (M)">Record</button><select id="boardear" aria-label="What you record"><option value="voice">Voice</option><option value="piano">Piano</option></select><button type="button" id="addheading" class="outlined">Add a heading</button><button type="button" id="addnote" class="outlined">Add a note</button><button type="button" id="addfolder" class="outlined">New folder</button><span class="gap"></span>
+    <input id="findidea" type="search" placeholder="Find an idea" aria-label="Find an idea"><select id="whichideas" aria-label="Which ideas to show"><option value="all">All ideas</option><option value="here">This piece</option></select><button type="button" id="ideasfolder" title="Ideas are files on this computer">Show files</button></div>
+  <nav id="boardpath" aria-label="Folder" hidden></nav>
   <div id="boarddesk"><div id="noideas" class="empty" hidden><h2></h2><p></p></div><div id="board"></div></div>
   <div id="idea" hidden></div>
 </section>
+<div id="foldermenu" popover role="dialog" aria-label="Move to a folder"></div>
 <div id="said" role="status"></div>
 <div id="message" role="alert"></div>
 <script src="abcjs-basic-min.js"></script>

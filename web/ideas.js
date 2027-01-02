@@ -7,7 +7,8 @@
 //            heard: what was recognized, as [start, end, pitch, sure] in seconds of the recording, if it was recorded,
 //            free: true if it was played without a beat and has no bars yet; then 960 ticks are a second, and bpm is 60,
 //            beats: { ticks, seconds } where the user tapped them }
-//   board  { v: 1, places: { id: [x, y] }, texts: [{ id, kind: heading | note, text, x, y }] }
+//   board  { v: 1, places: { id: [x, y] } of ideas and folders, texts: [{ id, kind: heading | note, text, x, y, in }],
+//            folders: [{ id, name, in }], homes: { idea's id: folder's id } }. "in" is the folder around it, or null.
 //
 // Fields this version doesn't know are kept. Claude can read and change the board while its switch is on, as the user asked, but not the recordings.
 const Ideas = (() => {
@@ -20,7 +21,7 @@ const Ideas = (() => {
     score: '<ellipse class="f" cx="6" cy="14.500" rx="2.300" ry="1.800"/><ellipse class="f" cx="14" cy="13" rx="2.300" ry="1.800"/><path d="M8.300 14.500V5.500l8-1.500v9"/>' };
   const makeId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join("");
 
-  let list = [], places = {}, texts = [], rest = {}, loaded = false, trouble = "", chosen = null, opened = null, drawn = "";
+  let list = [], places = {}, texts = [], folders = [], homes = {}, inside = null, rest = {}, loaded = false, trouble = "", chosen = null, opened = null, drawn = "";
   const get = id => list.find(i => i.id === id);
   const title = () => meta ? scoreTitle() : "";
 
@@ -28,7 +29,7 @@ const Ideas = (() => {
 
   const ask = (what, more) => Transport.request({ do: "ideas", what, ...more }).then(r => { trouble = r.ok ? "" : r.reason; if (!r.ok) { Editor.message(r.reason + "."); } return r; });
   const save = idea => ask("save", { idea });
-  const saveBoard = () => ask("board", { board: { ...rest, v: VERSION, places, texts } });
+  const saveBoard = () => ask("board", { board: { ...rest, v: VERSION, places, texts, folders, homes } });
 
   async function load() {
     const r = await ask("load");
@@ -37,6 +38,11 @@ const Ideas = (() => {
     rest = r.board && typeof r.board === "object" ? r.board : {};
     places = Object.fromEntries(Object.entries(rest.places || {}).filter(([, p]) => Array.isArray(p) && p.every(Number.isFinite)));
     texts = (Array.isArray(rest.texts) ? rest.texts : []).filter(t => t && typeof t.text === "string" && Number.isFinite(t.x) && Number.isFinite(t.y));
+    folders = (Array.isArray(rest.folders) ? rest.folders : []).filter(f => f && typeof f.id === "string" && typeof f.name === "string").map(f => ({ ...f, in: f.in ?? null }));
+    for (const f of folders) if (f.in !== null && (!folder(f.in) || pathOf(f.in).includes(f))) f.in = null;
+    homes = Object.fromEntries(Object.entries(rest.homes || {}).filter(([id, f]) => get(id) && folder(f)));
+    texts = texts.map(t => ({ ...t, in: folder(t.in) ? t.in : null }));
+    if (!folder(inside)) inside = null;
     loaded = true;
     if (r.damaged) Editor.message(r.damaged === 1 ? "One idea couldn’t be read and isn’t shown. Its file is still in the folder of ideas." : r.damaged + " ideas couldn’t be read and aren’t shown. Their files are still in the folder of ideas.");
     changed();
@@ -71,6 +77,7 @@ const Ideas = (() => {
     }
     if (!(await save(idea)).ok) return null;
     list.push(idea); chosen = idea.id;
+    if (!room.hidden && inside) { homes[idea.id] = inside; saveBoard(); } // made here, so it stays here
     changed();
     return idea;
   }
@@ -122,7 +129,7 @@ const Ideas = (() => {
 
   function tell(idea) {
     const text = `Kept “${idea.name}” on the board of ideas.` + (idea.free ? " Tap its beats there to get sheet music." : "");
-    if (room.hidden || opened) return say(text, "Show it", () => open(true));
+    if (room.hidden || opened) return say(text, "Show it", () => { inside = homeOf(idea.id); el("findidea").value = ""; el("whichideas").value = "all"; open(true); choose(idea.id); });
     say(text, "Open", () => open(true, idea.id));
     board.querySelector(".chosen")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
@@ -291,6 +298,7 @@ const Ideas = (() => {
     (yes ? room : el("strip").parentNode).insertBefore(el("take"), yes ? null : el("strip")); // a take can also begin here
     if (yes) el("boardear").value = el("ear").value;
     room.hidden = !yes; opened = id; drawn = "";
+    if (id) inside = homeOf(id);
     document.body.classList.toggle("board", yes);
     for (const [b, on] of [["b-score", !yes], ["b-ideas", yes]]) el(b).setAttribute("aria-pressed", on);
     if (yes) { el("menu").matches(":popover-open") && el("menu").hidePopover(); show(); }
@@ -304,16 +312,21 @@ const Ideas = (() => {
     sheet.hidden = !opened; desk.hidden = !!opened; el("boardtools").hidden = !!opened;
     if (opened) return showIdea(get(opened));
     const words = el("findidea").value.trim().toLowerCase(), here = el("whichideas").value === "here" && title();
-    const shown = list.filter(i => (!words || i.name.toLowerCase().includes(words)) && (!here || i.from === here || i.used.some(u => u.piece === here)));
-    const key = JSON.stringify([shown.map(i => i.id), words, here]);
+    const all = !!(words || here); // whatever is looked for is found in any folder
+    if (!folder(inside)) inside = null;
+    const shown = list.filter(i => (all || homeOf(i.id) === inside) && (!words || i.name.toLowerCase().includes(words)) && (!here || i.from === here || i.used.some(u => u.piece === here)));
+    const bins = folders.filter(f => all ? words && f.name.toLowerCase().includes(words) : f.in === inside);
+    const key = JSON.stringify([shown.map(i => i.id), words, here, inside, folders, homes]);
+    showPath(all);
     if (key !== drawn) {
       drawn = key;
-      board.replaceChildren(...texts.map(words || here ? () => "" : textCard).filter(Boolean), ...shown.map(card));
-      settle(shown);
+      flow = all;
+      board.replaceChildren(...(all ? [] : texts.filter(t => t.in === inside).map(textCard)), ...bins.map(bin), ...shown.map(card));
+      settle();
     }
-    el("noideas").hidden = !loaded || !!shown.length || !!texts.length && !words;
-    el("noideas").querySelector("h2").textContent = list.length ? "No idea matches" : "No ideas yet";
-    el("noideas").querySelector("p").textContent = list.length ? "Change the words you search for, or choose All ideas."
+    el("noideas").hidden = !loaded || !!board.children.length;
+    el("noideas").querySelector("h2").textContent = all ? "No idea matches" : inside ? "This folder is empty" : "No ideas yet";
+    el("noideas").querySelector("p").textContent = all ? "Change the words you search for, or choose All ideas." : inside ? "Drag an idea onto a folder, or choose Move to on its card. What you record here stays here."
       : "Select some bars in your score and choose Keep as idea in the Home tab. It becomes a card here, to use in any piece.";
     choose(chosen);
   }
@@ -322,10 +335,93 @@ const Ideas = (() => {
     const e = make("article", "card"), notes = make("div", "notes");
     e.dataset.id = idea.id; e.tabIndex = 0; e.setAttribute("aria-label", idea.name);
     e.append(make("h3", "", idea.name), notes, about(idea),
-      make("div", "acts", button("Open", "main", () => open(true, idea.id)), button("Hear it", "outlined", hear(idea)), idea.free ? button("Tap the beats", "outlined", () => open(true, idea.id)) : button("Lay over score", "outlined", () => { open(false); Laid.place(idea.id); })));
+      make("div", "acts", button("Open", "main", () => open(true, idea.id)), button("Hear it", "outlined", hear(idea)), idea.free ? button("Tap the beats", "outlined", () => open(true, idea.id)) : button("Lay over score", "outlined", () => { open(false); Laid.place(idea.id); }), button("Move to…", "outlined", b => moveMenu(b, idea.id))));
+    if (flow && homeOf(idea.id)) e.querySelector(".meta").append(make("span", "", "· " + folder(homeOf(idea.id)).name));
     e.ondblclick = ev => { if (!ev.target.closest("button")) open(true, idea.id); };
     e.onfocus = () => choose(idea.id);
     return e;
+  }
+
+  // ---- Folders ----
+
+  const folder = id => folders.find(f => f.id === id);
+  const homeOf = id => { const f = folder(id); return f ? f.in : homes[id] ?? null; }; // the folder around an idea or a folder
+  const pathOf = id => { const out = []; for (let f = folder(id); f && !out.includes(f); f = folder(f.in)) out.unshift(f); return out; };
+  const redraw = () => { drawn = ""; if (!room.hidden) show(); saveBoard(); };
+  const go = id => { inside = id; chosen = null; el("findidea").value = ""; el("whichideas").value = "all"; desk.scrollTo(0, 0); open(true); };
+
+  function bin(f) {
+    const e = make("article", "card folder"), within = list.filter(i => pathOf(homeOf(i.id)).includes(f)), names = within.slice(0, 3).map(i => i.name).join(", ");
+    e.dataset.id = f.id; e.tabIndex = 0; e.setAttribute("aria-label", "Folder " + f.name);
+    e.append(make("h3", "", icon('<path d="M2.500 5.500a1.500 1.500 0 0 1 1.500-1.500h3.500l2 2h6.500a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500h-12a1.500 1.500 0 0 1-1.500-1.500z"/>'), make("span", "", f.name)),
+      make("div", "meta", within.length ? `${within.length === 1 ? "1 idea" : within.length + " ideas"} · ` : "Empty", make("span", "names", names)),
+      make("div", "acts", button("Open", "main", () => go(f.id)), button("Rename", "outlined", () => christen(f.id)), button("Move to…", "outlined", b => moveMenu(b, f.id)), button("Delete", "outlined", () => unmake(f))));
+    e.ondblclick = ev => { if (!ev.target.closest("button, [contenteditable=plaintext-only]")) go(f.id); };
+    e.onfocus = () => choose(f.id);
+    return e;
+  }
+  function makeFolder(name, where = inside) { const f = { id: makeId(), name, in: where }; folders.push(f); places[f.id] = vacant(where, 260, 100); return f; }
+  // Puts an idea, a folder or a text into a folder, or at the top with null. It gets a new place there.
+  function moveTo(id, where) {
+    const f = folder(id), t = texts.find(t => t.id === id);
+    if ((t ? t.in : homeOf(id)) === where || where && pathOf(where).some(o => o.id === id)) return false;
+    if (t) { const [x, y] = vacant(where, 200, 70); Object.assign(t, { in: where, x, y }); return true; }
+    const spot = vacant(where, f ? 260 : 450, f ? 100 : 200);
+    if (f) f.in = where; else if (where) homes[id] = where; else delete homes[id];
+    places[id] = spot;
+    return true;
+  }
+  const placed = where => Object.entries(places).filter(([id]) => (get(id) || folder(id)) && homeOf(id) === where).map(([id, [x, y]]) => folder(id) ? { x, y, w: 260, h: 100 } : { x, y, w: 450, h: 200 })
+    .concat(texts.filter(t => t.in === where).map(t => ({ x: t.x, y: t.y, w: 200, h: 70 })));
+  const vacant = (where, w, h) => free(placed(where), w, h, Math.max(1000, desk.clientWidth - 30)); // a free place, guessing sizes as it may not be drawn
+  // Only the folder goes; what is in it moves to the one around it.
+  function dropFolder(f) {
+    for (const i of list) if (homeOf(i.id) === f.id) moveTo(i.id, f.in);
+    for (const o of folders) if (o.in === f.id) moveTo(o.id, f.in);
+    for (const t of texts) if (t.in === f.id) moveTo(t.id, f.in);
+    if (inside === f.id) inside = f.in;
+    folders = folders.filter(o => o !== f); delete places[f.id];
+  }
+  // Does something to the folders, with one click to take it back.
+  function tidy(what, run) { const was = layout(); if (run() === false) return; redraw(); say(what, "Undo", () => setLayout(was)); }
+  const unmake = f => tidy(`Deleted the folder “${f.name}”.` + (list.some(i => homeOf(i.id) === f.id) ? " Its ideas are still here." : ""), () => dropFolder(f));
+  const nameOf = id => (folder(id) || get(id) || { name: "the " + (texts.find(t => t.id === id) || {}).kind }).name;
+  const shift = (id, where) => tidy(`Moved ${get(id) || folder(id) ? `“${nameOf(id)}”` : nameOf(id)} to ${where ? `“${nameOf(where)}”` : "the top of the board"}.`, () => moveTo(id, where));
+
+  // Writes a folder's name where it stands.
+  function christen(id) {
+    const e = board.querySelector(`.folder[data-id="${id}"] h3 span`), f = folder(id);
+    if (!e || e.isContentEditable) return;
+    e.contentEditable = "plaintext-only"; e.focus(); getSelection().selectAllChildren(e);
+    e.closest(".card").scrollIntoView({ block: "nearest", inline: "nearest" });
+    e.onkeydown = k => { k.stopPropagation(); if (k.key === "Escape") e.textContent = f.name; if (/^(Escape|Enter)$/.test(k.key)) { k.preventDefault(); e.blur(); } };
+    e.onblur = () => { e.onblur = e.onkeydown = null; f.name = e.textContent.trim().slice(0, 80) || f.name; redraw(); };
+  }
+  function addFolder() { if (flow) go(inside); const f = makeFolder("New folder"); chosen = f.id; redraw(); christen(f.id); }
+
+  function moveMenu(from, id) {
+    const pop = el("foldermenu"), here = homeOf(id), rows = make("div", "rows"), to = (name, where, deep) => {
+      const b = button(name, "option", () => { pop.hidePopover(); shift(id, where); });
+      b.disabled = where === here; b.style.paddingLeft = 10 + deep * 16 + "px"; rows.append(b);
+    };
+    to("Top of the board", null, 0);
+    const under = (where, deep) => { for (const f of folders.filter(f => f.in === where && f.id !== id).sort((a, b) => a.name.localeCompare(b.name))) { to(f.name, f.id, deep); under(f.id, deep + 1); } };
+    under(null, 1);
+    pop.replaceChildren(make("h3", "", "Move to"), rows, button("New folder…", "option", () => { pop.hidePopover(); if (flow) go(here); const f = makeFolder("New folder", here); moveTo(id, f.id); chosen = f.id; redraw(); christen(f.id); }));
+    pop.showPopover();
+    const r = from.getBoundingClientRect();
+    Object.assign(pop.style, { left: Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left)) + "px", top: (r.bottom + pop.offsetHeight + 12 > innerHeight ? Math.max(8, r.top - pop.offsetHeight - 6) : r.bottom + 6) + "px" });
+  }
+
+  // Where the user is, as a way back. What is dropped on a name goes there.
+  function showPath(all) {
+    const box = el("boardpath"), way = pathOf(inside);
+    box.hidden = all || !inside;
+    box.replaceChildren(...[null, ...way].flatMap((f, k) => {
+      const here = f && f.id === inside, b = here ? make("b", "", f.name) : button(f ? f.name : "All ideas", "", () => go(f ? f.id : null));
+      if (!here) b.dataset.into = f ? f.id : "";
+      return k ? [make("span", "soft", "›"), b] : [b];
+    }));
   }
 
   const meterOf = idea => idea.meters[0].slice(1);
@@ -338,9 +434,11 @@ const Ideas = (() => {
   }
 
   // Cards are as wide as their notes. Those without a place yet get the first that is free.
-  function settle(shown) {
-    const taken = [];
-    for (const e of board.querySelectorAll(".card")) {
+  // What was looked for lies in rows, without changing where it belongs.
+  let flow = false;
+  function settle() {
+    const taken = [], at = id => flow ? null : places[id];
+    for (const e of board.querySelectorAll(".card:not(.folder)")) {
       const idea = get(e.dataset.id), notes = e.querySelector(".notes"), BEGIN = 12, more = idea.free ? idea.length > BEGIN * 960 : engrave(notes, idea, { bars: 4 });
       if (idea.free) strip(notes, idea, 0, BEGIN, 380, 74);
       const wide = idea.free ? 380 : crop(notes, 0.78, 420);
@@ -349,12 +447,13 @@ const Ideas = (() => {
     }
     for (const e of board.querySelectorAll(".jotting")) { const t = texts.find(t => t.id === e.dataset.text); put(e, t.x, t.y); }
     const sizes = new Map([...board.children].map(e => [e, { w: e.offsetWidth, h: e.offsetHeight }]));
-    for (const e of board.children) { const at = e.dataset.id ? places[e.dataset.id] : [parseFloat(e.style.left), parseFloat(e.style.top)]; if (at) { put(e, ...at); taken.push({ x: at[0], y: at[1], ...sizes.get(e) }); } }
+    for (const e of board.children) { const spot = e.dataset.id ? at(e.dataset.id) : [parseFloat(e.style.left), parseFloat(e.style.top)]; if (spot) { put(e, ...spot); taken.push({ x: spot[0], y: spot[1], ...sizes.get(e) }); } }
     let fresh = false;
     const wide = Math.max(700, desk.clientWidth - 30);
-    for (const e of board.querySelectorAll(".card")) if (!places[e.dataset.id]) {
-      const { w, h } = sizes.get(e), at = free(taken, w, h + 44, wide); // its buttons show once it is chosen
-      places[e.dataset.id] = at; put(e, ...at); taken.push({ x: at[0], y: at[1], w, h: h + 44 }); fresh = true;
+    for (const e of board.querySelectorAll(".card")) if (!at(e.dataset.id)) {
+      const { w, h } = sizes.get(e), spot = free(taken, w, h + 44, wide); // its buttons show once it is chosen
+      put(e, ...spot); taken.push({ x: spot[0], y: spot[1], w, h: h + 44 });
+      if (!flow) { places[e.dataset.id] = spot; fresh = true; }
     }
     if (fresh) saveBoard();
     stretch();
@@ -383,6 +482,7 @@ const Ideas = (() => {
     if (e.button || e.target.closest("button, [contenteditable=plaintext-only]")) return;
     if (!on) return choose(null);
     choose(on.dataset.id || on.dataset.text);
+    if (flow) return;
     drag = { on, x: e.clientX, y: e.clientY, left: on.offsetLeft, top: on.offsetTop, moved: false };
   });
   addEventListener("mousemove", e => {
@@ -393,11 +493,16 @@ const Ideas = (() => {
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     if (!drag.moved) { drag.moved = true; drag.on.classList.add("held"); board.append(drag.on); }
     put(drag.on, Math.max(8, drag.left + dx), Math.max(8, drag.top + dy));
+    aimAt(document.elementsFromPoint(e.clientX, e.clientY).map(o => !drag.on.contains(o) && o.closest(".folder, [data-into]")).find(Boolean) || null);
   });
-  const drop = () => {
-    const was = drag; drag = null;
+  // The folder that what is dragged would fall into.
+  let target = null;
+  function aimAt(e) { if (e === target) return; target?.classList.remove("aimed"); target = e; target?.classList.add("aimed"); }
+  const drop = e => {
+    const was = drag, into = target; drag = null; aimAt(null);
     if (!was || was.pan || !was.moved) return;
     was.on.classList.remove("held");
+    if (into && e && e.type === "mouseup") { chosen = null; return shift(was.on.dataset.id || was.on.dataset.text, into.dataset.into || into.dataset.id || null); }
     const x = Math.round(parseFloat(was.on.style.left)), y = Math.round(parseFloat(was.on.style.top));
     if (was.on.dataset.id) places[was.on.dataset.id] = [x, y]; else Object.assign(texts.find(t => t.id === was.on.dataset.text), { x, y });
     stretch(); saveBoard();
@@ -407,9 +512,9 @@ const Ideas = (() => {
   // ---- Headings and notes ----
 
   function add(kind) {
-    el("findidea").value = ""; el("whichideas").value = "all";
+    el("findidea").value = ""; el("whichideas").value = "all"; show();
     const taken = [...board.children].map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })).map(t => ({ ...t, x: t.x - desk.scrollLeft, y: t.y - desk.scrollTop }));
-    const [x, y] = free(taken, 200, kind === "heading" ? 30 : 70, Math.max(700, desk.clientWidth - 30)), t = { id: makeId(), kind, text: "", x: x + desk.scrollLeft, y: y + desk.scrollTop };
+    const [x, y] = free(taken, 200, kind === "heading" ? 30 : 70, Math.max(700, desk.clientWidth - 30)), t = { id: makeId(), kind, text: "", x: x + desk.scrollLeft, y: y + desk.scrollTop, in: inside };
     texts.push(t); drawn = ""; show();
     write(board.querySelector(`[data-text="${t.id}"]`), t);
   }
@@ -423,24 +528,23 @@ const Ideas = (() => {
       e.onblur = e.onkeydown = null; e.contentEditable = "false";
       t.text = e.textContent.trim();
       if (!t.text) { texts = texts.filter(x => x !== t); e.remove(); } else e.textContent = t.text;
-      if (!texts.length && !list.length) show();
+      if (!board.children.length) show();
       stretch(); saveBoard();
     };
   }
 
   // The same without the pointer, for Claude: where everything lies and what the headings and notes say.
-  const layout = () => JSON.stringify({ places: Object.fromEntries(Object.entries(places).filter(([id]) => get(id)).sort()), texts });
-  function setLayout(to) { const was = JSON.parse(to); places = { ...places, ...was.places }; texts = was.texts; drawn = ""; if (!room.hidden) show(); saveBoard(); }
-  // Changed texts come as [id, text], and moves as [{ idea } or { text }, [x, y]].
+  const layout = () => JSON.stringify({ places: Object.fromEntries(Object.entries(places).filter(([id]) => get(id) || folder(id)).sort()), texts, folders, homes: Object.fromEntries(Object.entries(homes).filter(([id]) => get(id)).sort()) });
+  function setLayout(to) { const was = JSON.parse(to); places = { ...places, ...was.places }; texts = was.texts; folders = was.folders; homes = { ...homes, ...was.homes }; for (const i of list) if (!was.homes[i.id]) delete homes[i.id]; redraw(); }
+  // Changed texts come as [id, text], and moves as [{ idea } (also a folder) or { text }, [x, y]]. A text is added to the folder "in".
   function arrange({ add, change, remove, move }) {
     texts = texts.filter(t => !remove.includes(t.id)).map(t => { const c = change.find(c => c[0] === t.id); return c ? { ...t, text: c[1] } : t; });
     for (const [what, [x, y]] of move) if (what.idea) places[what.idea] = [x, y]; else texts = texts.map(t => t.id === what.text ? { ...t, x, y } : t);
-    for (const { kind, text, at } of add) {
-      const taken = Object.entries(places).filter(([id]) => get(id)).map(([, [x, y]]) => ({ x, y, w: 450, h: 200 })).concat(texts.map(t => ({ x: t.x, y: t.y, w: 200, h: 70 })));
-      const [x, y] = at || free(taken, 200, kind === "heading" ? 30 : 70, 1000);
-      texts.push({ id: makeId(), kind, text, x, y });
+    for (const { kind, text, at, in: where = null } of add) {
+      const [x, y] = at || vacant(where, 200, kind === "heading" ? 30 : 70);
+      texts.push({ id: makeId(), kind, text, x, y, in: where });
     }
-    drawn = ""; if (!room.hidden) show(); saveBoard();
+    redraw();
   }
 
   // ---- One idea ----
@@ -465,7 +569,7 @@ const Ideas = (() => {
       acts.append(meter, Object.assign(button(idea.free ? "Tap the beats" : "Tap again", idea.free ? "main" : "outlined", () => tap(idea, meter.value.split("/").map(Number))), { title: "Hear it and tap along, so that Ravel can write down the rhythm" }));
     }
     if (!idea.free) acts.append(button("Lay over score", "main", () => { open(false); Laid.place(idea.id); }));
-    sheet.replaceChildren(make("header", "", button("‹ All ideas", "", () => open(true)), name, acts), pages);
+    sheet.replaceChildren(make("header", "", button("‹ " + (inside ? folder(inside).name : "All ideas"), "", () => open(true)), name, acts), pages);
     // The beginning, and more on the way down, as an idea can last half an hour.
     const BARS = 32, wide = Math.max(300, sheet.clientWidth - 130);
     let next = 0, left = 1;
@@ -498,21 +602,23 @@ const Ideas = (() => {
   const recordNew = () => { if (Listen.mode) Listen.toggle(); else { Sound.stop(); Listen.start({ board: true }); } };
   el("recordidea").onclick = e => { e.currentTarget.blur(); recordNew(); };
   el("boardear").onchange = () => { el("ear").value = el("boardear").value; el("ear").dispatchEvent(new Event("change")); };
-  el("addheading").onclick = () => add("heading"); el("addnote").onclick = () => add("note");
+  el("addheading").onclick = () => add("heading"); el("addnote").onclick = () => add("note"); el("addfolder").onclick = addFolder;
   el("ideasfolder").onclick = () => Transport.ask("ideas-folder");
   addEventListener("keydown", e => {
     if (room.hidden || e.target.matches("input, select, textarea") || e.target.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
-    const idea = get(opened || chosen), text = !opened && texts.find(t => t.id === chosen);
+    const idea = get(opened || chosen), bag = !opened && folder(chosen), text = !opened && texts.find(t => t.id === chosen);
     if (/^[mM]$/.test(e.key) && !opened) { e.preventDefault(); recordNew(); }
-    else if (e.key === "Escape") { e.preventDefault(); if (opened) open(true); else if (chosen) choose(null); else open(false); }
-    else if (/^(Backspace|Delete)$/.test(e.key) && (idea || text)) {
+    else if (e.key === "Escape") { e.preventDefault(); if (opened) open(true); else if (chosen) choose(null); else if (inside && !flow) go(homeOf(inside)); else open(false); }
+    else if (/^(Backspace|Delete)$/.test(e.key) && (idea || text || bag)) {
       e.preventDefault();
+      if (bag) return unmake(bag);
       if (idea) return remove(idea);
       texts = texts.filter(t => t !== text); drawn = ""; show(); saveBoard();
       say("Deleted the " + text.kind + ".", "Undo", () => { texts.push(text); drawn = ""; show(); saveBoard(); });
     }
     else if (e.target.closest("button")) return;
     else if (e.key === "Enter" && idea && !opened) { e.preventDefault(); open(true, idea.id); }
+    else if (e.key === "Enter" && bag) { e.preventDefault(); go(bag.id); }
     else if (e.key === "Enter" && text) { e.preventDefault(); write(board.querySelector(`[data-text="${text.id}"]`), text); }
     else if (e.key === " " && idea) { e.preventDefault(); if (Sound.on) Sound.stop(); else (opened ? sheet : board.querySelector(".chosen")).querySelectorAll("button").forEach(b => b.textContent === "Hear it" && b.click()); }
   });
@@ -528,5 +634,7 @@ const Ideas = (() => {
     drawn = ""; save(idea);
   }
 
-  return { timing, setTiming, timeIt, canTime, erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
+  // For Claude. "redraw" shows and saves what the others did.
+  const shelves = { all: () => folders, at: folder, home: homeOf, path: pathOf, make: makeFolder, move: moveTo, drop: dropFolder, redraw, go };
+  return { shelves, timing, setTiming, timeIt, canTime, erase, bring, rename, keepPart, layout, setLayout, arrange, places: () => places, texts: () => texts, load, keep, keepSelection, keepTake, open, get, note, direct, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
 })();

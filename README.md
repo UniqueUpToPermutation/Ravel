@@ -51,6 +51,9 @@ written on two staves, the higher pair on top. Double basses are written an octa
 Choose **Ideas** at the top left for a board of musical ideas, shared by all your pieces. Arrange the cards as you like, and
 add headings and notes. To make one, select some bars and choose **Keep as idea** in the Home tab, or sing or play one with Record.
 
+Choose **New folder** to sort them. Drag a card onto a folder, or choose **Move to** on it, and double-click the folder to open it.
+Folders can lie in folders. **Find an idea** looks in all of them, and deleting a folder keeps its ideas.
+
 To catch an idea quickly, choose **Record** on the board, also with no project open, and play freely. Later, open the idea and choose
 **Tap the beats**: you hear it again and tap along, and Ravel writes it down in bars.
 
@@ -158,7 +161,7 @@ The scroll wheel zooms, and dragging with the right button moves the score, also
 - To change a clef, click a bar of that track first.
 - To give every track its own staff, turn off **View > Combine players and voices**.
 - Ravel never writes your scores to disk. Ideas are the exception: each is a file on your computer, with its recording if you sang
-  it. **Show folder** on the board opens them. Edits travel through the clipboard, which is put back afterwards.
+  it. **Show files** on the board opens them. Edits travel through the clipboard, which is put back afterwards.
 - What Claude reads while its switch is on leaves Ravel: it becomes part of your conversation with Claude, and is kept with it.
 
 ## Building it

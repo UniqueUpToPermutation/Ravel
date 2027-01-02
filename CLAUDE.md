@@ -150,6 +150,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Ideas: the board (`ideas.js`) belongs to no piece and works while the host is closed. `src/ideas.rs` keeps one file per idea, in
   `RAVEL_IDEAS` or the user's application data; the format is at the top of `ideas.js`. `Ideas.keep` takes one from anywhere. Deleted
   ones can come back until Ravel is opened again. Claude can read and change the board while its switch is on, as the user asked, but never gets recordings or `heard`. `sound.js` plays notes without the host.
+- Folders on the board are `folders` and `homes` (which idea is in which) in its file. Each is a board of its own, and `places` count from its top left,
+  so `moveTo` gives what it moves a new place. Searching (`flow`) shows ideas of all folders in rows and must not save places. Deleting a folder keeps what is in it.
+  `layout` and `setLayout` are the whole arrangement, for one step to undo. `tests/drivers/folders.js` tries it.
 - An idea over the score (`laid.js`) is drawn by abcjs as a part with `idea` set, first in `Score.toABC`, so its notes stand over the
   score's beats. `view.voices` and `view.map` leave it out, so nothing that edits or counts tracks sees it; `view.over` has it, and
   `view.drawn` has all voices as abcjs counts them. `dress` then cuts its staves to its bars. Only in panorama. The piece's settings keep `{ id, at, shift, speed, part }`,

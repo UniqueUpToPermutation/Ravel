@@ -610,7 +610,7 @@
   {
     "name": "look_at_ideas",
     "title": "Look at the board of ideas",
-    "description": "Lists the user's musical ideas: names, lengths, keys, how they were made and where they are used, with the headings and notes that lie between them on the board. All pieces share the board. Read an idea's notes with read_idea.",
+    "description": "Lists the user's musical ideas: names, lengths, keys, how they were made and where they are used, with the folders they are in and the headings and notes that lie between them. All pieces share the board. Read an idea's notes with read_idea.",
     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
     "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
   },
@@ -834,7 +834,7 @@
   {
     "name": "arrange_board",
     "title": "Arrange the board of ideas",
-    "description": "Adds, changes or removes headings and notes on the board of ideas, and moves cards and texts. Places are in pixels from the top left; a card is about 300 to 450 wide and 150 high. look_at_ideas gives the places and the numbers of headings and notes.",
+    "description": "Adds, changes or removes headings and notes on the board of ideas, and moves cards, folders and texts. Places are in pixels from the top left; a card is about 300 to 450 wide and 150 high. look_at_ideas gives the places and the numbers of headings and notes.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -852,6 +852,10 @@
               },
               "text": {
                 "type": "string"
+              },
+              "folder": {
+                "type": "string",
+                "description": "The folder to put it in; leave out for the top of the board"
               },
               "x": {
                 "type": "number",
@@ -906,6 +910,10 @@
                 "type": "string",
                 "description": "Its name on the board, or its id where several have the same name"
               },
+              "folder": {
+                "type": "string",
+                "description": "Or a folder"
+              },
               "number": {
                 "type": "integer",
                 "minimum": 1,
@@ -933,12 +941,107 @@
     "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
   },
   {
-    "name": "show_ideas",
-    "title": "Show the board of ideas",
-    "description": "Opens the board of ideas in Ravel for the user, or one idea on it. show_music goes back to the score.",
+    "name": "arrange_folders",
+    "title": "Arrange the folders of ideas",
+    "description": "Adds, renames and removes folders on the board of ideas, and moves ideas, headings, notes and folders into them, in that order except that removing comes last. Folders can lie in folders. Removing one keeps what is in it, which moves to the folder around it.",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "in": {
+                "type": "string",
+                "description": "The folder around it; leave out for the top of the board"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "rename": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "folder": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "folder",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "move": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "idea": {
+                "type": "string",
+                "description": "Its name on the board, or its id where several have the same name"
+              },
+              "folder": {
+                "type": "string",
+                "description": "Or a folder"
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Or the number of a heading or note"
+              },
+              "to": {
+                "type": "string",
+                "description": "The folder to put it in, or \"top\" for the top of the board. Where several have the same name, \"Songs › Slow ones\" or the id"
+              }
+            },
+            "required": [
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Names of folders"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "show_ideas",
+    "title": "Show the board of ideas",
+    "description": "Opens the board of ideas in Ravel for the user, or one idea or folder on it. show_music goes back to the score.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "description": "Or a folder, by its name"
+        },
         "idea": {
           "type": "string",
           "description": "Its name on the board, or its id where several have the same name"

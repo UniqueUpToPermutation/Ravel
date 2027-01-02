@@ -133,18 +133,29 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
   const laidAs = idea => meta && Laid.list().find(x => x.id === idea.id);
   const needsPiece = async () => { const p = await piece(); if (!Editor.attached()) throw new Problem("Ravel shows a pasted score, and ideas can't lie over that."); return p; };
 
+  // A folder by its name, or "Songs › Slow ones" where several have the same one. "top" is the board itself.
+  const wayTo = f => Ideas.shelves.path(f.id).map(o => o.name).join(" › ");
+  function folderAt(name) {
+    const want = String(name).trim().toLowerCase(), all = Ideas.shelves.all(), found = all.filter(f => f.id === name || wayTo(f).toLowerCase() === want), named = found.length ? found : all.filter(f => f.name.toLowerCase() === want);
+    if (!named.length && want === "top") return null;
+    if (!named.length) throw new Problem(`There is no folder called "${name}". Use look_at_ideas for the names, or "top" for the board itself.`);
+    if (named.length > 1) throw new Problem(`Several folders are called "${name}". Use one of these: ${named.map(f => `${wayTo(f)} (id ${f.id})`).join(", ")}.`);
+    return named[0];
+  }
   async function look_at_ideas() {
     await board();
     const all = [...Ideas.all()].sort((a, b) => a.made < b.made ? 1 : -1), places = Ideas.places(), texts = Ideas.texts(), at = p => p ? `, at ${Math.round(p[0])}, ${Math.round(p[1])}` : "";
+    const shelves = Ideas.shelves, within = id => { const f = shelves.at(shelves.home(id)); return f ? `, in the folder "${wayTo(f)}"` : ""; };
     const out = [`The board of ideas, newest first. It belongs to the user and is shared by all pieces.`];
     for (const i of all) {
       const ms = Score.buildMeasures(i.meters, i.length - 1), x = laidAs(i), twins = all.filter(o => o.name === i.name).length > 1, other = i.used.filter(u => !meta || u.piece !== scoreTitle());
       out.push(`"${i.name}"${twins ? ` (id ${i.id})` : ""}: ${i.free ? `${number(Math.round(i.length / 960))} seconds, played freely, so it has no beats or bars yet` : `${plural(ms.length, "bar")} of ${i.meters[0][1]}/${i.meters[0][2]}, ${Math.round(i.bpm)} quarters a minute`}, ${Score.KEYS[i.key]} major or its relative minor, ${{ score: "kept from a score", voice: "sung", piano: "played on the piano" }[i.source]}`
         + (i.made ? " on " + i.made.slice(0, 10) : "") + (i.recording ? ", with a recording that only the user can hear" : "") + (i.directions.length ? `, ${plural(i.directions.length, "direction")}` : "")
-        + (x ? `, lies over this score from bar ${barAt(bigEnough(Math.ceil(x.to / Q)), x.at) + 1}` : "") + (other.length ? `, used in ${listed(other.map(u => `${u.piece}, bar ${u.bar}`))}` : "") + at(places[i.id]));
+        + (x ? `, lies over this score from bar ${barAt(bigEnough(Math.ceil(x.to / Q)), x.at) + 1}` : "") + (other.length ? `, used in ${listed(other.map(u => `${u.piece}, bar ${u.bar}`))}` : "") + at(places[i.id]) + within(i.id));
     }
     if (!all.length) out.push("There are no ideas yet.");
-    if (texts.length) out.push("", "Headings and notes between them:", ...texts.map((t, k) => `${k + 1}. ${t.kind}: ${t.text}${at([t.x, t.y])}`));
+    if (shelves.all().length) out.push("", "Folders. Each has a board of its own, and places count from its top left:", ...shelves.all().map(f => `"${wayTo(f)}": ${plural(all.filter(i => shelves.home(i.id) === f.id).length, "idea")}${at(places[f.id])}`));
+    if (texts.length) out.push("", "Headings and notes between them:", ...texts.map((t, k) => `${k + 1}. ${t.kind}: ${t.text}${at([t.x, t.y])}${t.in ? `, in the folder "${wayTo(shelves.at(t.in))}"` : ""}`));
     return out.join("\n");
   }
 
@@ -280,9 +291,9 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     const texts = Ideas.texts(), textAt = k => { if (!texts[k - 1]) throw new Problem(`There is no heading or note ${k}. Use the numbers from look_at_ideas.`); return texts[k - 1].id; };
     const spot = o => { if (!(o.x >= 0 && o.y >= 0 && o.x < 20000 && o.y < 20000)) throw new Problem("x and y must be from 0 to 20000."); return [Math.round(o.x), Math.round(o.y)]; };
     const say = t => { const s = String(t || "").trim().slice(0, 2000); if (!s) throw new Problem("A heading or note needs a text."); return s; };
-    const plan = { add: add.map(t => { if (!["heading", "note"].includes(t.kind)) throw new Problem("kind must be heading or note."); return { kind: t.kind, text: say(t.text), at: t.x === undefined ? null : spot(t) }; }),
+    const plan = { add: add.map(t => { if (!["heading", "note"].includes(t.kind)) throw new Problem("kind must be heading or note."); return { kind: t.kind, text: say(t.text), in: t.folder === undefined ? null : folderAt(t.folder)?.id ?? null, at: t.x === undefined ? null : spot(t) }; }),
       change: change.map(t => [textAt(t.number), say(t.text)]), remove: remove.map(textAt), move: [] };
-    for (const m of move) plan.move.push([m.idea !== undefined ? { idea: (await ideaAt(m.idea)).id } : { text: textAt(m.number) }, spot(m)]);
+    for (const m of move) plan.move.push([m.folder !== undefined ? { idea: (folderAt(m.folder) || bad("Name the folder to move.")).id } : m.idea !== undefined ? { idea: (await ideaAt(m.idea)).id } : { text: textAt(m.number) }, spot(m)]);
     if (!Object.values(plan).some(l => l.length)) throw new Problem("Say what to add, change, remove or move.");
     const was = Ideas.layout();
     Ideas.arrange(plan);
@@ -290,10 +301,33 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     return now === was ? "Nothing changed." : done("arranged the board of ideas", [swap(Ideas.layout, Ideas.setLayout, was, now)]) + "\n" + await look_at_ideas();
   }
 
-  async function show_ideas({ idea }) {
+  const bad = text => { throw new Problem(text); };
+  async function arrange_folders({ add = [], rename = [], move = [], remove = [] }) {
+    await board(); free();
+    if (![add, rename, move, remove].some(l => l.length)) bad("Say what to add, rename, move or remove.");
+    const shelves = Ideas.shelves, was = Ideas.layout(), texts = [...Ideas.texts()];
+    const say = t => String(t || "").trim().slice(0, 80) || bad("A folder needs a name."), one = name => folderAt(name) || bad("The top of the board isn't a folder.");
+    try {
+      for (const f of add) shelves.make(say(f.name), f.in === undefined ? null : folderAt(f.in)?.id ?? null);
+      for (const f of rename) one(f.folder).name = say(f.name);
+      for (const m of move) {
+        const to = folderAt(m.to), id = m.idea !== undefined ? (await ideaAt(m.idea)).id : m.folder !== undefined ? one(m.folder).id : (texts[m.number - 1] || bad(`There is no heading or note ${m.number}. Use the numbers from look_at_ideas.`)).id;
+        if (to && shelves.path(to.id).some(f => f.id === id)) bad("A folder can't go into itself.");
+        shelves.move(id, to ? to.id : null);
+      }
+      for (const name of remove) shelves.drop(one(name));
+    } catch (e) { Ideas.setLayout(was); throw e; } // all of it or nothing
+    const now = Ideas.layout();
+    if (now === was) return "Nothing changed.";
+    shelves.redraw();
+    return done("arranged the folders of ideas", [swap(Ideas.layout, Ideas.setLayout, was, Ideas.layout())]) + "\n" + await look_at_ideas();
+  }
+
+  async function show_ideas({ idea, folder }) {
+    if (folder !== undefined && idea === undefined) { await board(); const f = folderAt(folder); Ideas.shelves.go(f ? f.id : null); return f ? `The user sees the folder "${f.name}".` : "The user sees the board of ideas."; }
     const found = idea === undefined ? null : await ideaAt(idea);
     if (!found) await board();
-    Ideas.open(true, found && found.id);
+    if (found) Ideas.open(true, found.id); else Ideas.shelves.go(null);
     return found ? `The user sees the idea "${found.name}".` : "The user sees the board of ideas.";
   }
 
@@ -312,6 +346,6 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     return "Refreshed. Read the music again.";
   }
 
-  return { tools: { change_settings, correct_harmony, look_at_ideas, set_idea_beats, keep_idea, change_idea, lay_idea, direct_idea, copy_idea, arrange_board, show_ideas, print_score, refresh },
+  return { tools: { change_settings, correct_harmony, look_at_ideas, set_idea_beats, keep_idea, change_idea, lay_idea, direct_idea, copy_idea, arrange_board, arrange_folders, show_ideas, print_score, refresh },
     readBoard, hearIdea: async name => { const i = await ideaAt(name); Sound.play(i.notes, i.bpm); return i; } };
 };
