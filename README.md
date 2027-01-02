@@ -143,7 +143,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | Drag a note | Change its pitch, along with any other selected notes |
 | Cmd+Z | Undo |
 
-The scroll wheel zooms, and dragging with the right button moves the score.
+The scroll wheel zooms, and dragging with the right button moves the score, also a little past its edges.
 
 ### Good to know
 

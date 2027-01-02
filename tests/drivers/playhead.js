@@ -15,8 +15,8 @@ addEventListener("load", async () => {
   key("ArrowRight", cmd); key("ArrowRight", cmd); key("ArrowRight", cmd); await at("three quick presses", 4);
   key("ArrowLeft", cmd); await at("a bar back", 3);
   for (let i = 0; i < 40; i++) key("ArrowRight", cmd);
-  await at("stops at the last bar", 29); check("scrolled there", desk.scrollLeft > 500);
-  key("Home"); await at("Home", 0); check("scrolled back", desk.scrollLeft === 0);
+  await at("stops at the last bar", 29); check("scrolled there", desk.scrollLeft - around.x > 500);
+  key("Home"); await at("Home", 0); check("scrolled back", desk.scrollLeft === around.x);
   key("ArrowLeft", cmd); await settle(); check("nothing before the start", pos.at === 0);
   check("still stopped, still not editing", !pos.playing && !Editor.on);
 

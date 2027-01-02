@@ -174,7 +174,7 @@ const Laid = (() => {
     change(id, { at, shift: fitting(idea, at), ...(before ? { speed: before.speed } : { speed: 1, part: beginning(idea.whole) }) });
     chosen = id; draw();
     const lane = el("lanes").querySelector(".lane.chosen");
-    if (lane) { const r = lane.getBoundingClientRect(); if (r.left < 30 || r.right > desk.clientWidth) desk.scrollLeft += r.left - desk.clientWidth * 0.2; if (r.top < desk.getBoundingClientRect().top + 30) desk.scrollTop = 0; }
+    if (lane) { const r = lane.getBoundingClientRect(); if (r.left < 30 || r.right > desk.clientWidth) scrollDesk(r.left - desk.clientWidth * 0.2, 0); if (r.top < desk.getBoundingClientRect().top + 30) desk.scrollTop = around.y; }
   }
   function change(id, what) {
     const all = Settings.ideas(), old = all.find(x => x.id === id);

@@ -24,7 +24,7 @@ addEventListener("load", async () => {
   const at = (t, p) => Staves.heads.find(h => h.h.t === t * 960 && h.h.p === p);
   const lined = () => Math.abs(mid(at(1, 77).e) - origin() - Editor.place(960).x) < 2;
   check("lined up", lined());
-  $("desk").scrollLeft = 150; await sleep(150); check("lined up after moving", lined()); $("desk").scrollLeft = 0; await sleep(100);
+  desk.scrollLeft = around.x + 150; await sleep(150); check("lined up after moving", lined()); desk.scrollLeft = around.x; await sleep(100);
   // No arrow touches a note.
   const clear = q("#staves .tip").every(t => { const a = t.getBoundingClientRect(); return q("#staves .head use").every(u => { const b = u.getBoundingClientRect(); return a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1; }); });
   check("arrows are clear of the notes", clear);

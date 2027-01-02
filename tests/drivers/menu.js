@@ -26,7 +26,7 @@ addEventListener("load", async () => {
   const b = bar(1), start = view.measures[1].start;
   right(innerWidth - 20, b.y); check("no menu past the end", !open());
   right(b.left, b.y, 60); check("dragging opens no menu", !open());
-  desk.scrollLeft = 0;
+  desk.scrollLeft = around.x;
   right(b.left, b.y, 2); check("a click opens the menu", open());
   check("and starts no editing", !Editor.on);
   mouse("mousedown", 300, b.y, 0); mouse("mouseup", 300, b.y, 0); mouse("click", 300, b.y, 0);
@@ -38,7 +38,7 @@ addEventListener("load", async () => {
   check("plays from the start of the bar", pos.playing && pos.at >= start && pos.at < start + 3840);
   // While playing, it jumps.
   await until(() => pos.at > start + 1200); const later = pos.at;
-  desk.scrollLeft = 0; right(bar(1).left, b.y); $("playhere").click(); await settle(); await sleep(150);
+  desk.scrollLeft = around.x; right(bar(1).left, b.y); $("playhere").click(); await settle(); await sleep(150);
   check("jumps back while playing", pos.playing && pos.at >= start && pos.at < later - 600);
   key(" "); await settle(); await until(() => !pos.playing); await sleep(300); const rest = pos.at;
   key(" "); await settle(); await until(() => pos.playing); check("button says stop", $("b-play").textContent === "Stop"); check("space plays on from the playhead", pos.at >= rest && pos.at < rest + 960);
