@@ -438,7 +438,9 @@ function render() {
     if (!panorama) Numerals.makeRoom(svg);
     natural = null;
     if (panorama) {
-      natural = { w: parseFloat(svg.getAttribute("width")), h: parseFloat(svg.getAttribute("height")) };
+      // In a short piece, the tempo or words can reach past the last barline.
+      const ink = svg.getBBox();
+      natural = { w: Math.max(parseFloat(svg.getAttribute("width")), Math.ceil(ink.x + ink.width) + 15), h: parseFloat(svg.getAttribute("height")) };
       svg.setAttribute("viewBox", `0 0 ${natural.w} ${natural.h}`);
     }
     resizePaper();

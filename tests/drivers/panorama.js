@@ -7,5 +7,11 @@ const info=l=>say(l+" measures="+view.measures.length+" systems="+(1+view.map[vi
 info("panorama render "+ms+"ms");document.getElementById("tab-view").click();
 window.__go=()=>{pos={t:"pos",m:60,at:60*3840+1000,bpm:60,playing:true};keepTime(pos);showPosition();
  const p=document.getElementById("playhead").getBoundingClientRect();say("playhead x="+Math.round(p.left)+" scrollLeft="+Math.round(main.scrollLeft));
- window.__go=()=>{pos.playing=false;printing=true;render();info("print");printing=false;render();info("back");document.getElementById("pages").click();info("pages");document.getElementById("panorama").click();say("done")};say("shot:pan2")};
+ window.__go=()=>{pos.playing=false;printing=true;render();info("print");printing=false;render();info("back");document.getElementById("pages").click();info("pages");document.getElementById("panorama").click();
+ // One bar after a long name: the music keeps its width, and nothing reaches past the drawing.
+ const track=meta.tracks[0],was=track.name;track.name="Unnamed Track Number 2";$("lyrics").checked=true;
+ const fits=(l,notes)=>{tracks[0]=notes;render();const s=document.querySelector("#paper svg"),b=s.getBBox(),staff=s.querySelector(".abcjs-staff").getBBox(),first=s.querySelector(".abcjs-note").getBBox();
+  say(l+" fits="+(b.x+b.width<=s.viewBox.baseVal.width)+" room="+(staff.x+staff.width-first.x>100))};
+ fits("short",[[0,960,64,"",[],0,null,null]]);fits("long word at the end",[[0,3360,72,"",[],0,null,null],[3360,3840,77,"Hallelujahs",[],0,null,null]]);
+ track.name=was;say("done")};say("shot:pan2")};
 say("shot:pan1")})()})()
