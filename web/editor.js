@@ -32,7 +32,7 @@ const Editor = (() => {
     bar: null,    // selected bars: { voice, last, from, to, anchor }, first and last staff and measure
     mark: null }; // id of a selected marking, such as a slur or "pizz."
   let server = {}, queue = [], busy = false, undo = [], redo = [], frozen = { clef: {}, key: null, spread: {}, groups: null }, attached = true;
-  let timeline = [], layout = [], marks = [], beams = [], pressed = null, link = null, drag = null, stale = true;
+  let timeline = [], layout = [], marks = [], beams = [], pressed = null, link = null, drag = null, stale = true, wide = 1;
 
   const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
   const length = () => S.base * (S.dot ? 1.5 : 1) * (S.trip ? 2 / 3 : 1);
@@ -98,7 +98,7 @@ const Editor = (() => {
   async function flush() {
     if (busy || !queue.length) return;
     busy = true;
-    const ops = queue; queue = [];
+    const ops = queue.splice(0, MOST); // a long take goes in several parts
     let result;
     const stopped = blocked();
     if (stopped) result = { ok: false, errors: [], tracks: [] };
@@ -297,29 +297,38 @@ const Editor = (() => {
   }
 
   // Where a take would go: the caret, or the start of what is selected.
-  function spotForTake() {
+  // A piano fills the whole track, also on two staves, unless another voice than the first is chosen.
+  // "at", if given, is { voice, t }, and otherwise it is the caret.
+  function spotForTake(source, at = null) {
     if (!S.on) toggle();
     if (!S.on || !view) return null;
+    if (at) { S.caret = { ...at }; S.layer = 0; S.sel = []; plain(); }
     fitCaret();
     const v = voice() || view.voices[0], t = S.caret ? Math.round(S.caret.t) : 0, i = trackOf(v, S.layer), own = v.notes.filter(n => n.layer === S.layer);
     const pitches = own.map(n => n.p).sort((a, b) => a - b);
-    return { voice: view.voices.indexOf(v), v, i, layer: S.layer, t, name: meta.tracks[i].name || "Track " + (i + 1),
+    return { voice: view.voices.indexOf(v), v, i, layer: S.layer, whole: source === "piano" && inTrack(v, S.layer) === 1, t, name: meta.tracks[i].name || "Track " + (i + 1),
       middle: pitches.length ? pitches[pitches.length >> 1] : pitchAt(lowest(v) + 4, 0) };
   }
 
+  // How many hands a take for this place is written for: two if it needs two staves.
+  const handsFor = ({ v, i, whole }, pitches) => !whole ? 1 : v.staves > 1 && !v.spread ? 2 : Math.min(2, Score.splitStaves(meta.tracks[i].name || "", pitches.map(p => [0, 0, p]), v.clef === "grand" ? "grand" : "auto").length);
+  // The staff of a part that a pitch is drawn on.
+  const staffAt = (k, pitch) => Math.max(0, view.voices.indexOf(staffFor(view.voices[k], pitch)));
+
   // Shows notes, as { on, off, pitch }, as a draft in a place from spotForTake.
   function layDraft(spot, list) {
-    const { v, i, layer, t } = spot;
+    const { v, i, layer, t, whole } = spot;
     if (!draft) {
-      draft = { i, v, layer, from: t, base: tracks[i], own: v.notes.filter(q => q.layer === layer).map(q => q.raw), before: { undo, redo } };
+      draft = { i, v, layer, whole, clef: frozen.clef[i], from: t, base: tracks[i], own: whole ? tracks[i] : v.notes.filter(q => q.layer === layer).map(q => q.raw), before: { undo, redo } };
       undo = []; redo = [];
     }
     const a = Math.min(draft.from, ...list.map(n => n.on)), b = Math.max(...list.map(n => n.off)), own = n => draft.own.some(o => same(o, n));
     draft.rest = draft.base.filter(n => !(own(n) && n[0] >= a && n[0] < b)).map(n => own(n) && n[0] < a && n[1] > a ? [n[0], a, ...n.slice(2)] : n);
     const before = draft.own.filter(n => n[0] < a).pop(); // as loud as the note before
-    const made = list.map(n => n.raw ? [n.on, n.off, ...n.raw.slice(2)] : [n.on, n.off, n.pitch, "", [], -1, before ? before[6] : null, null, null, inTrack(v, layer)])
+    const made = list.map(n => n.raw ? [n.on, n.off, ...n.raw.slice(2)] : [n.on, n.off, n.pitch, "", [], -1, before ? before[6] : null, null, null, whole ? null : inTrack(v, layer)])
       .filter(n => !draft.rest.some(o => same(o, n)));
     tracks[i] = [...draft.rest, ...made].sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+    if (whole && frozen.clef[i] && Score.splitStaves(meta.tracks[i].name || "", tracks[i]).length > 1) frozen.clef[i] = "grand"; // both hands
     S.input = false; S.sel = []; plain();
     S.caret = { voice: Math.max(0, view.voices.findIndex(x => x.tracks.includes(i) && x.staff === v.staff)), t: a };
     render();
@@ -345,11 +354,11 @@ const Editor = (() => {
   // Ends the draft. Its notes go to the host as one step to undo, or nowhere.
   function endDraft(add) {
     if (!draft) return;
-    const { i, base, before } = draft, after = tracks[i], end = Math.max(0, ...drafted().map(n => n[1]));
+    const { i, base, before, clef } = draft, after = tracks[i], end = Math.max(0, ...drafted().map(n => n[1]));
     draft = null; undo = before.undo; redo = before.redo;
     tracks[i] = add ? base : server[i] || base;
     S.sel = []; plain();
-    if (!add) return render();
+    if (!add) { if (clef) frozen.clef[i] = clef; return render(); }
     if (S.caret) S.caret.t = end;
     commit(i, after);
   }
@@ -878,6 +887,7 @@ const Editor = (() => {
     stale = false;
     layout = []; marks = []; timeline = []; beams = [];
     if (!view || !view.visual) return;
+    wide = paperWidth();
     const origin = el("stage").getBoundingClientRect();
     const staves = [...el("paper").querySelectorAll(".abcjs-staff")].map(s => s.getBoundingClientRect())
       .filter(r => r.width > 0).sort((a, b) => a.top - b.top)
@@ -1923,6 +1933,13 @@ const Editor = (() => {
     return { x: x0 + (x1 - x0) * Math.max(0, Math.min(1, (t - a) / (b - a || 1))), top: s.top - 12, bottom: s.bottom + 12 };
   }
 
+  // Which of view.voices has the staff nearest to a point in the window.
+  function voiceAt(clientY) {
+    refresh();
+    const y = clientY - el("stage").getBoundingClientRect().top, away = s => Math.max(s.top - y, y - s.bottom, 0);
+    return layout.reduce((a, e) => away(e.staff) < away(a.staff) ? e : a).voice;
+  }
+
   // The measure at a point in the window, on the nearest staff.
   // Null past the end of the music.
   function measureAt(clientX, clientY) {
@@ -2321,6 +2338,15 @@ const Editor = (() => {
   build();
   // For each line of music: its times, its edges and where its moments lie.
   const lines = () => { refresh(); return timeline; };
+  // The same while zooming, when measuring again would take too long: what was
+  // measured last, grown as much as the paper has since.
+  const paperWidth = () => el("paper").getBoundingClientRect().width || 1;
+  const growth = () => paperWidth() / wide;
+  function grownLines() {
+    const k = growth();
+    return timeline.map(s => ({ ...s, line: s.line.map(([t, x]) => [t, x * k]),
+      staff: { ...s.staff, left: s.staff.left * k, right: s.staff.right * k, bars: s.staff.bars.map(x => x * k) } }));
+  }
   // Every staff on every line.
   const staffs = () => { refresh(); return [...new Map(layout.map(e => [e.system + "/" + e.voice, { voice: e.voice, staff: e.staff }])).values()]; };
 
@@ -2361,5 +2387,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { control, put, replacing, rest, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, staffs, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { control, put, replacing, rest, handsFor, staffAt, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, grownLines, growth, paperWidth, staffs, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, voiceAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();

@@ -33,6 +33,16 @@ addEventListener("load", async () => {
   key("z", { metaKey: true, shiftKey: true }); await settle(); show("and to redo");
   key("z", { metaKey: true }); await settle();
 
+  // A piano: chords, as they come from src/piano.rs, and a second voice that isn't asked for.
+  const PLAYED = [[0, 1, 60, 64, 67], [1, 0.5, 62, 65], [1.5, 0.5, 64], [2, 2, 65, 69, 72]].flatMap(([t, d, ...chord]) => chord.map((pitch, k) => ({ start: t + 0.05 + k * 0.01, end: t + d + 0.04, pitch, sure: 0.5 })));
+  const play = more => { S.caret = { voice: 0, t: 3840 }; S.layer = 0; return Listen.check({ spot: Editor.spotForTake("piano"), source: "piano", perSecond: 960, offset: 0, late: 0, ...more }, PLAYED); };
+  play(); show("a piano"); log(bar()); check("no questions about it", !document.querySelector("#overlay .ask"));
+  press("Discard"); await settle(); check("discarded", music() === start);
+  // Played freely: nothing is written until there are beats.
+  play({ free: true }); log(bar()); check("the score waits for the beats", music() === start && !Editor.drafting && Listen.take.beats === null);
+  play({ free: true, beats: { ticks: [3840, 4800, 5760, 6720], seconds: [0.05, 1.05, 2.05, 3.05] } }); show("with beats"); log(bar());
+  press("Discard"); await settle(); check("discarded again", music() === start && !bar());
+
   check("nothing but breath is no take", !record(3840, []));
   check("nothing is left open", !Editor.drafting && !bar());
   post({ do: "quit" });

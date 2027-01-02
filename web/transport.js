@@ -14,6 +14,7 @@ const Transport = (() => {
     ask: what => post({ do: what }),
     answer: (id, ok, text) => post({ do: "claude", id, ok, text }),
     chat: (what, more) => post({ do: "chat-" + what, ...more }),
+    piano: (what, more) => post({ do: "piano", what, ...more }),
     print: () => post({ do: "print" })
   };
 })();

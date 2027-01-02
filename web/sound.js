@@ -15,7 +15,7 @@ const Sound = (() => {
     let next = 0;
     const feed = () => { let k = next; while (k < list.length && start + list[k][0] * ticks < context.currentTime + 3) k++; sound(list.slice(next, k)); next = k; };
     const timer = setInterval(feed, 500);
-    const sound = some => { for (const [on, off, pitch, , , , loud] of notes) {
+    const sound = some => { for (const [on, off, pitch, , , , loud] of some) {
       const a = start + on * ticks, b = start + off * ticks, f = 440 * 2 ** ((pitch - 69) / 12), peak = 0.35 + 0.65 * (loud ?? 0.5), ring = Math.min(6, 400 / f + 0.6);
       for (const [k, part] of [[1, 1], [2, 0.38], [3, 0.16], [4, 0.07]]) {
         const tone = context.createOscillator(), gain = context.createGain();

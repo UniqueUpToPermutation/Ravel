@@ -3,6 +3,7 @@ I vi IV V7 I V7/V V7 I
 yes bar shown
 yes lined up
 yes lined up after moving
+yes steady while zooming
 yes kept in the project
 menu Bar 1, beats 3 to 4, 5 readings
 yes menu closes

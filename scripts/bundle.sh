@@ -20,7 +20,7 @@ case $(uname) in MINGW*|MSYS*)
   folder=dist/Ravel
   rm -rf "$folder" dist/Ravel-*-windows.zip; mkdir -p "$folder"
   cp target/x86_64-pc-windows-msvc/release/ravel.exe "$folder/Ravel.exe"
-  cp web/abcjs-LICENSE.md web/pitch-LICENSE.md web/piano-LICENSE.md "$folder/"
+  cp web/abcjs-LICENSE.md web/pitch-LICENSE.md web/piano-LICENSE.md piano/Transkun-LICENSE.md "$folder/"
   extension target/x86_64-pc-windows-msvc/release/ravel.exe win32
   /c/Windows/System32/tar.exe -a -c -f dist/extension.zip -C dist/extension manifest.json icon.png server
   mv dist/extension.zip "$folder/Ravel.mcpb"; rm -rf dist/extension
@@ -44,7 +44,7 @@ rm -rf "$app" dist/Ravel-*-macos.zip
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/ravel"
 cp assets/icon.icns "$app/Contents/Resources/"
-cp web/abcjs-LICENSE.md web/pitch-LICENSE.md web/piano-LICENSE.md "$app/Contents/Resources/"
+cp web/abcjs-LICENSE.md web/pitch-LICENSE.md web/piano-LICENSE.md piano/Transkun-LICENSE.md "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

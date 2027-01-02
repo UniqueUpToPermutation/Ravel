@@ -10,9 +10,9 @@ const Pitch = (() => {
 
   // ---- From the microphone's rate to 16 kHz ----
 
-  function resampler(rate) {
-    if (rate === RATE) return input => input;
-    const ratio = rate / RATE, cut = 0.92 * Math.min(1, 1 / ratio), half = Math.ceil(14 / cut), PHASES = 256, width = 2 * half;
+  function resampler(rate, to = RATE) {
+    if (rate === to) return input => input;
+    const ratio = rate / to, cut = 0.92 * Math.min(1, 1 / ratio), half = Math.ceil(14 / cut), PHASES = 256, width = 2 * half;
     const table = new Float32Array((PHASES + 1) * width);
     for (let p = 0; p <= PHASES; p++) {
       let sum = 0;
@@ -218,18 +218,55 @@ const Pitch = (() => {
         return answer({ done: true, notes: notes(frames), sound: all, rate: RATE });
       }
       if (!fresh.length) return;
-      const look = frames.length - looked > 25; // notes are worth another look every 0.4 seconds
+      const look = frames.length - looked > 25 + frames.length / 500; // notes are worth another look every 0.4 seconds, in long takes less often
       if (look) looked = frames.length;
       answer({ frames: fresh, until: frames.length * FRAME, ...(look ? { notes: notes(frames) } : {}) });
     };
   }
 
-  return { RATE, FRAME, resampler, listener, notes, session };
+  // For the piano, which the app listens to (piano/). This only prepares the sound: 44.1 kHz
+  // for the app, about a second at a time as text, and a smaller copy to play back.
+  const PIANO = 44100, COPY = 22050, TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  function packer(answer) {
+    let toPiano, toCopy, held = [], count = 0, copy = [];
+    const whole = part => Int16Array.from(part, x => Math.round(Math.max(-1, Math.min(1, x)) * 32767));
+    const text = parts => {
+      const bytes = parts.flatMap(p => [new Uint8Array(p.buffer)]), all = new Uint8Array(bytes.reduce((n, b) => n + b.length, 0));
+      bytes.reduce((at, b) => (all.set(b, at), at + b.length), 0);
+      let out = "";
+      for (let i = 0; i < all.length; i += 3) {
+        const v = all[i] << 16 | (all[i + 1] || 0) << 8 | (all[i + 2] || 0), left = all.length - i;
+        out += TEXT[v >> 18] + TEXT[v >> 12 & 63] + (left > 1 ? TEXT[v >> 6 & 63] : "=") + (left > 2 ? TEXT[v & 63] : "=");
+      }
+      return out;
+    };
+    return data => {
+      if (data.rate) { toPiano = resampler(data.rate, PIANO); toCopy = resampler(data.rate, COPY); return; }
+      const sound = data.sound || new Float32Array(0), part = whole(toPiano(sound, data.end));
+      held.push(part); count += part.length; copy.push(whole(toCopy(sound, data.end)));
+      if (count < PIANO && !data.end) return;
+      const message = { piano: text(held) };
+      held = []; count = 0;
+      if (data.end) {
+        const all = new Float32Array(copy.reduce((n, c) => n + c.length, 0));
+        let at = 0;
+        for (const c of copy) for (const x of c) all[at++] = x / 32767;
+        copy = []; Object.assign(message, { end: true, sound: all, rate: COPY });
+      }
+      answer(message);
+    };
+  }
+
+  return { RATE, FRAME, resampler, listener, notes, session, packer };
 })();
 
 if (typeof importScripts === "function") {
-  importScripts("pitch-weights.js");
-  const take = Pitch.session(PITCH_WEIGHTS, m => postMessage(m, m.sound ? [m.sound.buffer] : []));
-  onmessage = e => take(e.data);
+  const answer = m => postMessage(m, m.sound ? [m.sound.buffer] : []);
+  let take = null;
+  onmessage = e => {
+    if (e.data.piano) take = Pitch.packer(answer);
+    else if (!take) { importScripts("pitch-weights.js"); take = Pitch.session(PITCH_WEIGHTS, answer); }
+    take(e.data);
+  };
 }
 if (typeof module !== "undefined") module.exports = Pitch;

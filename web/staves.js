@@ -12,7 +12,7 @@ const Staves = (() => {
   // can be told apart, also by the color-blind. A ninth starts over, which puts it far from its double.
   const COLORS = ["#0050b0", "#b09000", "#900080", "#0090b0", "#307000", "#f040b0", "#8020f0", "#a080f0"], MOST = 4;
   const el = id => document.getElementById(id), box = el("staves"), stage = el("stage"), card = el("dissonance"), list = el("harmonytracks");
-  let colors = new Map(), reduced = null, from = null, who = "", shapes = null, heads = [];
+  let colors = new Map(), reduced = null, from = null, who = "", shapes = null, heads = [], wide = 1; // wide: the paper, when they were drawn
 
   const included = () => meta.tracks.map((t, i) => i).filter(i => Harmony.pitched(meta.tracks[i]) && !Settings.apart(i));
   const on = () => el("staveson").checked;
@@ -56,7 +56,8 @@ const Staves = (() => {
       if (!color) continue;
       const e = document.createElement("div"), h = staff.bottom - staff.top, w = h * 0.17, brace = view.voices[voice].staves > 1 ? h * 0.36 : 0;
       e.className = "swatch";
-      Object.assign(e.style, { left: staff.left - w * 1.6 - brace + "px", top: staff.top + "px", width: w + "px", height: h + "px", background: color });
+      const left = staff.left - w * 1.6 - brace;
+      Object.assign(e.style, { left: left + "px", top: staff.top + "px", transformOrigin: `${-left}px ${-staff.top}px`, width: w + "px", height: h + "px", background: color });
       stage.append(e);
     }
   }
@@ -111,7 +112,7 @@ const Staves = (() => {
   function draw() {
     box.replaceChildren(); stage.querySelectorAll(".staves").forEach(e => e.remove());
     heads = []; if (on() && view) choose();
-    swatches();
+    swatches(); wide = Editor.paperWidth();
     if (!on() || !view) { mark(); reduced = from = null; return; }
     if (!shapes) learn();
     const found = Numerals.found, now = included().join();
@@ -128,6 +129,27 @@ const Staves = (() => {
       svg.style.top = Numerals.topOf(n) * ratio + "px";
       stage.append(svg);
     }
+    follow(); mark();
+  }
+
+  // While zooming: in pages what is drawn grows with the paper. In panorama the notes
+  // have their own size, so those in sight are written again. Once the zoom settles,
+  // everything is drawn again.
+  function zoom() {
+    if (!on() || !view) return;
+    const grown = `scale(${Editor.paperWidth() / wide})`;
+    stage.querySelectorAll(".swatch").forEach(e => e.style.transform = grown);
+    if (!pinned()) {
+      const ratio = stage.clientWidth / (document.querySelector("#paper svg").viewBox.baseVal.width || stage.clientWidth);
+      stage.querySelectorAll(".staves").forEach((svg, n) => { svg.style.top = Numerals.topOf(n) * ratio + "px"; svg.style.transform = grown; });
+      return;
+    }
+    const line = Editor.grownLines()[0], old = box.querySelector(".staves");
+    if (!line || !old) return;
+    const x = stage.getBoundingClientRect().left, near = 150, timeAt = (x, last) => (last ? line.line.findLast(p => p[1] <= x) : line.line.find(p => p[1] >= x) || [line.to])?.[0] ?? line.from;
+    const a = timeAt(-near - x, true), b = timeAt(innerWidth + near - x, false), bar = view.measures.find(m => a < m.end); // whole bars, as accidentals last that long
+    heads = [];
+    old.replaceWith(write({ ...line, from: bar ? Math.max(line.from, bar.start) : line.from, to: b }, sizeAt(scale) * GAP));
     follow(); mark();
   }
   function label() {
@@ -279,7 +301,7 @@ const Staves = (() => {
     tag.style.left = Math.max(8, x) + "px"; tag.style.fontSize = Math.max(9, Math.min(14, gap * 1.8)) + "px";
     const line = box.querySelector(".playing");
     line.hidden = head === null;
-    if (head !== null) line.style.transform = `translateX(${x + head}px)`;
+    if (head !== null) line.style.transform = `translateX(${x + head * Editor.growth()}px)`;
   }
 
   // ---- Selecting ----
@@ -353,5 +375,5 @@ const Staves = (() => {
   });
 
   document.addEventListener("selection", mark);
-  return { on, draw, units, fit, resize, follow, play, close, get reduced() { return reduced; }, get heads() { return heads; } };
+  return { on, draw, zoom, units, fit, resize, follow, play, close, get reduced() { return reduced; }, get heads() { return heads; } };
 })();

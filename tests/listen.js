@@ -72,4 +72,53 @@ for (const [what, least, ...more] of [["steady singer", 90, 80, 0.025, 12], ["le
 // Beats that come and go, as when no click was used.
 const free = { ticks: [0, 960, 1920, 2880, 3840], seconds: [0.5, 1.1, 1.9, 2.4, 3.2] };
 check("beats of uneven length", Rhythm.write([[0.5, 1.1, 60], [1.1, 1.5, 62], [1.5, 1.9, 64], [1.9, 3.2, 65]].map(([start, end, pitch]) => ({ start, end, pitch, sure: 1 })), { beats: free, exact: true, key: 0 }).notes.map(n => n.on).join() === "0,960,1440,1920");
+
+// A piano: two hands, chords that aren't struck quite together, and pedal that holds notes too long.
+const piece = (() => {
+  const out = [], add = (on, d, hand, ...pitches) => pitches.forEach(pitch => out.push({ on: on * 960, off: (on + d) * 960, pitch, hand }));
+  [[48, 55, 60], [45, 52, 60], [41, 48, 57], [43, 50, 59]].forEach(([a, b, c], bar) => { // broken chords that reach above middle C
+    for (const beat of [0, 2]) { add(bar * 4 + beat, .5, 1, a); add(bar * 4 + beat + .5, .5, 1, b); add(bar * 4 + beat + 1, 1, 1, c); }
+  });
+  [[[76, 79, 84], 2], [[74], 1], [[72], 1], [[72, 76], 1.5], [[74], .5], [[76], 2], [[69, 72, 77], 2], [[76], 1], [[74], 1], [[71, 74, 79], 4]].reduce((t, [p, d]) => { add(t, d, 0, ...p); return t + d; }, 0);
+  return out.sort((a, b) => a.on - b.on || a.pitch - b.pitch);
+})();
+const plain = list => list.map(n => `${n.on / 960}-${n.off / 960}:${n.pitch}${n.hand ? "L" : ""}`).join(" ");
+function play(times, time) {
+  let same = 0;
+  for (let k = 0; k < times; k++) {
+    const late = random() * 0.1, heard = piece.map(n => ({ start: time(n.on) + late + normal() * 0.012, end: time(n.off) + late + random() * 0.1 - 0.03, pitch: n.pitch, sure: 1 }));
+    same += plain(Rhythm.write(heard, { ...(play.beats ? { beats: play.beats } : { bpm: 100 }), key: 0, hands: 2 }).notes) === plain(piece);
+  }
+  return Math.round(same / times * 100);
+}
+const clicked = play(60, t => t / 960 * 0.6);
+check("two hands at a piano, every note right", clicked >= 90, clicked + "% of times");
+// The same played freely, between 75 and 130 a minute, with taps as uneven as people's.
+const moments = [0.8];
+for (let k = 1; k <= 16; k++) moments.push(moments[k - 1] + 0.62 + 0.16 * Math.sin(k / 2));
+const freely = t => { const k = Math.min(15, Math.floor(t / 960)); return moments[k] + (t / 960 - k) * (moments[k + 1] - moments[k]); };
+let fits = 0;
+for (let k = 0; k < 60; k++) {
+  const taps = moments.slice(0, 16).map(m => m - 0.04 + normal() * 0.025), starts = piece.map(n => freely(n.on) + normal() * 0.012).sort((a, b) => a - b), seconds = Rhythm.tapped(taps, starts);
+  play.beats = { seconds, ticks: seconds.map((_, i) => i * 960) };
+  fits += seconds.length === 16 && play(1, freely) === 100;
+}
+check("played freely, with the beats tapped", fits >= 45, Math.round(fits / 60 * 100) + "% of times");
+check("no beats in one tap", Rhythm.tapped([1], [1]) === null);
+// Half an hour must not take long.
+const long = Array.from({ length: 12000 }, (_, k) => ({ start: k * 0.15 + normal() * 0.01, end: k * 0.15 + 0.3, pitch: 40 + Math.floor(random() * 45), sure: 1 })), began = Date.now();
+check("12,000 notes", Rhythm.write(long, { bpm: 100, hands: 2, key: 0 }).notes.length > 11000 && Date.now() - began < 5000);
+// Clapping along with a click, to measure the delay. The click itself may be heard too, softly.
+function clapped(late, blur, { bleed = 0, noise = 0.001, skip = 0 } = {}) {
+  const clicks = Array.from({ length: 8 }, (_, k) => 2 + k * 0.75), level = Array.from({ length: 1900 }, () => Math.abs(normal()) * noise);
+  const strike = (t, loud) => { for (let i = 0; i < 16; i++) { const at = Math.round(t * 200) + i; level[at] = Math.max(level[at], loud * Math.exp(-i / 4)); } };
+  clicks.forEach((t, k) => { if (bleed) strike(t + 0.02, bleed); if (k >= skip) strike(t + late + normal() * blur, 0.3 + random() * 0.3); });
+  return Rhythm.delay(Rhythm.claps(level).map(c => ({ at: c.at / 200, loud: c.loud })), clicks);
+}
+for (const late of [-0.02, 0.06, 0.24, 0.42]) {
+  const all = Array.from({ length: 40 }, () => clapped(late, 0.02, { skip: 1 }));
+  check(`a delay of ${late} s`, all.filter(d => d !== null && Math.abs(d - late) < 0.025).length >= 38);
+}
+check("with the click from a speaker", Math.abs(clapped(0.25, 0.015, { bleed: 0.05 }) - 0.25) < 0.025);
+check("no claps, no delay", clapped(0, 0, { skip: 8 }) === null && clapped(0.2, 0.2) === null);
 process.exit(bad ? 1 : 0);

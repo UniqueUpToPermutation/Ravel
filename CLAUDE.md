@@ -49,7 +49,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
-  (`resizePaper`), and markers are measured again once it settles. A right-click that
+  (`resizePaper`), and markers are measured again once it settles. Measuring a big score
+  takes too long for each step, so until then most markers are hidden, and the numeral bar and harmony
+  staves (`zoom` in each) follow along on `Editor.grownLines`, the last measurements scaled. A right-click that
   doesn't drag opens `#menu` for that bar.
 - Past the edges: `#table` keeps empty room (`around`) about the paper, so the paper's start is at
   `scrollLeft === around.x`, not 0. Only panning and zooming by hand go there. Any other scrolling
@@ -94,16 +96,19 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - A press that turns editing on draws the page again, so the browser sends no click for it:
   `released` finishes it. Test presses on the notehead itself, as `tests/drivers/delete.js` does.
 - During note input, Delete with nothing selected takes back the note before the caret.
-- Recording (M, `listen.js`): microphone > `capture.js` > `pitch.js` (notes in seconds, in a worker) > `rhythm.js` (notes in ticks) >
-  `Editor.layDraft`. `pitch.js` runs SwiftF0 in plain JavaScript; `scripts/pitch-weights.py` makes its weights. Nothing is added to the Rust side but
-  permission for the microphone. The sound stays in the page's memory until the take is added or discarded; **never save or send it**, except with a take that
-  the user keeps as an idea.
-  `Listen.check` takes notes as `{ start, end, pitch, sure }` from anywhere, so MIDI and the piano can come in there. Piano by microphone is next
-  (Transkun did best in trials), then step by step, then MIDI.
+- Recording (M, `listen.js`, or Record from here on a bar): microphone > `capture.js` > `pitch.js` (notes in seconds, in a worker) > `rhythm.js` (notes in ticks) >
+  `Editor.layDraft`. `pitch.js` runs SwiftF0 in plain JavaScript; `scripts/pitch-weights.py` makes its weights. The sound stays in memory until the take is
+  added or discarded; **never save or send it**, except with a take that the user keeps as an idea.
+- Piano: `pitch.js` only prepares the sound, and the page passes it on to `src/piano.rs`, where a thread runs `piano/`, a Rust version of Transkun 2. It hears 16 seconds
+  at a time, every 8, while recording goes on, so notes appear late. `scripts/piano-weights.py` makes its weights (27 MB); with one byte for each weight instead of two it
+  heard long notes in silence. They were trained on MAESTRO, which is non-commercial: check that before Ravel is sold. `Rhythm.play` puts chords and two hands on the beat.
+- Free takes have no click. `Listen.tapBeats` plays one back while the user taps, and gives `{ notes, beats: { ticks, seconds }, perSecond }`, for anything that holds notes in
+  seconds and a recording. Until then a take is `waiting`, not a draft, as is one with over 1,500 notes (`LAID`), which only fits an idea. Takes last up to 30 minutes.
+- `Listen.check` takes notes as `{ start, end, pitch, sure }` from anywhere, so MIDI can come in there. Next: step by step, then MIDI.
 - A take is a draft, in teal, by the user's choice: `tracks` shows it, but the host hears nothing until "Add to score", which is one step to undo. While it is open,
   `draft` in `editor.js` has its own undo steps, `send` keeps changes to its notes and refuses others, and Claude and the Instruments window have to wait.
-- `Rhythm.write` finds how late and how uneven the singer was from the take itself, and moves it by octaves to where the part lies.
-  `localStorage.late` remembers the lateness of this computer. `tests/listen.js` tests hearing and rhythm with made-up singing.
+- `Rhythm.write` finds how late and how uneven the take was from the take itself, and moves what was sung by octaves to where the part lies.
+  It only finds lateness close to the usual one, which **Fix delay** measures by clapping along. `localStorage.lates` keeps that for each microphone and then follows the takes. `tests/listen.js` tests hearing and rhythm with made-up singing.
 - Hearing notes: `hear` in `editor.js` sounds what is written, and each new pitch of what is moved or dragged, with `Sound.tap` (real piano
   notes in `web/piano.mp3`, made by `scripts/piano-samples.sh`, CC BY: keep the credit). Silent during playback and recording.
   Never for a mere move of the pointer. `localStorage.hear` is "off" if the user switched it off; `tests/run.sh` does, as tests must make no sound.
@@ -293,8 +298,8 @@ Not yet confirmed in the real Instrument X:
 - adding and removing tracks: whether a copy keeps its instrument, and whether a removed one comes back whole
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
-- the microphone inside the app's web view on a Mac (`getUserMedia` on a `ravel:` page), and its permission prompt. It needs `Ravel.app`, as
-  `cargo run` has no usage text. Recording was tried in Chromium, also with recorded voices
+- recording a piano with a real microphone, tapping the beats, and Fix delay, all tried only in Chromium with made-up takes. The user has reported a delay after recording on the Mac, so the microphone itself seems to work, in
+  `Ravel.app` (`cargo run` has no usage text)
 - directions for an idea, and how well Claude orchestrates one
 - ideas: the folder, sound in the web view, and whether laid ideas are saved with the project
 - Claude adding and naming instruments, changing settings and chords, and working on the board of ideas

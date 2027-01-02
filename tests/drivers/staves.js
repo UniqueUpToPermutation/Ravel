@@ -25,6 +25,9 @@ addEventListener("load", async () => {
   const lined = () => Math.abs(mid(at(1, 77).e) - origin() - Editor.place(960).x) < 2;
   check("lined up", lined());
   desk.scrollLeft = around.x + 150; await sleep(150); check("lined up after moving", lined()); desk.scrollLeft = around.x; await sleep(100);
+  const drawing = ".staves .head use, .staves .tip, .staves .brace, .swatch";
+  check("steady while zooming", await steady("1.4", drawing) && await steady("0.8", drawing) && await steady("0.4", drawing) && lined());
+  zoomTo("fit", 0, 0, false); await sleep(200);
   // No arrow touches a note.
   const clear = q("#staves .tip").every(t => { const a = t.getBoundingClientRect(); return q("#staves .head use").every(u => { const b = u.getBoundingClientRect(); return a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1; }); });
   check("arrows are clear of the notes", clear);
@@ -63,7 +66,8 @@ addEventListener("load", async () => {
   const strips = q("#stage .staves"), lines = q("#paper .abcjs-staff-wrapper").map(g => g.getBoundingClientRect());
   check("one for each line", strips.length === lines.length && $("staves").hidden);
   check("between the numerals and the notes", strips.every((s, i) => { const b = s.getBoundingClientRect(); return b.bottom <= lines[i].top + 2 && Math.max(...[...q("#stage .harmony")[i].querySelectorAll(".chord")].map(c => c.getBoundingClientRect().bottom)) <= b.top + 4; }));
-  $("panorama").click(); await sleep(200);
+  check("steady while zooming pages", await steady("1.3", drawing + ", .harmony .chord") && await steady("0.6", drawing + ", .harmony .chord"));
+  delete localStorage.pageZoom; $("panorama").click(); await sleep(200);
   await set("harmonybar", false); key("h"); await settle(); await sleep(200);
   check("off again", $("staves").hidden && !drawn() && !q(".swatch").length);
   receive = hear;
