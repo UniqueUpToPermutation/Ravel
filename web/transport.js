@@ -10,6 +10,7 @@ const Transport = (() => {
     edit: ops => new Promise(done => { waiting.set(next, done); post({ do: "edit", id: next++, ops }); }),
     reply(id, result) { waiting.get(id)?.(result); waiting.delete(id); },
     ask: what => post({ do: what }),
+    answer: (id, ok, text) => post({ do: "claude", id, ok, text }),
     print: () => post({ do: "print" })
   };
 })();

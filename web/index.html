@@ -26,6 +26,10 @@
   .push { margin-left: auto; }
   #name { font-size: 14px; font-weight: 600; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #status { display: flex; align-items: center; gap: 6px; color: var(--soft); margin-right: 8px; }
+  #claude { height: 26px; gap: 7px; padding: 0 9px; color: var(--soft); font-weight: 500; }
+  #claude::after { content: ""; width: 28px; height: 16px; border-radius: 8px; background: radial-gradient(circle 6px at 8px 50%, var(--bar) 95%, transparent) var(--soft); }
+  #claude[aria-checked=true] { color: var(--ink); } #claude[aria-checked=true]::after { background: radial-gradient(circle 6px at 20px 50%, var(--on-accent) 95%, transparent) var(--accent); }
+  #claude.reading::after { animation: reading .6s ease-in-out infinite alternate; } @keyframes reading { to { opacity: .45; } }
   #actions { display: flex; gap: 6px; } #actions button { height: 26px; background: var(--bar); }
   #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #c98a1b; }
   #status[data-state=live]::before { background: #2f9e62; }
@@ -104,14 +108,17 @@
   .harmony .subdominant.now { background: var(--on-away); color: var(--away); }
   .harmony .dominant.now { background: var(--on-pull); color: var(--pull); }
   .harmony :is(.unsure, .unclear).now { background: var(--soft); color: var(--bar); }
-  .harmony .numeral { position: relative; top: .06em; }
-  .numeral .figure { display: inline-block; margin-left: 1px; font-size: .62em; font-weight: 700; vertical-align: .55em; }
-  .numeral .two { vertical-align: middle; line-height: .95; } .numeral .two i { display: block; font-style: normal; }
+  /* As tall as its capitals, whatever the font or the figures, so that centering it centers the letters. */
+  .numeral { display: inline-block; line-height: 0; white-space: nowrap; }
+  .numeral::before { content: ""; display: inline-block; height: .66em; height: 1cap; }
+  .numeral .figure { margin-left: 1px; font-size: .62em; font-weight: 700; vertical-align: .55em; }
+  .numeral .two { display: inline-block; margin-block: -.95em; line-height: .95; vertical-align: middle; position: relative; top: -.14em; }
+  .numeral .two i { display: block; font-style: normal; }
   #reading { inset: auto; width: 300px; padding: 13px; border-radius: 12px; }
   #reading h3 { margin: 0; font-size: 14px; } #reading p { margin: 1px 0 9px; color: var(--soft); }
-  #reading .option { display: flex; width: 100%; justify-content: space-between; } #reading .hint { color: var(--soft); }
+  #reading .option { display: flex; width: 100%; align-items: center; justify-content: space-between; } #reading .hint { color: var(--soft); }
   #reading .option[aria-pressed=true] { background: var(--hover); color: inherit; font-weight: 600; }
-  #reading .numeral { font: 600 16px/1 var(--serif); }
+  #reading .numeral { font: 600 16px/0 var(--serif); }
   #reading .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   #reading select { height: 29px; min-width: 0; } #reading div.row select:nth-child(2) { flex: 1; } #reading .row button { height: 29px; }
 
@@ -179,7 +186,8 @@
       <button role="tab" id="tab-play" aria-controls="rib-play" aria-selected="false" tabindex="-1">Play</button>
       <button role="tab" id="tab-view" aria-controls="rib-view" aria-selected="false" tabindex="-1">View</button>
     </div>
-    <span id="status" class="push" role="status">Connecting…</span>
+    <button type="button" id="claude" class="push" role="switch" aria-checked="false">Claude</button>
+    <span id="status" role="status">Connecting…</span>
     <span id="actions"></span>
   </div>
   <div id="rib-home" class="ribbon" role="tabpanel" aria-labelledby="tab-home">
@@ -276,6 +284,7 @@
 <script src="editor.js"></script>
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
+<script src="claude.js"></script>
 <script>
 document.querySelectorAll("#help dt").forEach(d => d.textContent = Editor.keyName(d.textContent));
 const $ = id => document.getElementById(id);
@@ -674,6 +683,7 @@ function showMode(mode) {
 }
 Transport.start(msg => {
   if (msg.t === "status") return showMode(msg.mode);
+  if (msg.t === "claude") return Claude.answer(msg);
   if (msg.t === "notice") return Editor.message(msg.text);
   if (!heard) { heard = true; if (connection === "live") showMode("live"); }
   receive(msg);

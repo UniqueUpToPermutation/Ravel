@@ -1,0 +1,34 @@
+switch starts false
+nothing told while off true
+switch is true
+Title: More
+Tempo: 60 at the start
+Meter: 4/4, 6/8 from bar 2
+Key signature: Eb major or its relative minor, chosen by the user
+Length: 2 bars
+
+Tracks:
+1. Piano: 4 notes, C4 to Ab4
+2. Viola: 4 notes, F4 to Bb4
+
+Selected in Ravel: nothing
+Playhead: bar 1
+Tracks: 1. Piano, 2. Viola
+A track that isn't listed in a bar is silent there.
+
+Bar 1 (4 quarters long)
+1: 1 C4+Eb4 2 [p]; 1 G4 2 [accent]
+2: 3 Bb4 0.333; 3.333 Ab4 0.333; 3.667 G4 0.333; 4 F4 2 [voice 2]
+
+Bar 2 (3 quarters long)
+1: 1 Ab4 3 [swell 0/4/-2 dB]
+2: held from before: F4 until 2
+Keys:
+Bars 1 to 2: C minor (unsure)
+
+Chords, by bar and the quarter note where each starts:
+Bar 1, 1: Cm, i
+Bar 1, 3: Gm, v (unsure; other readings: E°, C7, E♭)
+Bar 1, 4: Fm, iv
+error: The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window.
+done

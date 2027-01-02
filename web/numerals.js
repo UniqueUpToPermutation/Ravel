@@ -27,17 +27,22 @@ const Numerals = (() => {
     return into;
   }
 
+  // What the analysis starts from: every track, also those not shown.
+  function options() {
+    const all = meta.tracks.map((t, i) => ({ name: t.name, notes: tracks[i] || [] }));
+    return { tracks: all, meters: meta.meters, grid: +$("grid").value, triplets: $("triplets").checked,
+      key: $("key").value !== "auto" ? +$("key").value : null, readings: Settings.readings() };
+  }
+
   // Looks at the notes again if anything changed, a little at a time so that
   // editing stays quick. What was found before stays until then.
   function update() {
     if (!on() && !Staves.on() || !view) { job++; was = ""; if (!view) found = null; return draw(); }
-    const all = meta.tracks.map((t, i) => ({ name: t.name, notes: tracks[i] || [] }));
-    const options = { tracks: all, meters: meta.meters, grid: +$("grid").value, triplets: $("triplets").checked,
-      key: $("key").value !== "auto" ? +$("key").value : null, readings: Settings.readings() };
-    const now = JSON.stringify([meta.file, options.meters, options.grid, options.triplets, options.key, options.readings, all.map(t => [t.name, Harmony.sum([t], 0, Infinity), t.notes.length])]);
+    const what = options();
+    const now = JSON.stringify([meta.file, what.meters, what.grid, what.triplets, what.key, what.readings, what.tracks.map(t => [t.name, Harmony.sum([t], 0, Infinity), t.notes.length])]);
     if (now !== was) {
       was = now;
-      const mine = ++job, work = Harmony.steps(options);
+      const mine = ++job, work = Harmony.steps(what);
       const go = () => {
         if (mine !== job) return;
         const until = performance.now() + 12;
@@ -238,5 +243,5 @@ const Numerals = (() => {
   const topOf = n => tops[n] + (on() ? ROOM : 0);
   const nameOf = i => { const c = found && found.chords[i]; return c && c.root !== null ? pitchName(c.root, found.keys[c.key].sharps) + " " + QUALITY[c.quality][1] + " (" + c.numeral.base + (c.numeral.of ? "/" + c.numeral.of : "") + ")" : ""; };
 
-  return { xOf, topOf, nameOf, update, draw, makeRoom, opened, follow, play, close, get found() { return found; } };
+  return { options, keyName, chordName, xOf, topOf, nameOf, update, draw, makeRoom, opened, follow, play, close, get found() { return found; } };
 })();

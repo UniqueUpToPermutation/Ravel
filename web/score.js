@@ -761,5 +761,5 @@
     });
   }
 
-  root.Score = { buildMeasures, quantize, setStems, group, groupName, instrument, isHorn, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
+  root.Score = { buildMeasures, quantize, setStems, group, groupName, instrument, isHorn, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
 })(typeof module === "object" ? module.exports : window);

@@ -1,0 +1,21 @@
+{
+  "manifest_version": "0.3",
+  "name": "ravel",
+  "display_name": "Ravel",
+  "version": "VERSION",
+  "description": "Lets Claude read the score that is open in Ravel.",
+  "long_description": "Ask Claude about the piece you have open in Ravel: its notes, its harmony, or the bars you selected. Ravel must be open, with its Claude switch on. What Claude reads becomes part of your conversation.",
+  "author": { "name": "The Ravel project", "url": "https://github.com/UniqueUpToPermutation/Ravel" },
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/ravel",
+    "mcp_config": { "command": "${__dirname}/server/ravel", "args": ["--mcp"], "env": {} }
+  },
+  "tools": [
+    { "name": "look_at_piece", "description": "Title, tracks, meter, key, length and what you selected" },
+    { "name": "read_music", "description": "The notes and markings in some bars" },
+    { "name": "read_harmony", "description": "Keys, chords and Roman numerals in some bars" }
+  ],
+  "compatibility": { "platforms": ["PLATFORM"] }
+}
