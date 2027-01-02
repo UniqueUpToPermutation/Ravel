@@ -32,6 +32,7 @@ yes its notes are right again
 yes the same track is still shown
 yes the new track is selected
 yes also on a shared staff
+yes opens the first without a sound
 yes lists functions
 yes reads what is about instruments
 yes holds no names of tracks

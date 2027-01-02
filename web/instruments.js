@@ -67,6 +67,14 @@ const Instruments = (() => {
     });
   }
 
+  // Opens the track there too, so that its instrument can be chosen right away.
+  async function leave(name) {
+    const i = meta.tracks.findLastIndex(t => t.name === name);
+    box.close();
+    await Transport.edit([{ k: "open", i, name }]);
+    Transport.ask("show");
+  }
+
   const button = (text, look, run, off = false) => Object.assign(make("button", text, look), { type: "button", disabled: off || working, onclick: run });
 
   function draw() {
@@ -114,7 +122,7 @@ const Instruments = (() => {
     const status = make("p", working ? "Working…" : said + (problem ? "" : ask), problem && !working ? "problem" : "");
     status.setAttribute("role", "status");
     foot.append(status, button("Undo", "outlined", back, !steps));
-    if (silent.length) foot.append(button("Go to Instrument X", "outlined", () => { box.close(); Transport.ask("show"); }));
+    if (silent.length) foot.append(button("Go to Instrument X", "outlined", () => leave(silent[0])));
     foot.append(Object.assign(button("Done", "main", () => box.close()), { disabled: false }));
     box.replaceChildren(title, panes, foot);
     [left, right].forEach((s, k) => s.scrollTop = scrolled[k] || 0);
