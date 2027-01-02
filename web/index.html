@@ -83,33 +83,42 @@
   .zooming :is(#overlay, #playhead, #names, .harmony), #harmony.zooming .harmony { visibility: hidden; }
 
   /* Keys and Roman numerals. Three colors say what a chord does in its key. */
-  :root { --rest: #8fc1f5; --away: #2b8f63; --pull: #7a2a96; }
-  #harmony { flex: none; position: relative; z-index: 1; height: 62px; overflow: hidden; background: var(--bar); border-bottom: 1px solid var(--line); }
-  .harmony { --size: 1; position: absolute; left: 0; top: 0; height: 0; }
-  #harmony .harmony { top: 5px; }
-  .harmony .key { position: absolute; top: 0; height: calc(17px * var(--size)); border: 0 solid currentColor; border-width: 2px 0 0 2px; padding-left: 5px;
-    font: 600 calc(11.5px * var(--size))/calc(15px * var(--size)) -apple-system, system-ui, sans-serif; white-space: nowrap; overflow: hidden; }
-  .harmony .key.goes-on { border-left-color: transparent; }
-  .harmony .key span { display: inline-block; }
-  .harmony .chord { position: absolute; top: calc(20px * var(--size)); height: calc(31px * var(--size)); padding: 0; border: 0; border-radius: 5px; overflow: hidden;
+  :root { --rest: light-dark(#cbe2fb, #1f3a57); --on-rest: light-dark(#1b4f86, #b5d8fb); --away: light-dark(#c6e9d3, #1b4231); --on-away: light-dark(#1c6a45, #a5e0bf);
+    --pull: light-dark(#e5ccf2, #472257); --on-pull: light-dark(#6d2388, #e3b9f4); }
+  #harmony { flex: none; position: relative; z-index: 1; height: 60px; overflow: hidden; background: var(--bar); border-bottom: 1px solid var(--line); }
+  .harmony { --size: 1; position: absolute; left: 0; top: 0; height: 0; color: var(--ink); }
+  main .harmony { color-scheme: light; } /* paper is always white */
+  #harmony .harmony { top: 6px; }
+  .harmony .key { position: absolute; top: 0; height: calc(16px * var(--size)); padding-left: 2px; display: flex; align-items: center; color: var(--soft);
+    font: 600 calc(11.5px * var(--size))/1 -apple-system, system-ui, sans-serif; white-space: nowrap; overflow: hidden; }
+  .harmony .key::after { content: ""; flex: 1; height: 1px; background: light-dark(#d5d9e0, #3c404a); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .harmony .key span { position: relative; padding-right: 8px; background: var(--bar); }
+  .harmony .chord { position: absolute; top: calc(20px * var(--size)); height: calc(28px * var(--size)); padding: 0; border: 0; border-radius: calc(7px * var(--size)); overflow: hidden;
     font: 600 calc(17px * var(--size))/1 var(--serif); white-space: nowrap; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .harmony .tonic { background: var(--rest); color: #12233a; }
-  .harmony .subdominant { background: var(--away); color: #fff; }
-  .harmony .dominant { background: var(--pull); color: #fff; }
-  .harmony .outside { box-shadow: inset 0 calc(4px * var(--size)) var(--band, light-dark(#1d2026, #f2f4f8)); }
-  .harmony :is(.unsure, .unclear) { background: repeating-linear-gradient(45deg, #fff 0 5px, #e3e6ea 5px 10px); color: #444b57; border: 1.5px dashed #8a919d; box-shadow: none; }
-  .harmony .chosen::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-  .harmony .stale { outline: 2px dashed var(--ink); outline-offset: -2px; }
-  .harmony .chord:is(:hover, .now) { filter: brightness(1.12); }
-  .harmony .chord:is(.picked, .now) { outline: 2.5px solid var(--ink); outline-offset: 0; }
-  main .harmony { color: #16181d; --band: #1d2026; } main .harmony .chord:is(.picked, .now, .stale) { outline-color: #16181d; }
-  .numeral .figure { display: inline-block; margin-left: 1px; font-size: .62em; font-weight: 700; vertical-align: .55em; }
-  .numeral .two { vertical-align: middle; line-height: .95; } .numeral .two i { display: block; font-style: normal; }
+  .harmony .tonic { background: var(--rest); color: var(--on-rest); }
+  .harmony .subdominant { background: var(--away); color: var(--on-away); }
+  .harmony .dominant { background: var(--pull); color: var(--on-pull); }
+  .harmony .outside { box-shadow: inset 0 0 0 1.5px currentColor; }
+  .harmony :is(.unsure, .unclear) { background: none; color: var(--soft); border: 1px dashed light-dark(#b0b7c3, #5b616d); box-shadow: none; }
+  .harmony .chosen::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+  .harmony .stale { outline: 1.5px dashed currentColor; outline-offset: -3px; }
+  .harmony .chord:hover { filter: brightness(.95) saturate(1.2); }
+  .harmony .chord.picked { outline: 2px solid currentColor; }
+  .harmony .tonic.now { background: var(--on-rest); color: var(--rest); } /* the one that sounds is filled in */
+  .harmony .subdominant.now { background: var(--on-away); color: var(--away); }
+  .harmony .dominant.now { background: var(--on-pull); color: var(--pull); }
+  .harmony :is(.unsure, .unclear).now { background: var(--soft); color: var(--bar); }
+  /* As tall as its capitals, whatever the font or the figures, so that centering it centers the letters. */
+  .numeral { display: inline-block; line-height: 0; white-space: nowrap; }
+  .numeral::before { content: ""; display: inline-block; height: .66em; height: 1cap; }
+  .numeral .figure { margin-left: 1px; font-size: .62em; font-weight: 700; vertical-align: .55em; }
+  .numeral .two { display: inline-block; margin-block: -.95em; line-height: .95; vertical-align: middle; position: relative; top: -.14em; }
+  .numeral .two i { display: block; font-style: normal; }
   #reading { inset: auto; width: 300px; padding: 13px; border-radius: 12px; }
   #reading h3 { margin: 0; font-size: 14px; } #reading p { margin: 1px 0 9px; color: var(--soft); }
-  #reading .option { display: flex; width: 100%; justify-content: space-between; } #reading .hint { color: var(--soft); }
+  #reading .option { display: flex; width: 100%; align-items: center; justify-content: space-between; } #reading .hint { color: var(--soft); }
   #reading .option[aria-pressed=true] { background: var(--hover); color: inherit; font-weight: 600; }
-  #reading .numeral { font: 600 16px/1 var(--serif); }
+  #reading .numeral { font: 600 16px/0 var(--serif); }
   #reading .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   #reading select { height: 29px; min-width: 0; } #reading div.row select:nth-child(2) { flex: 1; } #reading .row button { height: 29px; }
   main { width: 1120px; margin: 28px auto 80px; padding: 36px 40px 48px; background: #fff; color: #16181d;
