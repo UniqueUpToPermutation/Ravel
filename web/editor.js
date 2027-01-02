@@ -1930,7 +1930,8 @@ const Editor = (() => {
     let lo = 0, hi = s.line.length - 1;
     while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (s.line[mid][0] <= t) lo = mid; else hi = mid; }
     const [a, x0] = s.line[lo], [b, x1] = s.line[hi];
-    return { x: x0 + (x1 - x0) * Math.max(0, Math.min(1, (t - a) / (b - a || 1))), top: s.top - 12, bottom: s.bottom + 12 };
+    const k = growth(); // while zooming, the paper is no longer as it was measured
+    return { x: k * (x0 + (x1 - x0) * Math.max(0, Math.min(1, (t - a) / (b - a || 1)))), top: k * s.top - 12, bottom: k * s.bottom + 12 };
   }
 
   // Which of view.voices has the staff nearest to a point in the window.
@@ -2342,6 +2343,17 @@ const Editor = (() => {
   // measured last, grown as much as the paper has since.
   const paperWidth = () => el("paper").getBoundingClientRect().width || 1;
   const growth = () => paperWidth() / wide;
+  // One step of a zoom: the selection and all else over the score grows along with the
+  // paper, by k, until the zoom settles and it is drawn again. So do the places of the names.
+  function zoom(k) {
+    for (const e of [...el("overlay").children, ...el("names").children]) {
+      const sides = ["left", "top", "width", "height"].filter(side => e.style[side].endsWith("px"));
+      for (const side of sides) e.style[side] = parseFloat(e.style[side]) * k + "px";
+      if (sides.length) continue;
+      e.style.transformOrigin = "0 0"; // a drawing as large as the stage
+      e.style.transform = `scale(${(e.grown = (e.grown || 1) * k)})`;
+    }
+  }
   function grownLines() {
     const k = growth();
     return timeline.map(s => ({ ...s, top: s.top * k, bottom: s.bottom * k, line: s.line.map(([t, x]) => [t, x * k]),
@@ -2387,5 +2399,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { control, put, replacing, rest, handsFor, staffAt, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, grownLines, growth, paperWidth, staffs, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, voiceAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { control, put, replacing, rest, handsFor, staffAt, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, grownLines, growth, paperWidth, zoom, staffs, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, voiceAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();

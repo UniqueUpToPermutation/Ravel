@@ -16,6 +16,8 @@ yes a shorter score stays in sight
 yes the playhead brings back the start, not more
 yes Fit lines it up again
 yes clicking a note works when zoomed
+yes a selected bar stays in sight while zooming
+yes so do the names and the playhead
 yes pages zoom too
 yes pages have no scroll bars
 yes clicking works in zoomed pages

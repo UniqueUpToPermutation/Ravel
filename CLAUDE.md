@@ -50,8 +50,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
   (`resizePaper`), and markers are measured again once it settles. Measuring a big score
-  takes too long for each step, so until then most markers are hidden, and the numeral bar and harmony
-  staves (`zoom` in each) follow along on `Editor.grownLines`, the last measurements scaled. A right-click that
+  takes too long for each step, so until then everything beside the notes follows along (`zoom` in `editor.js`, `numerals.js`
+  and `staves.js`), from the last measurements scaled. Nothing may hide while zooming: the user sees that as flicker. A right-click that
   doesn't drag opens `#menu` for that bar.
 - Past the edges: `#table` keeps empty room (`around`) about the paper, so the paper's start is at
   `scrollLeft === around.x`, not 0. Only panning and zooming by hand go there. Any other scrolling
