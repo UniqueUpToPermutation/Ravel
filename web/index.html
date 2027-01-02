@@ -128,7 +128,8 @@
   #take { position: absolute; z-index: 2; left: 0; right: 0; bottom: 26px; margin: auto; width: fit-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--bar); box-shadow: 0 10px 30px #0000002e; }
   .choices { display: grid; grid-template-rows: repeat(2, 29px); gap: 2px; align-items: center; } .choices label { justify-content: flex-start; }
   #take:not([hidden]) ~ #strip { display: none; } #take button { flex: none; height: 32px; font-weight: 500; } #take .main, #doubt .main { background: var(--accent); color: var(--on-accent); } #take button:disabled { opacity: .45; }
-  #take .sign { flex: none; width: 13px; height: 13px; border-radius: 4px; border: 1.5px dashed var(--draft); background: color-mix(in srgb, var(--draft) 20%, transparent); } #take[data-mode=recording] .sign { border: 0; border-radius: 50%; background: #d14343; }
+  .choices.ear { display: grid; grid-template-columns: auto auto; gap: 4px 12px; align-content: center; } .choices.ear > button { height: 26px; } .choices.ear label { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .choices.ear select { flex: 1; } #take .beats span.on { min-width: 24px; text-align: center; font-weight: 600; }
+  #take .sign { flex: none; width: 13px; height: 13px; border-radius: 4px; border: 1.5px dashed var(--draft); background: color-mix(in srgb, var(--draft) 20%, transparent); } #take:is([data-mode=recording], [data-mode=timing]) .sign { border: 0; border-radius: 50%; background: #d14343; }
   #take .what { flex: 0 1 auto; min-width: 90px; padding-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #take .soft { color: var(--soft); } #take .pair { display: flex; gap: 2px; } #take .pair button { padding: 0 10px; }
   #take[data-mode=finishing] { padding: 14px 18px; } #take .beats { display: flex; gap: 6px; } #take .beats i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); font: 600 12px/22px system-ui; text-align: center; color: var(--soft); } #take .beats i.on { background: var(--draft); color: #fff; }
   #take.counting .beats i { width: 22px; height: 22px; } #take .level { width: 84px; height: 6px; margin: 0 6px; border-radius: 3px; background: var(--line); overflow: hidden; } #take .level i { display: block; height: 100%; background: var(--draft); border-radius: 3px; }
@@ -390,7 +391,7 @@
   <textarea id="found" readonly rows="3" aria-labelledby="foundtitle" hidden></textarea>
   <button type="button" id="explore" class="outlined">List script functions</button>
 </div>
-<div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button><button type="button" role="menuitem" id="askhere">Ask Claude</button><button type="button" role="menuitem" id="keephere">Keep as an idea</button><button type="button" role="menuitem" id="layhere">Lay an idea here…</button></div>
+<div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button><button type="button" role="menuitem" id="recordhere">Record from here</button><button type="button" role="menuitem" id="askhere">Ask Claude</button><button type="button" role="menuitem" id="keephere">Keep as an idea</button><button type="button" role="menuitem" id="layhere">Lay an idea here…</button></div>
 <div id="laidmenu" popover="manual" role="dialog" aria-label="Idea"></div>
 <div id="room">
 <div id="sheet">
@@ -708,10 +709,11 @@ addEventListener("mouseup", e => {
 addEventListener("blur", () => { letGo(); closeMenu(); });
 
 const menu = $("menu");
-let from = null, about = null, dismissing = false;
+let from = null, staffHere = 0, about = null, dismissing = false;
 function openMenu(x, y) {
   from = view && Editor.measureAt(x, y);
   if (!from) return;
+  staffHere = Editor.voiceAt(y);
   about = Chat.pointed(from);
   $("askhere").textContent = "Ask Claude about " + about[0][0].toLowerCase() + about[0].slice(1);
   menu.showPopover();
@@ -721,6 +723,7 @@ function openMenu(x, y) {
 }
 const closeMenu = () => { if (menu.matches(":popover-open")) menu.hidePopover(); };
 $("playhere").onclick = () => { closeMenu(); strayed = false; Editor.playFrom(from.start); };
+$("recordhere").onclick = () => { closeMenu(); Listen.toggle({ voice: staffHere, t: from.start }); };
 $("keephere").onclick = () => { closeMenu(); Ideas.keepSelection(from); };
 $("layhere").onclick = () => { const r = menu.getBoundingClientRect(); closeMenu(); Laid.pick({ getBoundingClientRect: () => r }, from); };
 $("askhere").onclick = () => { closeMenu(); Chat.about(...about); };
@@ -904,6 +907,7 @@ Transport.start(msg => {
   if (msg.t === "status") return showMode(msg.mode);
   if (msg.t === "claude") return Claude.answer(msg);
   if (msg.t === "chat") return Chat.receive(msg);
+  if (msg.t === "piano") return Listen.heard(msg);
   if (msg.t === "notice") return Editor.message(msg.text);
   if (!heard) { heard = true; if (connection === "live") showMode("live"); }
   receive(msg);

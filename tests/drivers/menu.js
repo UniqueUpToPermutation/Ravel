@@ -47,6 +47,10 @@ addEventListener("load", async () => {
   $("b-edit").click(); await sleep(150); pick(960); key(" "); await settle(); await until(() => pos.playing);
   check("even with a note selected", pos.at > rest); key(" "); await settle(); await until(() => !pos.playing);
   key("p"); await settle(); await until(() => pos.playing); check("P plays from the selection", pos.at >= 960 && pos.at < 1920);
+  desk.scrollLeft = 0; let asked = null;
+  Listen.source = () => { asked = { ...Editor._state.caret }; throw { name: "NotFoundError" }; }; // stands in for the microphone
+  right(bar(1).left, b.y); $("recordhere").click(); await until(() => asked && msg());
+  check("records from the start of the bar, on the staff clicked", asked.t === start && asked.voice === 0); log(msg()); Editor.message("");
   check("nothing went wrong", msg() === "");
   post({ do: "quit" });
 });

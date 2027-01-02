@@ -33,7 +33,7 @@ fn replace(file: &Path, data: &[u8]) -> io::Result<()> {
     fs::rename(fresh, file)
 }
 
-fn decode(text: &str) -> Option<Vec<u8>> {
+pub fn decode(text: &str) -> Option<Vec<u8>> {
     let (mut out, mut bits, mut count) = (Vec::with_capacity(text.len() / 4 * 3), 0u32, 0);
     for b in text.trim_end_matches('=').bytes() {
         let v = match b {

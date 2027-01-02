@@ -1,17 +1,22 @@
-// Recording: sing to a click, and the notes appear in the score as a draft to check.
+// Recording: sing or play the piano to a click, and the notes appear in the score as a draft to check.
+// Without a click, the user taps the beats afterwards, while the take plays back.
 // The sound stays in this page's memory until the take is added or discarded. It never leaves the
 // computer, and is only saved with a take that the user keeps as an idea.
 //
 //   microphone -> capture.js -> pitch.js (notes in seconds) -> rhythm.js (notes in ticks) -> Editor.layDraft
+//   a piano:      capture.js -> pitch.js (only prepares the sound) -> src/piano.rs (notes) -> the same
 //
 // Another way in, such as MIDI, only has to hand over notes as { start, end, pitch, sure }.
 const Listen = (() => {
   const el = id => document.getElementById(id);
   const windows = /^Win/.test(navigator.platform), NAMES = ["C", "D", "E", "F", "G", "A", "B"];
-  const LONGEST = 180, LEAD = 0.5; // seconds: the longest take, and how much before the first beat is heard
+  const LONGEST = 1800, LEAD = 0.5; // seconds: the longest take, and how much before the first beat is heard
+  const LAID = 1500; // notes: more would make the score slow, so a longer take goes to the board of ideas
   let mode = "", context = null, stream = null, node = null, ear = null, clock = null, timer = null, playing = null;
-  let now = null;   // the recording: { spot, first, beat, clicks, ... }
-  let take = null;  // the take being checked: { spot, notes, sound, rate, offset, options, doubts }
+  let now = null;   // the recording: { spot, source, free, first, zero, beats, ... }
+  let take = null;  // the take being checked: { spot, source, free, notes, sound, rate, offset, perSecond, beats, doubts, raw }.
+  // notes are in seconds, where the recording begins at "offset". beats, { ticks, seconds }, are there once tapped.
+  // raw has the notes as they would be written, if they aren't in the score
 
   const mark = { "-1": "♭", 0: "", 1: "♯", 2: "𝄪", "-2": "𝄫" };
   const nameOf = pitch => { const s = Score.spell(pitch, view.key, null); return s.letter + mark[s.alter]; };
@@ -19,6 +24,8 @@ const Listen = (() => {
   const measures = end => Score.buildMeasures(meta.meters, end);
   const barAt = t => measures(t + 1).length;
   const speed = () => +el("clickspeed").value;
+  const chosen = () => el("ear").value === "piano" ? "piano" : "voice", by = (source, voice, piano) => source === "piano" ? piano : voice;
+  const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
   // ---- The microphone ----
 
@@ -36,6 +43,7 @@ const Listen = (() => {
     if (!navigator.mediaDevices) throw { name: "missing" };
     // What makes speech clearer on a call spoils singing.
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    microphone = stream.getAudioTracks()[0].label;
     return context.createMediaStreamSource(stream);
   }
   async function capture(source, heard) {
@@ -57,12 +65,27 @@ const Listen = (() => {
   }
 
   // Listening runs beside the page where that is possible, so that the score stays quick.
-  function listener(answer) {
+  let run = 0, hears = null, microphone = "";
+  function listener(source, answer) {
     try {
-      const w = new Worker("pitch.js");
-      w.onmessage = e => answer(e.data);
+      const w = new Worker("pitch.js"), mine = ++run, piano = source === "piano";
+      let notes = [], rest = null;
+      w.onmessage = e => {
+        if (!piano) return answer(e.data);
+        const { piano: sound, end, ...more } = e.data;
+        if (end) rest = more;
+        Transport.piano(end ? "end" : "sound", { run: mine, sound });
+      };
+      if (piano) {
+        Transport.piano("start", { run: mine });
+        hears = msg => {
+          if (msg.run !== mine) return;
+          notes = notes.filter(n => n.start < msg.from).concat(msg.notes.map(([start, end, pitch, velocity, sure]) => ({ start, end, pitch, velocity, sure })));
+          answer(msg.done ? { done: true, notes, ...rest } : { frames: [], notes });
+        };
+      }
       w.onerror = () => { if (mode) fail("Ravel couldn't start listening. Close Ravel, open it again, then try once more."); };
-      return { post: (m, t) => w.postMessage(m, t), end: () => w.terminate() };
+      return { post: (m, t) => w.postMessage(piano && m.rate ? { ...m, piano } : m, t), end: () => { w.terminate(); if (piano) { hears = null; Transport.piano("stop", { run: mine }); } } };
     } catch (e) { return null; }
   }
 
@@ -86,43 +109,47 @@ const Listen = (() => {
   // Runs by a timer, as a page that is out of sight draws nothing.
   function schedule() {
     if (mode !== "recording") return;
-    if (context.currentTime - now.zero > LONGEST) { stop(); return Editor.message("A take can be up to three minutes long, so Ravel stopped here."); }
+    if (context.currentTime - now.zero > LONGEST) { stop(); return Editor.message("A take can be up to half an hour long, so Ravel stopped here."); }
+    if (now.free) return;
     const r = now, until = context.currentTime + 0.4;
-    while (r.next < r.beats.length || r.grown < 400) {
+    for (;;) {
       if (r.next >= r.beats.length) {
         const ms = measures(r.reach + 1), m = ms[ms.length - 1];
         for (let t = m.start; t < m.end; t += m.beat) if (t >= r.reach) r.beats.push({ t, strong: t === m.start });
-        r.reach = m.end; r.grown++;
+        r.reach = m.end;
       }
       const b = r.beats[r.next], at = r.zero + (b.t - r.spot.t) / r.perSecond;
       if (at > until) break;
-      if (at > context.currentTime - 0.01 && (el("click").checked || b.t < r.spot.t)) click(at, b.strong);
+      if (at > context.currentTime - 0.01 && (el("click").value === "on" || b.t < r.spot.t)) click(at, b.strong);
       r.next++;
     }
   }
 
   // ---- Recording ----
 
-  async function start() {
+  // With "board", no project has to be open, and the take is kept as an idea or not at all.
+  async function start({ board = false, at = null } = {}) {
     if (mode) return;
     mode = "opening"; Editor.message("");
     try {
+      const source = chosen(), free = board || el("click").value === "free";
       if (Editor.drafting) { dropTake(); Editor.endDraft(false); }
-      const problem = meta ? await Editor.rest() : "Open a project in Instrument X first. Then you can record into it.";
+      const problem = board ? "" : meta ? await Editor.rest() : "Open a project in Instrument X first. Then you can record into it.";
       if (problem) { mode = ""; return Editor.message(problem); }
-      const spot = Editor.spotForTake();
-      if (!spot) { mode = ""; return; }
-      const source = await open();
-      const perSecond = (meta.bpm || 120) * speed() / 60 * 960;
-      now = { spot, perSecond, beats: beatsFrom(spot.t), next: 0, grown: 0, reach: spot.t, sounding: [], frames: [], notes: [], octaves: 0, loud: 0, peak: 0, first: null };
-      ear = listener(heard);
+      const spot = board ? null : Editor.spotForTake(source, at);
+      if (!spot && !board) { mode = ""; return; }
+      const input = await open();
+      const perSecond = (meta && meta.bpm || 120) * (free ? 1 : speed()) / 60 * 960;
+      now = { spot, source, free, perSecond, beats: free ? [] : beatsFrom(spot.t), next: 0, reach: free ? 0 : spot.t, sounding: [], frames: [], notes: [], octaves: 0, loud: 0, peak: 0, first: null };
+      ear = listener(source, heard);
       if (!ear) throw { name: "deaf" };
       ear.post({ rate: context.sampleRate });
-      await capture(source, sound);
-      now.zero = context.currentTime + 0.25 + (spot.t - now.beats[0].t) / perSecond;
-      if (source.begin) source.begin(now.zero);
+      await capture(input, sound);
+      now.zero = context.currentTime + (free ? 0.05 : 0.25 + (spot.t - now.beats[0].t) / perSecond);
+      if (input.begin) input.begin(now.zero);
       mode = "recording";
-      makeRoom(); show(); schedule(); timer = setInterval(schedule, 100); tick();
+      if (!free) makeRoom();
+      show(); schedule(); timer = setInterval(schedule, 100); tick();
     } catch (e) {
       close(); if (ear) ear.end(); ear = now = null; mode = ""; show();
       Editor.message(TROUBLE[e.name] || "Ravel couldn't start the microphone. Check that one is connected, then try again.");
@@ -141,8 +168,13 @@ const Listen = (() => {
   }
 
   // How much later than the click a voice arrives: the way to the headphones and back.
-  const delay = () => Math.min(0.4, (context.outputLatency || context.baseLatency || 0) + 0.02) + (+localStorage.late || 0);
-  const options = r => ({ bpm: r.perSecond / 16, from: r.spot.t, shortest: Math.max(120, Math.min(480, +el("grid").value)), triplets: el("triplets").checked, key: view ? view.key : null, middle: r.spot.middle, late: r.late });
+  // The computer knows a part of it. The rest is measured by clapping along, and then follows the takes, for each microphone.
+  const known = () => Math.min(0.4, (context.outputLatency || context.baseLatency || 0) + 0.02);
+  const lates = () => { try { return JSON.parse(localStorage.lates) || {}; } catch (e) { return {}; } };
+  const keepLate = late => { localStorage.lates = JSON.stringify({ ...lates(), [microphone]: +Math.max(-0.3, Math.min(0.6, late)).toFixed(3) }); };
+  const delay = () => known() + (+lates()[microphone] || 0);
+  const options = (r, notes = []) => ({ bpm: r.perSecond / 16, beats: r.beats && r.beats.ticks ? r.beats : null, from: r.spot ? r.spot.t : 0, shortest: Math.max(120, Math.min(480, +el("grid").value)), triplets: el("triplets").checked, key: view ? view.key : null,
+    middle: r.spot ? r.spot.middle : null, late: r.late || 0, hands: by(r.source, 0, r.spot ? Editor.handsFor(r.spot, notes.map(n => n.pitch)) : 2) });
   const inTake = (list, r) => list.map(n => ({ ...n, start: n.start + r.offset, end: n.end + r.offset }));
 
   function heard(msg) {
@@ -151,7 +183,10 @@ const Listen = (() => {
     now.offset = now.first - now.zero; now.late = delay();
     for (const f of msg.frames) { now.frames.push(f.sure > 0.5 ? f.pitch : null); }
     if (!msg.notes) return;
-    const found = Rhythm.write(inTake(msg.notes, now), options(now));
+    now.count = msg.notes.length;
+    if (now.free) return;
+    // Of a long take only the end is drawn, so only that is written down yet.
+    const all = inTake(msg.notes, now), last = all.length ? all[all.length - 1].start : 0, recent = last > 60 ? all.filter(n => n.start > last - 40) : all, found = Rhythm.write(recent, options(now, recent));
     now.notes = found.notes; now.octaves = found.octaves;
   }
 
@@ -160,7 +195,7 @@ const Listen = (() => {
     mode = "finishing";
     now.sounding.forEach(t => { try { t.stop(); } catch (e) {} });
     close();
-    if (now.first === null) return fail("The recording was stopped before the first beat. Start again, and sing after the count.");
+    if (now.first === null) return fail("The recording was stopped before the first beat. Start again, and begin after the count.");
     ear.post({ end: true });
     show();
   }
@@ -175,21 +210,24 @@ const Listen = (() => {
     const r = now;
     ear.end(); ear = null;
     if (!check(r, inTake(msg.notes, r), msg)) return fail(r.peak < 0.01 ? "Ravel heard almost nothing. Check which microphone is chosen in the computer's sound settings, then try again."
-      : "Ravel didn't hear any notes. Sing a little louder or closer to the microphone, on a syllable such as “la”.");
+      : by(r.source, "Ravel didn't hear any notes. Sing a little louder or closer to the microphone, on a syllable such as “la”.", "Ravel didn't hear any piano notes. Put the microphone closer to the piano, then try again. To sing instead, choose Voice beside the Record button."));
   }
 
-  // Shows notes that were heard as a draft. "r" says where they go and how fast: { spot, perSecond, offset, late }.
-  // False if nothing is left of them on the beat.
+  // Shows notes that were heard as a draft. "r" says where they go and how fast: { spot, perSecond, offset, late, source, beats or free }.
+  // A free take without beats, or a very long one, waits beside the score instead. False if nothing is left on the beat.
   function check(r, list, { sound = null, rate = 0 } = {}) {
-    const written = Rhythm.write(list, options(r));
-    if (!written.notes.length) return false;
-    now = null; mode = "checking"; Editor.room = 0; trace();
+    if (r.spot && (!meta || !meta.tracks[r.spot.i] || r.spot.name !== (meta.tracks[r.spot.i].name || "Track " + (r.spot.i + 1)))) r.spot = null; // another project was opened
+    const loose = r.free && !(r.beats && r.beats.ticks), written = loose ? { notes: [], late: 0, octaves: 0 } : Rhythm.write(list, options(r, list));
+    if (!(loose ? list : written.notes).length) return false;
+    const laid = !loose && r.spot && written.notes.length <= LAID;
+    now = null; mode = laid ? "checking" : "waiting"; Editor.room = 0; trace();
     // The notes keep their seconds, and the sound its rate, for as long as the take is there.
-    take = { spot: r.spot, notes: list, sound, rate, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves,
+    take = { spot: r.spot, source: r.source || "voice", free: !!r.free, beats: loose ? null : r.beats && r.beats.ticks ? r.beats : null, raw: laid || loose ? null : written.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, null, null]), notes: list, sound, rate, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves,
       doubts: new Map(written.notes.filter(n => n.other !== null).map(n => [n.on + "|" + n.pitch, n])) };
+    if (!laid) { if (Editor.drafting) Editor.endDraft(false); render(); show(); return true; }
     Editor.layDraft(take.spot, written.notes);
     // A steady difference from what was expected belongs to this computer, so the next take starts from it.
-    if (sound && written.notes.length >= 6) localStorage.late = Math.max(-0.15, Math.min(0.3, (+localStorage.late || 0) + (written.late - r.late) / 2)).toFixed(3);
+    if (sound && !r.free && written.notes.length >= 6) keepLate((+lates()[microphone] || 0) + (written.late - r.late) / 2);
     show();
     Editor.reveal(el("overlay").querySelector(".draft") || el("take"));
     return true;
@@ -208,8 +246,20 @@ const Listen = (() => {
     if (mode === "recording") {
       const dots = words("beats", ""), level = words("level", "");
       dots.setAttribute("aria-hidden", "true"); level.setAttribute("aria-hidden", "true"); level.append(document.createElement("i"));
-      box.append(words("sign", ""), words("what", ""), dots, level, button("Cancel", cancel, "outlined", "Esc"), button("Stop", stop, "main", "Space"));
-    } else if (mode === "finishing") box.append(words("what", "Writing down what you sang…"));
+      box.append(words("sign", ""), words("what", ""), ...(now.free ? [] : [dots]), level, button("Cancel", cancel, "outlined", "Esc"), button("Stop", stop, "main", "Space"));
+    } else if (mode === "finishing") box.append(words("what", by(now.source, "Writing down what you sang…", "Writing down what you played. This can take a few seconds…")));
+    else if (mode === "timing") {
+      const dots = words("beats", "");
+      dots.append(...Array.from({ length: CLAPS }, () => document.createElement("i")));
+      box.append(words("sign", ""), words("what", "Two clicks, then clap along with the next eight"), dots, button("Cancel", () => stopMeasure(""), "outlined", "Esc"));
+    } else if (mode === "tapping") showTaps(box);
+    else if (mode === "waiting") {
+      const what = words("what", ""), strong = document.createElement("b"), long = Math.max(...take.notes.slice(-60).map(n => n.end)) - take.notes[0].start;
+      strong.textContent = "Your take";
+      what.append(strong, words("soft", ` · ${clockText(long)} · ${many((take.raw || take.notes).length, "note")}${take.raw && take.spot ? " · too long for the score, but an idea can hold it" : ""}`));
+      const tap = button("Tap the beats", tapTake, take.raw ? "outlined" : "main", "Hear your take again and tap along, so that Ravel can write down the rhythm"), idea = button("Keep as idea", keepAsIdea, "main", "Put it on the board of ideas with its recording");
+      box.append(words("sign", ""), what, ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), button("Again", again), button("Discard", discard), ...(take.free ? [tap] : []), ...(take.raw ? [idea] : []));
+    }
     else if (mode === "checking") {
       const list = Editor.drafted(), check = doubtful().length, a = Math.min(...list.map(n => n[0])), b = Math.max(...list.map(n => n[1])), from = barAt(a), to = barAt(b - 1);
       const what = words("what", ""), strong = document.createElement("b");
@@ -222,7 +272,7 @@ const Listen = (() => {
       const add = button("Add to score", keep, "main");
       const idea = button("Keep as idea", keepAsIdea, "outlined", "Put it on the board of ideas with its recording, and leave the score as it was");
       add.disabled = idea.disabled = !list.length;
-      box.append(words("sign", ""), what, ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), button(playing === "notes" ? "Stop" : "Hear the notes", () => hear("notes")), shift,
+      box.append(words("sign", ""), what, ...(take.free && take.sound ? [button("Tap again", tapTake, "outlined", "Tap the beats once more")] : []), ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), button(playing === "notes" ? "Stop" : "Hear the notes", () => hear("notes")), shift,
         button("Again", again), button("Discard", discard), idea, add);
     }
   }
@@ -231,6 +281,8 @@ const Listen = (() => {
   function tick() {
     if (mode !== "recording") return;
     clock = requestAnimationFrame(tick);
+    el("take").querySelector(".level i").style.width = Math.max(0, Math.min(100, 100 + 20 * Math.log10(now.loud + 1e-6) * 2)) + "%";
+    if (now.free) return void (el("take").querySelector(".what").textContent = `Listening · ${clockText(Math.max(0, context.currentTime - now.zero))}${now.count ? " · " + many(now.count, "note") : ""}`);
     const r = now, t = r.spot.t + (context.currentTime - (context.outputLatency || 0) - r.zero) * r.perSecond, box = el("take");
     const k = r.beats.findLastIndex(b => b.t <= t), b = r.beats[Math.max(0, k)], counting = t < r.spot.t, first = r.beats.slice(0, k + 1).findLastIndex(b => b.strong);
     const ms = measures(Math.max(r.spot.t, t) + 1), m = ms[ms.length - 1], size = Math.round((m.end - m.start) / m.beat);
@@ -241,7 +293,6 @@ const Listen = (() => {
       box.querySelector(".what").textContent = text; box.classList.toggle("counting", counting);
       box.querySelector(".beats").replaceChildren(...Array.from({ length: size }, (_, i) => { const d = document.createElement("i"); d.textContent = counting ? i + 1 : ""; d.className = i === on && k >= 0 ? "on" : ""; return d; }));
     }
-    box.querySelector(".level i").style.width = Math.max(0, Math.min(100, 100 + 20 * Math.log10(r.loud + 1e-6) * 2)) + "%";
     trace(t); makeRoom(t);
   }
 
@@ -264,7 +315,7 @@ const Listen = (() => {
     const { top, bottom } = here.staff, gap = (bottom - top) / 4, line = draw(svg, "line", { class: "now", x1: here.x, x2: here.x, y1: top - gap * 1.5, y2: bottom + gap * 1.5 });
     const at = s => r.spot.t + (s + r.offset - r.late) * r.perSecond, up = 12 * r.octaves;
     for (const n of r.notes) {
-      const a = Editor.pointAt(k, n.on, n.pitch), b = Editor.pointAt(k, n.off - 1, n.pitch);
+      const s = Editor.staffAt(k, n.pitch), a = Editor.pointAt(s, n.on, n.pitch), b = Editor.pointAt(s, n.off - 1, n.pitch);
       if (a && b && a.row === b.row) draw(svg, "rect", { class: "found", x: a.x - gap * 0.6, y: a.y - gap * 0.42, width: Math.max(gap * 1.2, b.x - a.x), height: gap * 0.84, rx: gap * 0.4 });
     }
     let d = "", pen = false, row = -1;
@@ -313,9 +364,9 @@ const Listen = (() => {
   }
 
   function nudge(dir) {
-    const by = dir * 480, moved = [...take.doubts.values()].map(n => [n.on + by + "|" + n.pitch, { ...n, on: n.on + by }]), old = take.doubts;
+    const ticks = dir * 480, moved = [...take.doubts.values()].map(n => [n.on + ticks + "|" + n.pitch, { ...n, on: n.on + ticks }]), old = take.doubts;
     take.doubts = new Map(moved);
-    if (Editor.shiftDraft(by)) take.offset += by / take.perSecond;
+    if (Editor.shiftDraft(ticks)) { if (take.beats) take.beats.ticks = take.beats.ticks.map(t => t + ticks); else take.offset += ticks / take.perSecond; }
     else { take.doubts = old; Editor.message("The take already starts at the beginning of the score."); }
     marks();
   }
@@ -327,54 +378,169 @@ const Listen = (() => {
     hush();
     if (was === what) return show();
     context = context || new AudioContext();
-    const at = context.currentTime + 0.05, list = [];
-    let end = 0;
     if (what === "voice") {
-      const sound = context.createBuffer(1, take.sound.length, take.rate), source = context.createBufferSource();
-      sound.copyToChannel(take.sound, 0); source.buffer = sound; source.connect(context.destination);
-      const from = Math.max(0, Math.min(...take.notes.map(n => n.start)) - take.offset - 0.2);
-      source.start(at, Math.min(from, sound.duration - 0.05)); list.push(source); end = sound.duration - from;
+      const first = Math.max(0, Math.min(...take.notes.slice(0, 20).map(n => n.start)) - take.offset - 0.2), player = playBack(take, first, () => { hush(); show(); });
+      quiet = player.stop;
     } else {
       const notes = Editor.drafted();
       if (!notes.length) return;
       const from = Math.min(...notes.map(n => n[0]));
-      for (const [on, off, pitch] of notes) {
-        const a = at + (on - from) / take.perSecond, b = at + (off - from) / take.perSecond, tone = context.createOscillator(), gain = context.createGain();
-        tone.type = "triangle"; tone.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
-        gain.gain.setValueAtTime(0, a); gain.gain.linearRampToValueAtTime(0.3, a + 0.015); gain.gain.setTargetAtTime(0.16, a + 0.03, 0.25);
-        gain.gain.setTargetAtTime(0, Math.max(a + 0.05, b - 0.05), 0.02);
-        tone.connect(gain).connect(context.destination); tone.start(a); tone.stop(b + 0.1); list.push(tone);
-        end = Math.max(end, b - at);
-      }
+      let mine = true;
+      Sound.play(notes.map(n => [n[0] - from, n[1] - from, ...n.slice(2)]), take.perSecond / 16, () => { if (mine) { mine = false; quiet = null; playing = null; show(); } });
+      quiet = () => { if (mine) { mine = false; Sound.stop(); } };
     }
     playing = what;
-    const over = setTimeout(() => { hush(); show(); }, end * 1000 + 150);
-    quiet = () => { clearTimeout(over); list.forEach(s => { try { s.stop(); } catch (e) {} }); };
     show();
+  }
+
+  // Plays a recording, { sound, rate } or { blob }, from a second on. "now" says where it is.
+  function playBack({ sound, rate, blob }, from, ended) {
+    context = context || new AudioContext();
+    context.resume();
+    if (blob) {
+      const url = URL.createObjectURL(blob), player = new Audio(url);
+      player.currentTime = from; player.onended = () => ended(); player.play().catch(() => ended());
+      return { now: () => player.currentTime, stop() { player.onended = null; player.pause(); URL.revokeObjectURL(url); } };
+    }
+    const buffer = context.createBuffer(1, sound.length, rate), source = context.createBufferSource(), at = context.currentTime + 0.05;
+    buffer.copyToChannel(sound, 0); source.buffer = buffer; source.connect(context.destination);
+    source.onended = () => ended();
+    source.start(at, Math.min(from, Math.max(0, buffer.duration - 0.05)));
+    return { now: () => context.currentTime - (context.outputLatency || 0) - at + from, stop() { source.onended = null; try { source.stop(); } catch (e) {} } };
+  }
+
+  // ---- Measuring the delay ----
+
+  const CLAPS = 8, APART = 0.75; // seconds between two clicks
+  async function measure() {
+    if (mode === "timing") return stopMeasure("");
+    if (mode) return Editor.message("Keep or discard your take first. Then you can measure the delay.");
+    mode = "opening"; Editor.message("");
+    try {
+      const input = await open();
+      const level = [], size = Math.round(context.sampleRate / 200);
+      let first = null, peak = 0, count = 0;
+      now = { clicks: [], sounding: [], level };
+      await capture(input, (piece, at) => {
+        if (first === null) first = now.first = at;
+        for (const x of piece) { peak = Math.max(peak, Math.abs(x)); if (++count === size) { level.push(peak); peak = count = 0; } }
+      });
+      const begin = context.currentTime + 0.4;
+      now.clicks = Array.from({ length: CLAPS + 2 }, (_, k) => begin + k * APART);
+      now.clicks.forEach((t, k) => click(t, k < 2));
+      if (input.begin) input.begin(begin);
+      mode = "timing"; show();
+      const mine = now;
+      timer = setInterval(() => {
+        if (now !== mine) return;
+        const k = now.clicks.findLastIndex(t => t <= context.currentTime);
+        el("take").querySelectorAll(".beats i").forEach((d, i) => d.classList.toggle("on", i <= k - 2));
+        if (context.currentTime > now.clicks[CLAPS + 1] + 0.7) measured(mine, first, size / context.sampleRate);
+      }, 50);
+    } catch (e) { stopMeasure(TROUBLE[e.name] || "Ravel couldn't start the microphone. Check that one is connected, then try again."); }
+  }
+  function measured({ level, clicks }, first, step) {
+    const found = Rhythm.delay(Rhythm.claps(level).map(c => ({ at: first + c.at * step, loud: c.loud })), clicks.slice(2));
+    if (found === null) return stopMeasure(Math.max(...level) < 0.01 ? "Ravel heard almost nothing. Check which microphone is chosen in the computer's sound settings, then try again."
+      : "Ravel couldn't tell your claps apart. Go somewhere quieter or closer to the microphone, then clap once on each click.");
+    keepLate(found - known());
+    stopMeasure(`Done. Your microphone is ${Math.max(0, found).toFixed(2)} seconds behind the click, and Ravel now corrects for that. Measure again if you change your headphones or microphone.`);
+  }
+  function stopMeasure(text) {
+    if (now) now.sounding.forEach(t => { try { t.stop(); } catch (e) {} });
+    close(); now = null; mode = ""; show(); Editor.message(text);
+  }
+
+  // ---- Tapping the beats ----
+
+  let tapping = null;
+  // Plays a take and lets the user tap along. Resolves with { notes, beats }, where notes are in ticks as
+  // from rhythm.js and beats is { ticks, seconds }, or with null if the user gave up.
+  // what: { notes (in seconds), offset, source, sound and rate, or blob }. The first tap is the first beat of the bar at
+  // tick "from". Notes before it go into the bars before, so everything may move on by some bars.
+  function tapBeats(what, { from = 0, meters = meta ? meta.meters : [[0, 4, 4]], spot = null } = {}) {
+    return new Promise(done => {
+      const was = mode, first = Math.min(...what.notes.slice(0, 20).map(n => n.start)) - what.offset, taps = [];
+      hush(); Sound.stop(); Editor.message("");
+      const begin = () => playBack(what, Math.max(0, first - 1.5), () => tapping && tapping.end(true));
+      let player = begin();
+      mode = "tapping";
+      tapping = {
+        taps,
+        tap() { taps.push(player.now() + what.offset); const dot = el("take").querySelector(".beats"); if (dot) { dot.replaceChildren(words("on", String(taps.length))); } },
+        restart() { player.stop(); taps.length = 0; player = begin(); show(); },
+        end(well) {
+          player.stop(); tapping = null; mode = was;
+          const beats = well && findBeats(what, taps, from, meters);
+          if (!beats) { show(); if (well) Editor.message("Ravel needs at least two beats. Tap along with your take, then press Done."); return done(null); }
+          const r = { ...what, beats, spot, late: 0, perSecond: (beats.ticks[beats.ticks.length - 1] - beats.ticks[0]) / (beats.seconds[beats.seconds.length - 1] - beats.seconds[0]) };
+          done({ notes: Rhythm.write(what.notes, { ...options(r, what.notes), from }).notes, beats, perSecond: r.perSecond });
+        }
+      };
+      show();
+    });
+  }
+  function findBeats(what, taps, from, meters) {
+    const seconds = Rhythm.tapped(taps, what.notes.map(n => n.start).sort((a, b) => a - b));
+    if (!seconds) return null;
+    const ticksFrom = (t, count) => {
+      const out = [t];
+      while (out.length < count) { const ms = Score.buildMeasures(meters, out[out.length - 1] + 1), m = ms[ms.length - 1]; let next = m.start; while (next <= out[out.length - 1]) next += m.beat; out.push(Math.min(next, m.end)); }
+      return out;
+    };
+    // What was played before the first tap needs bars of its own.
+    let t = from;
+    const before = seconds[0] - what.notes.reduce((a, n) => Math.min(a, n.start), Infinity), beat = seconds[1] - seconds[0];
+    if (before > beat / 4) {
+      const beats = Math.ceil(before / beat - 0.25), on = ticksFrom(from, beats + 1)[beats], ms = Score.buildMeasures(meters, on + 1), m = ms[ms.length - 1];
+      t = on === m.start ? on : m.end;
+    }
+    return { ticks: ticksFrom(t, seconds.length), seconds };
+  }
+  function showTaps(box) {
+    const dots = words("beats", ""), tap = button("Tap", () => {}, "main", "Space");
+    dots.append(words("on", String(tapping.taps.length)));
+    tap.onclick = null; tap.addEventListener("pointerdown", e => { e.preventDefault(); tapping.tap(); });
+    box.append(words("sign", ""), words("what", "Tap Space on every beat, from the first beat of a bar on"), dots, tap,
+      button("Start over", () => tapping.restart()), button("Cancel", () => tapping.end(false), "outlined", "Esc"), button("Done", () => tapping.end(true), "outlined", "Enter"));
+  }
+  async function tapTake() {
+    const mine = take, found = await tapBeats(mine, { from: mine.spot ? mine.spot.t : 0, spot: mine.spot });
+    if (!found || take !== mine) return;
+    if (Editor.drafting) Editor.endDraft(false);
+    if (!check({ ...mine, beats: found.beats, perSecond: found.perSecond, late: 0 }, mine.notes, mine)) { mode = "waiting"; show(); }
   }
 
   function dropTake() { hush(); take = null; if (el("doubt").matches(":popover-open")) el("doubt").hidePopover(); }
   function leave(add) { dropTake(); mode = ""; Editor.endDraft(add); show(); }
   const keep = () => leave(true);
+  const written = () => take.raw || Editor.drafted();
   // To the board of ideas instead of the score, with its sound. It only leaves the score once it is safe there.
-  async function keepAsIdea() { const kept = take, idea = await Ideas.keepTake(Editor.drafted(), kept); if (idea && take === kept) discard(); }
+  async function keepAsIdea() { const kept = take, idea = await Ideas.keepTake(written(), kept); if (idea && take === kept) discard(); }
   const discard = () => leave(false);
   function again() {
     const { spot } = take;
     discard();
-    Editor._state.caret = { voice: spot.voice, t: spot.t }; Editor._state.layer = spot.layer;
-    start();
+    if (spot) { Editor._state.caret = { voice: spot.voice, t: spot.t }; Editor._state.layer = spot.layer; }
+    start({ board: !spot });
   }
   const cancel = () => fail("");
 
-  function toggle() {
+  function toggle(at = null) {
     if (mode === "recording") return stop();
-    if (mode === "checking") return Editor.message("Add or discard your take first, or choose Again.");
-    start();
+    if (mode === "checking" || mode === "waiting") return Editor.message("Keep or discard your take first, or choose Again.");
+    if (mode) return;
+    start({ at });
   }
 
   // While recording, the keyboard only stops it: a hand may rest there.
   addEventListener("keydown", e => {
+    if (mode === "tapping" && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.key === "Escape") tapping.end(false); else if (e.key === "Enter") tapping.end(true); else if (!e.repeat) tapping.tap();
+      return;
+    }
+    if (mode === "timing" && e.key === "Escape") { e.stopImmediatePropagation(); return stopMeasure(""); }
     if (mode !== "recording" || e.metaKey || e.ctrlKey) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.key === "Escape") cancel(); else if (/^[ mM]$|^Enter$/.test(e.key)) stop();
@@ -384,10 +550,20 @@ const Listen = (() => {
   // The choices beside the Record button.
   const group = document.createElement("div");
   group.className = "group"; group.setAttribute("role", "group"); group.setAttribute("aria-label", "Microphone");
-  group.innerHTML = `<div class="items"><div class="choices"><label title="Click while you record. One bar is always counted in."><input type="checkbox" id="click" checked> Click</label>
-    <label title="How fast the click is, compared with the score">Speed <select id="clickspeed"><option value="1">As written</option><option value="0.75">Three quarters</option><option value="0.5">Half</option></select></label></div></div><div class="title">Microphone</div>`;
+  group.innerHTML = `<div class="items"><div class="choices ear"><label title="What you record">For <select id="ear"><option value="voice">Voice</option><option value="piano">Piano</option></select></label>
+    <label title="Whether Ravel gives the beat. Without one, you tap the beats afterwards.">Time <select id="click"><option value="on">With a click</option><option value="count">Count-in only</option><option value="free">Free</option></select></label>
+    <label title="How fast the click is, compared with the score">Speed <select id="clickspeed"><option value="1">As written</option><option value="0.75">Three quarters</option><option value="0.5">Half</option></select></label>
+    <button type="button" id="delay" class="outlined" title="If your notes come out late, clap along with a click once, and Ravel corrects for the delay">Fix delay…</button></div></div><div class="title">Microphone</div>`;
   const input = el("b-listen").closest(".group");
   input.after(group); group.querySelector(".items").prepend(el("b-listen"));
+  for (const [id, name] of [["ear", "ear"], ["click", "time"]]) { // belongs to the person, not to the piece
+    const box = el(id);
+    if ([...box.options].some(o => o.value === localStorage[name])) box.value = localStorage[name];
+    box.addEventListener("change", () => { localStorage[name] = box.value; fits(); });
+  }
+  function fits() { el("clickspeed").disabled = el("click").value === "free"; }
+  fits();
+  el("delay").onclick = () => { el("delay").blur(); measure(); };
 
-  return { toggle, start, stop, check, source: null, get mode() { return mode; }, get take() { return take; } };
+  return { toggle, start, stop, check, tapBeats, heard: msg => hears && hears(msg), source: null, get mode() { return mode; }, get take() { return take; } };
 })();

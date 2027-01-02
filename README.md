@@ -49,7 +49,7 @@ written on two staves, the higher pair on top.
 ### Keep your ideas
 
 Choose **Ideas** at the top left for a board of musical ideas, shared by all your pieces. Arrange the cards as you like, and
-add headings and notes. To make one, select some bars and choose **Keep as idea** in the Home tab, or sing one with Record.
+add headings and notes. To make one, select some bars and choose **Keep as idea** in the Home tab, or sing or play one with Record.
 
 ![Cards with a few bars of music each, under the headings Slow movement and Dance](docs/ideas.png)
 
@@ -134,7 +134,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | Home, or Cmd+Shift+← | Move the playhead to the start |
 | I | Add or remove instruments |
 | N | Turn note input on or off |
-| M | Record: sing from the caret on, in time with a click. Check the notes, then add them to the score |
+| M | Record: sing or play the piano from the caret on, in time with a click, or freely and tap the beats afterwards. Check the notes, then add them to the score. **Record from here** in a bar's right-click menu does the same |
 | R | Turn the piano roll on or off |
 | A–G | Write a note; add Shift to add it to the chord |
 | 2–7 | Note length, from a 32nd to a whole note |
@@ -194,5 +194,5 @@ To block merging when a test fails, import `.github/protect-main.json` once unde
 
 Notation is drawn by [abcjs](https://www.abcjs.net) (MIT; see [its license](web/abcjs-LICENSE.md)).
 The piano that sounds while you enter notes is from the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); see [what was changed](web/piano-LICENSE.md)).
-Singing is heard by [SwiftF0](https://github.com/lars76/swift-f0) (MIT; see [its license](web/pitch-LICENSE.md)), on your computer.
+Singing is heard by [SwiftF0](https://github.com/lars76/swift-f0) (MIT; see [its license](web/pitch-LICENSE.md)), and a piano by [Transkun](https://github.com/Yujia-Yan/Transkun) (MIT; see [its license](piano/Transkun-LICENSE.md)), on your computer.
 Ravel is an independent project, not made by Dreamtonics.

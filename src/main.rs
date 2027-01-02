@@ -12,6 +12,7 @@ mod frames;
 mod holder;
 mod ideas;
 mod link;
+mod piano;
 #[cfg_attr(windows, path = "process_windows.rs")]
 mod process;
 
@@ -202,6 +203,8 @@ fn main() {
     let talker = events.create_proxy();
     let chat = chat::Chat::new(move |message| drop(talker.send_event(Task::Tell(message))));
     let conversation = chat.clone();
+    let player = events.create_proxy();
+    let piano = piano::Piano::new(move |message| drop(player.send_event(Task::Tell(message))));
     let ideas = std::sync::Arc::new(ideas::Ideas::new(config::ideas_folder()));
     let recordings = ideas.clone();
     let proxy = events.create_proxy();
@@ -251,6 +254,7 @@ fn main() {
                     let _ = std::fs::create_dir_all(config::ideas_folder());
                     chat::open(config::ideas_folder())
                 })),
+                Some("piano") => piano.answer(&message),
                 Some("claude") => door.answer(&message),
                 Some("chat-say") => {
                     let chat = chat.clone();

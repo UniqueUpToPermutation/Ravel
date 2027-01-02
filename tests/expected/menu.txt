@@ -16,4 +16,6 @@ yes space plays on from the playhead
 yes button says play
 yes even with a note selected
 yes P plays from the selection
+yes records from the start of the bar, on the staff clicked
+Ravel can't find a microphone. Connect one, or choose one in the computer's sound settings, then try again.
 yes nothing went wrong

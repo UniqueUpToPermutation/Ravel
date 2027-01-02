@@ -1,5 +1,5 @@
 // Puts notes that were heard on the beat and on the keyboard. It takes { start, end, pitch, sure }
-// in seconds, from pitch.js or anything else that hears or reports notes, and returns
+// in seconds, from pitch.js, piano.rs or anything else that hears or reports notes, and returns
 // { notes: [{ on, off, pitch, other, heard }], late, octaves } in ticks. Pure, so it can be
 // done again with other choices, and it also loads in Node.
 const Rhythm = (() => {
@@ -9,7 +9,7 @@ const Rhythm = (() => {
   // beats that come and go are { ticks: [...], seconds: [...] }.
   const steady = (bpm, from) => ({ tick: s => from + s * bpm / 60 * QUARTER, perSecond: () => bpm / 60 * QUARTER });
   function beats({ ticks, seconds }) {
-    const at = s => { let k = 1; while (k < seconds.length - 1 && seconds[k] <= s) k++; return k; };
+    const at = s => { let a = 1, b = seconds.length - 1; while (a < b) { const k = a + b >> 1; if (seconds[k] <= s) a = k + 1; else b = k; } return a; };
     const rate = k => (ticks[k] - ticks[k - 1]) / (seconds[k] - seconds[k - 1]);
     return { tick: s => ticks[at(s) - 1] + (s - seconds[at(s) - 1]) * rate(at(s)), perSecond: s => rate(at(s)) };
   }
@@ -70,6 +70,7 @@ const Rhythm = (() => {
   // headphones and the singer. "usual" is what it was before.
   function lateness(list, make, options, usual) {
     if (list.length < 4) return usual;
+    if (list.length > 300) list = list.filter((n, k) => k % Math.ceil(list.length / 300) === 0); // enough to tell
     let best = usual, least = Infinity;
     for (let k = -15; k <= 15; k++) {
       const late = usual + k / 100, time = make(late);
@@ -77,6 +78,90 @@ const Rhythm = (() => {
       if (cost < least) { least = cost; best = late; }
     }
     return best;
+  }
+
+  // ---- Chords and hands ----
+
+  // Notes struck together, which never fall on quite the same moment.
+  function chords(list, shortest, perSecond) {
+    const out = [];
+    for (const n of [...list].sort((a, b) => a.start - b.start)) {
+      const c = out[out.length - 1], near = Math.min(0.07, 0.45 * shortest / perSecond(n.start));
+      if (c && n.start - c.notes[0].start <= near && !c.notes.some(m => m.pitch === n.pitch)) c.notes.push(n);
+      else out.push({ notes: [n] });
+    }
+    for (const c of out) { c.start = c.notes.reduce((s, n) => s + n.start, 0) / c.notes.length; c.end = Math.max(...c.notes.map(n => n.end)); }
+    return out;
+  }
+
+  // Shares each chord out between two hands, as the cheapest way through the whole take: a hand
+  // reaches about a tenth, moves as little as it can, and the right one plays above the left.
+  // Returns how many of a chord's notes, from the lowest, are for the left hand.
+  function hands(list) {
+    const rows = [], mean = a => a.reduce((s, n) => s + n.pitch, 0) / a.length, wide = a => Math.max(0, a[a.length - 1].pitch - a[0].pitch - 15);
+    let before = [{ cost: 0, left: 48, right: 72, leftAt: -9, rightAt: -9, leftEnd: -9, rightEnd: -9 }];
+    for (const c of list) {
+      const notes = [...c.notes].sort((a, b) => a.pitch - b.pitch), row = [];
+      for (let k = 0; k <= notes.length; k++) {
+        const own = [notes.slice(0, k), notes.slice(k)];
+        let best = null;
+        for (const q of before) {
+          const p = { k, back: q, cost: q.cost, left: q.left, right: q.right, leftAt: q.leftAt, rightAt: q.rightAt, leftEnd: q.leftEnd, rightEnd: q.rightEnd };
+          for (const [side, a] of [["left", own[0]], ["right", own[1]]]) if (a.length) {
+            const at = mean(a), since = Math.min(1, (c.start - q[side + "At"]) / 2);
+            p.cost += Math.max(0, Math.abs(at - q[side]) - 4) / 5 * (1 - 0.6 * since) + wide(a) * 2 + Math.max(0, a.length - 5) * 9
+              + (side === "left" ? Math.max(0, at - 62) : Math.max(0, 58 - at)) / 5;
+            // A hand that still holds something is less free to play.
+            p.cost += 2.5 * Math.min(1, Math.max(0, q[side + "End"] - c.start - 0.1) / 0.4);
+            if (Math.abs(q[side + "End"] - c.start) < 0.15) p.cost -= 0.9; // it likely goes on
+            p[side] = at; p[side + "At"] = c.start; p[side + "End"] = a[a.length >> 1].end;
+          }
+          // Hands don't cross without need.
+          p.cost += Math.max(0, p.left - p.right + 9) / 4;
+          if (!best || p.cost < best.cost) best = p;
+        }
+        row.push(best);
+      }
+      rows.push(row); before = row;
+    }
+    const out = new Array(list.length).fill(0);
+    let p = before.reduce((a, b) => b.cost < a.cost ? b : a);
+    for (let k = rows.length - 1; k >= 0; k--) { out[k] = p.k; p = p.back; }
+    return out;
+  }
+
+  // ---- Tapped beats ----
+
+  // Finds the beats from taps along with a take. People tap a little early or late, all in all
+  // and each time, so a beat goes to the notes played there, if there are any.
+  function tapped(taps, starts) {
+    if (taps.length < 2) return null;
+    const near = s => { let a = 0, b = starts.length; while (a < b) { const k = a + b >> 1; if (starts[k] < s) a = k + 1; else b = k; } return [starts[a - 1], starts[a]].filter(x => x !== undefined).sort((x, y) => Math.abs(x - s) - Math.abs(y - s))[0]; };
+    const off = taps.map(t => t - (near(t) ?? Infinity)).filter(d => Math.abs(d) < 0.16).sort((a, b) => a - b), usual = off.length > 3 ? off[off.length >> 1] : 0;
+    const out = [];
+    taps.forEach((t, k) => {
+      const at = t - usual, beat = k ? t - taps[k - 1] : taps[1] - t, note = near(at), fit = note !== undefined && Math.abs(note - at) < Math.min(0.09, beat / 5) ? note : at;
+      if (!out.length || fit > out[out.length - 1] + 0.1) out.push(fit);
+    });
+    return out.length > 1 ? out : null;
+  }
+
+  // ---- The delay of the microphone ----
+
+  // When claps began, in steps, from the loudest sample of each step of 5 ms.
+  function claps(level) {
+    const out = [], top = [...level].sort((a, b) => b - a)[Math.floor(level.length / 200)] || 0, most = (a, b) => { let m = 0; for (let i = Math.max(0, a); i < b; i++) m = Math.max(m, level[i]); return m; };
+    for (let i = 1; i < level.length; i++)
+      if (level[i] > Math.max(0.004, top * 0.2) && level[i] > 3 * most(i - 8, i - 1) && !(out.length && i - out[out.length - 1].at < 24)) out.push({ at: i, loud: most(i, i + 4) });
+    return out;
+  }
+  // How long after the clicks somebody claps along with them, all in seconds. Null if that isn't clear.
+  function delay(heard, clicks) {
+    const late = clicks.flatMap(c => {
+      const near = heard.filter(h => h.at - c > -0.15 && h.at - c < 0.55);
+      return near.length ? [near.reduce((a, b) => b.loud > a.loud ? b : a).at - c] : [];
+    }).sort((a, b) => a - b), mid = late[late.length >> 1], alike = late.filter(d => Math.abs(d - mid) < 0.06);
+    return alike.length < 5 || alike.length < late.length * 0.7 ? null : alike.reduce((s, d) => s + d, 0) / alike.length;
   }
 
   // ---- Pitch ----
@@ -98,11 +183,13 @@ const Rhythm = (() => {
   }
 
   // options: from (the tick where the take begins), bpm or beats, shortest (ticks), triplets,
+  // hands (0 for one voice, as when singing, else 1 or 2 hands at a piano, whose pitches are certain),
   // key (sharps or -flats, or null), middle (the pitch around which the part lies, or null), late (seconds).
   function write(heard, options) {
-    const { bpm, from = 0, shortest = 240, triplets = true, key = null, middle = null, late: usual = 0, exact = false } = options;
+    const { bpm, from = 0, shortest = 240, triplets = true, key = null, middle = null, late: usual = 0, exact = false, hands: played = 0 } = options;
     const make = late => { const t = options.beats ? beats(options.beats) : steady(bpm, from); return { tick: s => t.tick(s - late), perSecond: s => t.perSecond(s - late) }; };
     const limits = { from, shortest, triplets }, list = heard.filter(n => make(usual).tick(n.end) > from + 60);
+    if (played) return play(list, make, limits, usual, exact, played);
     const { out, late } = settle(list, make, limits, usual, exact), time = make(late);
     const off = exact ? 0 : tuning(list, key), notes = [];
     const sorted = list.map(n => n.pitch - off).sort((a, b) => a - b), mean = sorted[sorted.length >> 1];
@@ -113,6 +200,12 @@ const Rhythm = (() => {
       const [a, b] = names(n.pitch - off, key), doubt = !exact && b.cost - a.cost < 0.3;
       notes.push({ on: out[k], pitch: a.p + 12 * octaves, other: doubt ? b.p + 12 * octaves : null, heard: n });
     });
+    lengths(notes, time, shortest);
+    return { notes, late, octaves };
+  }
+
+  // How long notes last that follow one another, until the next one or a rest.
+  function lengths(notes, time, shortest) {
     notes.forEach((n, k) => {
       const next = notes[k + 1], rate = time.perSecond(n.heard.end), end = time.tick(n.heard.end);
       // Singers leave a note early to breathe, so a rest is written only for a real silence.
@@ -123,9 +216,32 @@ const Rhythm = (() => {
       n.off = choices.length ? choices.reduce((a, b) => price(b) < price(a) ? b : a) : n.on + grid;
       if (next) n.off = Math.min(n.off, next.on);
     });
-    return { notes, late, octaves };
   }
 
-  return { write, names, tuning };
+  // Each hand plays one thing after another, notes or chords. A note held under others is cut
+  // where the next begins, which is easier to read than every finger for itself.
+  function play(list, make, limits, usual, exact, both) {
+    const struck = chords(list, limits.shortest, make(usual).perSecond), { out, late } = settle(struck, make, limits, usual, exact), time = make(late);
+    const left = both === 2 && struck.length ? hands(struck) : struck.map(() => 0), notes = [];
+    for (const side of [0, 1]) {
+      const line = [];
+      struck.forEach((c, k) => {
+        const own = [...c.notes].sort((a, b) => a.pitch - b.pitch).slice(...(side ? [0, left[k]] : [left[k]]));
+        if (!own.length) return;
+        // What is too quick for the shortest note joins the chord before it.
+        if (out[k] === null) { const last = line[line.length - 1]; if (last) last.own.push(...own.filter(n => !last.own.some(m => m.pitch === n.pitch))); return; }
+        // The hand lets go of a chord together, or nearly.
+        const ends = own.map(n => n.end).sort((a, b) => a - b);
+        line.push({ on: out[k], own, heard: { end: ends[ends.length >> 1] } });
+      });
+      lengths(line, time, limits.shortest);
+      for (const c of line) for (const n of c.own) notes.push({ on: c.on, off: c.off, pitch: n.pitch, other: null, heard: n, hand: side });
+    }
+    // The same key can't be in both hands at once.
+    const seen = new Set();
+    return { notes: notes.sort((a, b) => a.on - b.on || a.pitch - b.pitch).filter(n => !seen.has(n.on + "|" + n.pitch) && seen.add(n.on + "|" + n.pitch)), late, octaves: 0 };
+  }
+
+  return { write, tapped, claps, delay, names, tuning };
 })();
 if (typeof module !== "undefined") module.exports = Rhythm;
