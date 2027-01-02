@@ -709,12 +709,14 @@
     return !numbers.every(Boolean) ? said[0].base : said[0].base + " " + (numbers.length > 2 ? numbers[0] + "–" + numbers[numbers.length - 1] : numbers.join(", "));
   }
 
+  // A part with "idea" set is laid over the score: it must come first, is drawn on top, and has no say in
+  // the key. Its "low" is the set of notes for the lower of two staves. The staves of such parts are left out of "voices" and "map", and are in "over" instead.
   // parts: [{name, notes}] or, for tracks that share staves, [{name, tracks: [{id, notes}]}]; opts: {meters, bpm, grid, triplets, key, lyrics, title}
   function toABC(parts, opts) {
     parts = parts.map((p, i) => p.tracks ? { ...p, notes: p.tracks.flatMap(t => t.notes) } : { ...p, tracks: [{ id: i, notes: p.notes }] });
-    const all = parts.flatMap(p => p.notes);
+    const all = parts.flatMap(p => p.notes), own = parts.some(p => !p.idea && p.notes.length) ? parts.filter(p => !p.idea).flatMap(p => p.notes) : all;
     const grid = opts.grid || Q / 4;
-    const key = opts.key === undefined || opts.key === null ? detectKey(all) : opts.key;
+    const key = opts.key === undefined || opts.key === null ? detectKey(own) : opts.key;
     const end = all.reduce((m, n) => Math.max(m, n[1]), 0);
     const ms = buildMeasures(opts.meters, Math.max(end - grid / 2, opts.minEnd || 0));
     const voices = [], layout = [];
@@ -734,7 +736,8 @@
           const low = own.reduce((t, n) => t + n.p, 0) / own.length < 60;
           return { slots, clef: !i ? clef[0].clef : horns ? low ? "bass" : "treble" : clef[clef.length - 1].clef };
         });
-      } else staves = splitStaves(part.name, part.notes, part.clef);
+      } else staves = part.low ? [{ clef: "treble", notes: part.notes.filter(n => !part.low.has(n)) }, { clef: "bass", notes: part.notes.filter(n => part.low.has(n)) }]
+        : splitStaves(part.name, part.notes, part.clef);
       const ids = staves.map((s, si) => {
         const id = "P" + pi + "S" + si;
         const here = new Set(s.notes);
@@ -786,12 +789,16 @@
       width = Math.max(width, weight * 33 + head);
       i = j; system++;
     }
-    return { abc: text, key, measures: ms, map, above, voices, width };
+    const lead = voices.filter(v => parts[v.part].idea).length;
+    if (!lead) return { abc: text, key, measures: ms, map, above, voices, drawn: voices, width, over: null };
+    return { abc: text, key, measures: ms, map: map.filter(m => m.voice >= lead).map(m => ({ ...m, voice: m.voice - lead })), above,
+      voices: voices.slice(lead), drawn: voices, width,
+      over: { staves: lead, lines: voices.slice(0, lead).flatMap(v => v.ids).length, map: map.filter(m => m.voice < lead) } };
   }
 
   // For abcjs to call between reading and drawing: where only one voice of a
   // staff sounds, its stems go both ways as usual.
-  function setStems(tune, { voices, above }) {
+  function setStems(tune, { drawn: voices, above }) {
     const high = new Set(above);
     const measure = voices.map(v => v.ids.map(() => 0));
     for (const line of tune.lines) (line.staff || []).forEach((staff, i) => {

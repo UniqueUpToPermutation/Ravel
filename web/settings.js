@@ -4,7 +4,8 @@
 // "settings" edit. Only settings belong in it, never notes.
 //
 //   piece  { v: 1, id, key: sharps or -flats, shortest: 8 | 16 | 32, triplets, combine, show: { dynamics, lyrics, harmony, staves, dissonances, resolutions, everyNote },
-//            readings: [{ from, to, ... }] the chords and keys the user chose; see harmony.js }
+//            readings: [{ from, to, ... }] the chords and keys the user chose; see harmony.js,
+//            ideas: [{ id, at, shift: semitones, speed: 1 | 2 | 0.5 }] the ideas that lie over the score, by id alone; see laid.js }
 //   track  { id, staves: ["treble"] or ["treble", "bass"], apart: true if it is left out of the harmony staves }
 //
 // A missing field means "decide for me". Fields this version doesn't know are kept.
@@ -65,6 +66,16 @@ const Settings = (() => {
     save();
   }
 
+  // Which ideas lie over the score, and where.
+  const savedIdeas = () => (Array.isArray(piece().ideas) ? piece().ideas : []).filter(x => x && typeof x.id === "string" && Number.isInteger(x.at) && x.at >= 0)
+    .map(x => ({ ...x, shift: Number.isInteger(x.shift) && Math.abs(x.shift) <= 24 ? x.shift : 0, speed: [0.5, 1, 2].includes(x.speed) ? x.speed : 1 }));
+  const ideas = () => mine.ideas || savedIdeas();
+  function changeIdeas(list) {
+    if (!host) return;
+    mine.ideas = list;
+    save();
+  }
+
   const field = id => typeof PIECE[id].usual === "boolean" ? "checked" : "value";
   // Makes the controls say what is in force.
   function show() {
@@ -89,6 +100,7 @@ const Settings = (() => {
     for (const i in mine.clefs) if (mine.clefs[i] === savedClef(i)) delete mine.clefs[i];
     for (const i in mine.apart) if (mine.apart[i] === savedApart(i)) delete mine.apart[i];
     if (mine.readings && sorted(mine.readings) === sorted(savedReadings())) delete mine.readings;
+    if (mine.ideas && sorted(mine.ideas) === sorted(savedIdeas())) delete mine.ideas;
     const changed = meta.tracks.map((t, i) => i).filter(i => before[i] !== undefined && before[i] !== clef(i));
     if (changed.length) Editor.reclef(changed);
     show();
@@ -126,6 +138,7 @@ const Settings = (() => {
     const doc = { ...piece(), v: VERSION, id: idFor("piece", piece().id) };
     for (const id in mine.piece) PIECE[id].put(doc, mine.piece[id]);
     if (mine.readings) { if (mine.readings.length) doc.readings = mine.readings; else delete doc.readings; }
+    if (mine.ideas) { if (mine.ideas.length) doc.ideas = mine.ideas; else delete doc.ideas; }
     const seen = new Set(), tracks = [];
     host.tracks.forEach((t, i) => {
       // Duplicating a track copies its id with it, so the copy gets a new one.
@@ -144,5 +157,5 @@ const Settings = (() => {
   // Editing was allowed after all.
   function retry() { if (waiting && host && !Editor.blocked()) save(); }
 
-  return { receive, show, change, changeClef, clef, clefOf, apart, setApart, readings, changeReadings, retry, piece: Object.keys(PIECE), field };
+  return { receive, show, change, changeClef, clef, clefOf, apart, setApart, readings, changeReadings, ideas, changeIdeas, retry, piece: Object.keys(PIECE), field };
 })();

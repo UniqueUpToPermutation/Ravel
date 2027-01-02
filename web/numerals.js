@@ -75,6 +75,9 @@ const Numerals = (() => {
     svg.parentNode.style.paddingBottom = taller / w * 100 + "%"; // abcjs keeps the shape of the page this way
   }
 
+  // The key signature around a moment, or null if nothing was found or looked for.
+  const keyAt = t => { const k = view && found && found.keys.find(k => t >= k.from && t < k.to); return k ? k.sharps : null; };
+
   const shown = () => on() && view && found && found.chords.length;
 
   function draw() { drawBar(); Staves.draw(); }
@@ -245,5 +248,5 @@ const Numerals = (() => {
   const topOf = n => tops[n] + (on() ? ROOM : 0);
   const nameOf = i => { const c = found && found.chords[i]; return c && c.root !== null ? pitchName(c.root, found.keys[c.key].sharps) + " " + QUALITY[c.quality][1] + " (" + c.numeral.base + (c.numeral.of ? "/" + c.numeral.of : "") + ")" : ""; };
 
-  return { options, keyName, chordName, xOf, topOf, nameOf, update, draw, makeRoom, opened, follow, play, close, get found() { return found; } };
+  return { keyAt, options, keyName, chordName, xOf, topOf, nameOf, update, draw, makeRoom, opened, follow, play, close, get found() { return found; } };
 })();

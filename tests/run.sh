@@ -45,6 +45,7 @@ app() { # NAME [DRIVER]: the app, pointed at the simulator
   local dir=$out/$1
   export RAVEL_APP=$dir/Fake.app RAVEL_BINARY=$dir/Fake.app/Contents/MacOS/Fake${windows:+.exe}
   export RAVEL_SCRIPTS=$dir/scripts RAVEL_CLIPBOARD=local.ravel.$1
+  export RAVEL_IDEAS=$dir/ideas
   export RAVEL_SOCKET=${tmp}sm-$1.sock
   if [ "$1" = open ] || [ -n "${SHOW:-}$windows" ]; then unset RAVEL_HIDDEN; else export RAVEL_HIDDEN=1; fi
   if [ $# -gt 1 ]; then export RAVEL_TEST=$dir/$2.js; else unset RAVEL_TEST; fi
@@ -153,7 +154,7 @@ failed=0
 if [ $# -eq 0 ]; then
   cargo test --quiet > "$out/cargo.out" 2>&1 && echo "ok   cargo test" || { echo "FAIL cargo test (see $out/cargo.out)"; failed=1; }
   for f in fuzz marks-fuzz harmony reduction order; do node "tests/$f.js" > "$out/$f.out" 2>&1 && echo "ok   $f" || { echo "FAIL $f (see $out/$f.out)"; failed=1; }; done
-  set -- live clipboard entry delete markings dynamics hairpins accidentals panorama playback playhead navigate menu select voices settings combine spacing switch harmony staves instruments claude chat writing preview drag roll
+  set -- live clipboard entry delete markings dynamics hairpins accidentals panorama playback playhead navigate menu select voices settings combine spacing switch harmony staves instruments claude chat writing preview drag roll ideas
 fi
 # Three at a time: macOS slows hidden windows down when many run together. On
 # Windows one at a time, as they share the clipboard.

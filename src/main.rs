@@ -10,6 +10,7 @@ mod clipboard;
 mod config;
 mod frames;
 mod holder;
+mod ideas;
 mod link;
 #[cfg_attr(windows, path = "process_windows.rs")]
 mod process;
@@ -47,11 +48,22 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
         "/settings.js" => ("text/javascript", include_bytes!("../web/settings.js")),
         "/instruments.js" => ("text/javascript", include_bytes!("../web/instruments.js")),
         "/editor.js" => ("text/javascript", include_bytes!("../web/editor.js")),
+        "/ideas.js" => ("text/javascript", include_bytes!("../web/ideas.js")),
+        "/laid.js" => ("text/javascript", include_bytes!("../web/laid.js")),
+        "/sound.js" => ("text/javascript", include_bytes!("../web/sound.js")),
         "/transport.js" => ("text/javascript", include_bytes!("../web/transport.js")),
         "/abcjs-basic-min.js" => ("text/javascript", include_bytes!("../web/abcjs-basic-min.js")),
         _ => return Response::builder().status(404).body(Cow::Borrowed(&b""[..])).unwrap(),
     };
     Response::builder().header("Content-Type", kind).body(Cow::Borrowed(body)).unwrap()
+}
+
+/// What the page asks for: its own files, or the recording of an idea.
+fn serve(path: &str, ideas: &ideas::Ideas) -> Response<Cow<'static, [u8]>> {
+    match path.strip_prefix("/recording/").and_then(|id| ideas.recording(id)) {
+        Some((kind, body)) => Response::builder().header("Content-Type", kind).body(Cow::Owned(body)).unwrap(),
+        None => page(path),
+    }
 }
 
 /// Keeps the panel script in Instrument X's scripts folder up to date.
@@ -184,6 +196,8 @@ fn main() {
     let talker = events.create_proxy();
     let chat = chat::Chat::new(move |message| drop(talker.send_event(Task::Tell(message))));
     let conversation = chat.clone();
+    let ideas = std::sync::Arc::new(ideas::Ideas::new(config::ideas_folder()));
+    let recordings = ideas.clone();
     let proxy = events.create_proxy();
     // Windows would otherwise put the page's own files next to the program.
     let mut context = WebContext::new(if cfg!(windows) { std::env::var_os("LOCALAPPDATA").map(|f| std::path::Path::new(&f).join("Ravel")) } else { None });
@@ -218,6 +232,14 @@ fn main() {
                     let link = link.clone();
                     std::thread::spawn(move || link.refresh());
                 }
+                Some("ideas") => {
+                    // In turn, so that an older version never lands on a newer one.
+                    drop(proxy.send_event(Task::Reply(message["id"].clone(), ideas.answer(&message))))
+                }
+                Some("ideas-folder") => drop(std::thread::spawn(|| {
+                    let _ = std::fs::create_dir_all(config::ideas_folder());
+                    chat::open(config::ideas_folder())
+                })),
                 Some("claude") => door.answer(&message),
                 Some("chat-say") => {
                     let chat = chat.clone();

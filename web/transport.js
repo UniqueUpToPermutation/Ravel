@@ -4,10 +4,12 @@ const Transport = (() => {
   const waiting = new Map();
   let next = 1, listener = null;
   const post = message => window.ipc.postMessage(JSON.stringify(message));
+  const request = message => new Promise(done => { waiting.set(next, done); post({ ...message, id: next++ }); });
   return {
     start(onMessage) { listener = onMessage; post({ do: "ready" }); },
     receive(message) { if (listener) listener(message); },
-    edit: ops => new Promise(done => { waiting.set(next, done); post({ do: "edit", id: next++, ops }); }),
+    request,
+    edit: ops => request({ do: "edit", ops }),
     reply(id, result) { waiting.get(id)?.(result); waiting.delete(id); },
     ask: what => post({ do: what }),
     answer: (id, ok, text) => post({ do: "claude", id, ok, text }),

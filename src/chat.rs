@@ -220,7 +220,7 @@ pub fn add_to_app() -> Value {
 }
 
 /// Opens a link or file as a double-click would. False if no app takes it. Windows doesn't tell.
-fn open(what: impl AsRef<std::ffi::OsStr>) -> bool {
+pub fn open(what: impl AsRef<std::ffi::OsStr>) -> bool {
     if cfg!(debug_assertions) && std::env::var_os("RAVEL_TEST").is_some() {
         return true; // a check must not open apps
     }

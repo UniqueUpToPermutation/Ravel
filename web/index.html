@@ -125,7 +125,7 @@
   #strip .what { flex: 0 1 auto; min-width: 60px; display: block; padding: 0 6px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; background: none; } #strip .main { background: var(--accent); color: var(--on-accent); }
   #desk { flex: 1; min-height: 0; overflow: hidden; }
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
-  .zooming :is(#overlay, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
+  .zooming :is(#lanes, #overlay, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
 
   /* Keys and Roman numerals. Three colors say what a chord does in its key. */
   :root { --rest: light-dark(#cbe2fb, #1f3a57); --on-rest: light-dark(#1b4f86, #b5d8fb); --away: light-dark(#c6e9d3, #1b4231); --on-away: light-dark(#1c6a45, #a5e0bf);
@@ -231,11 +231,48 @@
   #overlay .size { color: #2557d6; background: #fff; border: 1.5px solid; border-radius: 5px; }
   #overlay .size svg { position: absolute; left: 0; top: 0; overflow: visible; fill: currentColor; font: italic 600 10px var(--serif); }
   [aria-pressed=true] .sign { color: inherit; }
+  /* The board of ideas, and ideas over the score, which are teal. */
+  :root { --idea: #0b7f86; } #paper .idea, #paper .idea.now { fill: var(--idea); }
+  #views { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 8px; background: light-dark(#cfd5dd, #0d0e10); }
+  #views button { height: 24px; padding: 0 12px; border-radius: 6px; font-weight: 500; color: light-dark(#4d5563, #a9b0bc); background: none; } #views button[aria-pressed=true] { background: var(--bar); color: var(--accent); }
+  .tabs { min-height: 40px; } #views { margin-right: 12px; }
+  body.board :is(#room, .ribbon, [role=tablist], #name, #b-ask, #claude) { display: none !important; } body.board #status { margin-left: auto; }
+  #ideas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #boardtools { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--line); } #boardtools .gap { flex: 1; }
+  #ideas input { height: 32px; min-width: 0; padding: 0 11px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; } #findidea { width: 200px; }
+  #boarddesk { flex: 1; min-height: 0; overflow: auto; position: relative; scrollbar-width: none; background-color: light-dark(#e7eaee, #141518); } #boarddesk::-webkit-scrollbar { display: none; }
+  #board { position: relative; min-width: 100%; min-height: 100%; background: radial-gradient(light-dark(#ccd2da, #2a2d33) 1px, transparent 1.2px) 0 0 / 22px 22px; }
+  .card, .text { position: absolute; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; }
+  .card { padding: 11px 15px; border: 1px solid #d5dae1; border-radius: 9px; background: #fff; color: #1d2026; color-scheme: light; box-shadow: 0 2px 5px #0000000f, 0 8px 20px #0000000d; }
+  :is(.card, .text).held { cursor: grabbing; z-index: 2; box-shadow: 0 14px 34px #0003; } .card.chosen { z-index: 1; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px #0002; }
+  .card h3 { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .notes { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; } .card .notes svg { display: block; flex: none; } .card .more { color: #626976; font-size: 18px; }
+  #ideas .meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--soft); font-size: 12px; white-space: nowrap; } #ideas .meta svg { flex: none; width: 15px; height: 15px; } #ideas .where { margin-left: auto; padding-left: 12px; color: var(--idea); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  .card .acts { display: none; gap: 6px; margin-top: 10px; } .card.chosen .acts { display: flex; } .card .acts button { height: 29px; font-size: 12.5px; }
+  :is(#ideas, #laid, #where) button.main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+  .text { border: 1px solid transparent; border-radius: 4px; white-space: pre-wrap; } .text[contenteditable=plaintext-only] { cursor: text; user-select: text; -webkit-user-select: text; min-width: 90px; }
+  .text.heading { padding: 1px 6px; font-size: 17px; font-weight: 600; color: light-dark(#414855, #c3c9d4); } .text.note { width: 196px; min-height: 42px; padding: 10px 13px; line-height: 1.45; background: #fbf6e6; color: #3a3524; border-color: #e5dcc0; box-shadow: 0 4px 12px #0000000d; } .text.chosen { border-color: var(--accent); }
+  #noideas { position: absolute; inset: 90px 0 auto; margin: 0 auto; color: var(--soft); } #noideas h2 { color: var(--ink); }
+  #idea { flex: 1; min-height: 0; display: flex; flex-direction: column; } #idea header { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--line); }
+  #idea header input { flex: 1; font-size: 15px; font-weight: 600; border-color: transparent; } #idea header input:hover { border-color: var(--line); } #idea .acts { display: flex; gap: 6px; }
+  #idea main { flex: 1; overflow: auto; width: auto; margin: 22px; } #idea .paper { margin: 0 0 18px; } #idea .meta { color-scheme: light; } #idea .meta .where { margin: 0; }
+  #said { position: fixed; z-index: 4; left: 0; right: 0; bottom: 84px; margin: auto; width: fit-content; max-width: 90vw; display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 16px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; } #said:empty { display: none; } #said button { color: #9dbaff; font-weight: 600; } #said button:hover { background: #3a3f4a; }
+  #lanes { position: absolute; inset: 0; pointer-events: none; } .lane { position: absolute; border: 1.5px dashed #2f9a9f; border-radius: 7px; background: #0b7f8612; pointer-events: auto; cursor: pointer; } .lane.chosen { border-style: solid; background: #0b7f861f; }
+  .lane .tag { position: absolute; left: -1.5px; bottom: calc(100% + 3px); height: 21px; padding: 0 9px; display: block; border-radius: 6px; background: var(--idea); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; }
+  .lane .tag:hover { background: #09696f; } #stage.input .lane { pointer-events: none; } #stage.input .lane .tag { pointer-events: auto; }
+  #aim { position: absolute; border: 2px solid var(--idea); border-radius: 7px; background: #0b7f8614; pointer-events: none; } body.placing #desk, body.placing #desk * { cursor: copy !important; } body.placing #overlay { visibility: hidden; }
+  :is(#laid, #where) { position: absolute; z-index: 2; left: 0; right: 0; bottom: 26px; margin: auto; width: fit-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--bar); box-shadow: 0 10px 30px #0000002e; }
+  #laid::before, #where::before { content: ""; flex: none; width: 13px; height: 13px; border-radius: 4px; background: #0b7f8633; border: 1.5px dashed var(--idea); } #strip:not([hidden]) ~ :is(#laid, #where) { bottom: 84px; } :is(#laid, #where) button { flex: none; }
+  #laid .what { min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; } .soft { color: var(--soft); } #laid .off { padding: 0 9px; }
+  #laidmenu { inset: auto; width: 320px; padding: 12px; } #laidmenu h3 { margin: 2px 4px 8px; font-size: 13px; } #laidmenu .row { display: flex; gap: 6px; margin: 8px 0 14px; } #laidmenu .row button { flex: 1; padding: 0 4px; }
+  #laidmenu .option { width: 100%; justify-content: space-between; } #laidmenu .option b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #laidmenu .option[aria-pressed=true] { background: var(--hover); color: inherit; font-weight: 600; } #laidmenu .option svg { flex: none; width: 15px; height: 15px; color: var(--soft); }
+  #laidmenu label { display: flex; align-items: center; justify-content: space-between; margin: 5px 4px; } #laidmenu .choices { display: flex; gap: 6px; margin-bottom: 8px; } #laidmenu .choices button { flex: 1; padding: 0 4px; height: 29px; } #laidmenu .rows { max-height: 300px; overflow: auto; }
   #message { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw);
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
   #message:empty { display: none; }
+  body:has(:is(#laid, #where, #strip):not([hidden])) #message { bottom: 142px; }
   @media (max-width: 800px) { main { margin-top: 12px; } #b-ask { padding: 0 6px; } #b-ask span { display: none; } }
-  @media print { #top, #ask, #strip, #harmony, #staves, #overlay, #playhead, #names, #message, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
+  @media print { #top, #ask, #strip, #harmony, #staves, #overlay, #playhead, #names, #message, #lanes, #aim, #laid, #where, #said, #ideas, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
     #room, #sheet { display: block; } #desk { overflow: visible; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>
@@ -243,6 +280,7 @@
 <body>
 <div id="top">
   <div class="tabs">
+    <div id="views" role="group" aria-label="Show"><button type="button" id="b-score" aria-pressed="true">Score</button><button type="button" id="b-ideas" aria-pressed="false">Ideas</button></div>
     <span id="name">Ravel</span>
     <div role="tablist" aria-label="Ribbon">
       <button role="tab" id="tab-home" aria-controls="rib-home" aria-selected="true">Home</button>
@@ -322,7 +360,7 @@
     <dt>Home</dt><dd>Move the playhead to the start; also Cmd+Shift+←</dd>
     <dt>I</dt><dd>Add or remove instruments</dd>
     <dt>H</dt><dd>Show or hide the harmony staves</dd>
-    <dt>Right-click</dt><dd>Play from that bar, or ask Claude about it</dd>
+    <dt>Right-click</dt><dd>Play from that bar, ask Claude about it, keep it as an idea, or lay an idea there</dd>
     <dt>Right-drag</dt><dd>Move around the score</dd>
     <dt>Scroll wheel</dt><dd>Zoom in or out at the pointer</dd>
     <dt>Esc</dt><dd>Stop input or clear the selection</dd>
@@ -332,7 +370,8 @@
   <textarea id="found" readonly rows="3" aria-labelledby="foundtitle" hidden></textarea>
   <button type="button" id="explore" class="outlined">List script functions</button>
 </div>
-<div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button><button type="button" role="menuitem" id="askhere">Ask Claude</button></div>
+<div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button><button type="button" role="menuitem" id="askhere">Ask Claude</button><button type="button" role="menuitem" id="keephere">Keep as an idea</button><button type="button" role="menuitem" id="layhere">Lay an idea here…</button></div>
+<div id="laidmenu" popover="manual" role="dialog" aria-label="Idea"></div>
 <div id="room">
 <div id="sheet">
 <div id="harmony" role="group" aria-label="Harmony"></div>
@@ -349,13 +388,22 @@
     <p>In Instrument X, open a project and click the scripts tab in the side panel. Instrument X starts Ravel only once that tab has been shown.</p>
     <p>If nothing appears, check that <b>Live updates</b> is ticked there, or choose <b>Rescan</b> in the script menu.</p>
   </div>
-  <div id="stage"><div id="paper"></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
+  <div id="stage"><div id="paper"></div><div id="lanes"></div><div id="aim" hidden></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
 </main>
 </div>
 <div id="strip" role="status" hidden><button type="button" class="what"></button><button type="button" class="outlined">Play</button><button type="button" class="outlined">Undo</button><button type="button" class="main">Keep</button></div>
+<div id="laid" role="group" aria-label="Idea over the score" hidden></div>
+<div id="where" role="status" hidden></div>
 </div>
 <aside id="ask" aria-label="Conversation with Claude" hidden></aside>
 </div>
+<section id="ideas" aria-label="Board of ideas" hidden>
+  <div id="boardtools"><button type="button" id="addheading" class="outlined">Add a heading</button><button type="button" id="addnote" class="outlined">Add a note</button><span class="gap"></span>
+    <input id="findidea" type="search" placeholder="Find an idea" aria-label="Find an idea"><select id="whichideas" aria-label="Which ideas to show"><option value="all">All ideas</option><option value="here">This piece</option></select><button type="button" id="ideasfolder" title="Ideas are files on this computer">Show folder</button></div>
+  <div id="boarddesk"><div id="noideas" class="empty" hidden><h2></h2><p></p></div><div id="board"></div></div>
+  <div id="idea" hidden></div>
+</section>
+<div id="said" role="status"></div>
 <div id="message" role="alert"></div>
 <script src="abcjs-basic-min.js"></script>
 <script src="transport.js"></script>
@@ -364,6 +412,9 @@
 <script src="reduction.js"></script>
 <script src="settings.js"></script>
 <script src="editor.js"></script>
+<script src="sound.js"></script>
+<script src="ideas.js"></script>
+<script src="laid.js"></script>
 <script src="instruments.js"></script>
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
@@ -385,7 +436,7 @@ function receive(msg) {
     if (Editor.holdsBack(msg)) return;
     const old = meta && Editor.outdated(), left = meta && leaves(meta, msg);
     meta = msg;
-    if (left) { Claude.forget(); Editor.opened(); Numerals.opened(); Chat.opened(); }
+    if (left) { Laid.cancel(); Claude.forget(); Editor.opened(); Numerals.opened(); Chat.opened(); }
     Settings.receive(msg); updateParts();
     Instruments.update(left);
     if (Editor.outdated()) Editor.message(Editor.RESCAN); else if (old) Editor.message("");
@@ -440,12 +491,13 @@ function render() {
     const clef = Settings.clefOf(on);
     return { name, notes, spread: Editor.spreadFor(on[0]), tracks: on.map(i => ({ id: i, notes: tracks[i] })), clef: clef !== "auto" ? clef : Editor.clefFor(on[0], notes, name) };
   });
-  if (!parts.length || !editing && !parts.some(p => p.notes.length)) {
+  const over = $("panorama").checked && !printing ? Laid.part() : null;
+  if (!parts.length || !editing && !over && !parts.some(p => p.notes.length)) {
     return showEmpty(choice);
   }
   const end = parts.reduce((m, p) => p.notes.reduce((x, n) => Math.max(x, n[1]), m), 0);
   const panorama = $("panorama").checked && !printing;
-  view = Score.toABC(parts, {
+  view = Score.toABC(over ? [over, ...parts] : parts, {
     panorama,
     meters: meta.meters, bpm: meta.bpm, grid: +$("grid").value, triplets: $("triplets").checked,
     key: $("key").value !== "auto" ? +$("key").value : Editor.keyFor(parts), lyrics: $("lyrics").checked,
@@ -459,7 +511,7 @@ function render() {
   $("harmony").hidden = !harmony || !panorama;
   main.classList.toggle("panorama", panorama);
   showZoom();
-  const key = [panorama, !panorama && [harmony, Staves.units()], view.abc].join();
+  const key = [panorama, !panorama && [harmony, Staves.units()], over && Laid.key(), view.abc].join();
   if (key !== lastAbc) {
     lastAbc = key; lit = "";
     visual = ABCJS.renderAbc("paper", view.abc, { add_classes: true, afterParsing: tune => Score.setStems(tune, view), staffwidth: panorama ? Math.round(view.width) : 1000,
@@ -469,6 +521,7 @@ function render() {
         ...(panorama ? { sysstaffsep: 12, topmargin: 0, bottommargin: 0 } : {}) } })[0];
     const svg = $("paper").querySelector("svg");
     spreadMarks();
+    Laid.dress();
     if (!panorama) Numerals.makeRoom(svg);
     natural = null;
     if (panorama) {
@@ -481,7 +534,7 @@ function render() {
   }
   else resizePaper();
   view.visual = visual;
-  Editor.draw();
+  Editor.draw(); Laid.draw();
   Numerals.update();
   showPosition();
 }
@@ -500,18 +553,18 @@ function showEmpty(choice) {
   $("silent").querySelector("p").textContent = !meta.tracks.length ? "Choose Instruments in the Home tab to add one, or add a track in Instrument X."
     : "Click Edit to write some here, or add them in Instrument X." + (several ? " To see the other tracks, choose All tracks." : "");
   $("harmony").hidden = $("staves").hidden = true;
-  Editor.moved(); Editor.draw(); Numerals.update(); showPosition();
+  Editor.moved(); Editor.draw(); Laid.draw(); Numerals.update(); showPosition();
 }
 
 // abcjs writes articulations beside the notehead, which for two voices is between
 // them. Here they go outside instead: over the upper stems and under the lower ones,
 // where Score.setStems had room kept for them. Accents never lie on the staff lines.
-function spreadMarks() {
-  const moves = [], room = $("paper").querySelectorAll('[data-name="scripts.wedge"]'); // measure first: changes make measuring slow
-  const staves = [...$("paper").querySelectorAll(".abcjs-staff")].map(s => s.getBBox()).filter(b => b.width);
+function spreadMarks(paper = $("paper")) {
+  const moves = [], room = paper.querySelectorAll('[data-name="scripts.wedge"]'); // measure first: changes make measuring slow
+  const staves = [...paper.querySelectorAll(".abcjs-staff")].map(s => s.getBBox()).filter(b => b.width);
   const staffOf = b => staves.reduce((a, s) => Math.abs(s.y + s.height / 2 - b.y) < Math.abs(a.y + a.height / 2 - b.y) ? s : a);
   const handled = new Set([...room].map(r => r.closest(".abcjs-note")));
-  for (const part of $("paper").querySelectorAll('[data-name="scripts.sforzato"]')) {
+  for (const part of paper.querySelectorAll('[data-name="scripts.sforzato"]')) {
     const g = part.closest(".abcjs-note"), head = g && !handled.has(g) && g.querySelector(".abcjs-notehead");
     if (!head) continue;
     const b = part.getBBox(), h = head.getBBox(), staff = staffOf(h), gap = h.height * 0.35;
@@ -588,7 +641,7 @@ function zoomTo(value, x, y) {
   Numerals.close(); Staves.close();
   stage.classList.add("zooming"); $("harmony").classList.add("zooming"); $("staves").classList.add("zooming"); // markers are placed again once it settles
   clearTimeout(settling);
-  settling = setTimeout(() => { stage.classList.remove("zooming"); $("harmony").classList.remove("zooming"); $("staves").classList.remove("zooming"); Editor.draw(); Numerals.draw(); showPosition(); }, 100);
+  settling = setTimeout(() => { stage.classList.remove("zooming"); $("harmony").classList.remove("zooming"); $("staves").classList.remove("zooming"); Editor.draw(); Laid.draw(); Numerals.draw(); showPosition(); }, 100);
 }
 const zoomBy = (factor, x, y) => zoomTo(String(Math.round(Math.max(0.2, Math.min(4, scale * factor)) * 1000) / 1000), x, y);
 
@@ -644,10 +697,12 @@ function openMenu(x, y) {
 }
 const closeMenu = () => { if (menu.matches(":popover-open")) menu.hidePopover(); };
 $("playhere").onclick = () => { closeMenu(); strayed = false; Editor.playFrom(from.start); };
+$("keephere").onclick = () => { closeMenu(); Ideas.keepSelection(from); };
+$("layhere").onclick = () => { const r = menu.getBoundingClientRect(); closeMenu(); Laid.pick({ getBoundingClientRect: () => r }, from); };
 $("askhere").onclick = () => { closeMenu(); Chat.about(...about); };
 menu.addEventListener("keydown", e => {
   e.stopPropagation(); // not an editing shortcut
-  if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); $(document.activeElement === $("playhere") ? "askhere" : "playhere").focus(); }
+  if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const all = [...menu.children]; all[(all.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus(); }
   if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); closeMenu(); }
 });
 // A click elsewhere only closes the menu; it doesn't also edit the score.
@@ -685,7 +740,7 @@ desk.addEventListener("scroll", () => {
 $("panorama").checked = localStorage.layout !== "pages";
 $("pages").checked = !$("panorama").checked;
 addEventListener("keydown", e => {
-  if (!/^[hH]$/.test(e.key) || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (!/^[hH]$/.test(e.key) || document.querySelector("dialog[open], #ideas:not([hidden])") || e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   e.preventDefault(); $("staveson").click();
 });
 ["panorama", "pages"].forEach(id => $(id).addEventListener("change", () => {
@@ -829,6 +884,7 @@ Transport.start(msg => {
   if (!heard) { heard = true; if (connection === "live") showMode("live"); }
   receive(msg);
 });
+Ideas.load();
 </script>
 </body>
 </html>

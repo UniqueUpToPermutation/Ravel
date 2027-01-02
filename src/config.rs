@@ -79,6 +79,16 @@ pub fn scripts_folder() -> PathBuf {
     if !usual.is_dir() && other.is_dir() { other } else { usual }
 }
 
+/// The user's musical ideas, the only music that Ravel saves.
+pub fn ideas_folder() -> PathBuf {
+    let base = if cfg!(windows) {
+        PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default())
+    } else {
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Library/Application Support")
+    };
+    PathBuf::from(setting("RAVEL_IDEAS", &base.join("Ravel").join("Ideas").to_string_lossy()))
+}
+
 /// Run without showing a window or taking focus (debug builds only).
 pub fn hidden() -> bool {
     !setting("RAVEL_HIDDEN", "").is_empty()

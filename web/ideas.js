@@ -1,0 +1,346 @@
+// The user's musical ideas and the board they lie on. They belong to no piece, and are kept in
+// Ravel's own folder (src/ideas.rs), so the board also works while the host is closed.
+//
+//   idea   { v: 1, id, name, made: ISO date, source: score | voice | piano, from: the piece it came from or "",
+//            notes: as in editor.js, from tick 0, meters: as in "meta", length: ticks, in whole bars, bpm, key: sharps or -flats,
+//            used: [{ piece, bar }] where it lies over a score, recording: { type, seconds } if there is one,
+//            heard: what was recognized, in seconds, if it was recorded }
+//   board  { v: 1, places: { id: [x, y] }, texts: [{ id, kind: heading | note, text, x, y }] }
+//
+// Fields this version doesn't know are kept. Claude can't read the board.
+const Ideas = (() => {
+  const VERSION = 1, el = id => document.getElementById(id), room = el("ideas"), desk = el("boarddesk"), board = el("board"), sheet = el("idea");
+  const make = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); if (tag === "button") e.type = "button"; return e; };
+  const button = (text, cls, run) => { const b = make("button", cls, text); b.onclick = e => { e.stopPropagation(); b.blur(); run(b); }; return b; };
+  const icon = path => { const s = document.createElement("span"); s.innerHTML = `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${path}</svg>`; return s.firstChild; };
+  const ICONS = { voice: '<rect x="7.500" y="2.500" width="5" height="9" rx="2.500"/><path d="M4.500 9.500a5.500 5.500 0 0 0 11 0M10 15v2.500"/>',
+    piano: '<rect x="3" y="4" width="14" height="12" rx="1.500"/><path d="M7.700 10v6M12.300 10v6"/><path class="f" d="M6.500 4h2.400v6.500H6.500zM11.100 4h2.400v6.500h-2.400z"/>',
+    score: '<path d="M3 5.500h14M3 8.500h14M3 11.500h14M3 14.500h14"/><ellipse class="f" cx="8" cy="11.500" rx="2" ry="1.500"/><path d="M10 11V4"/>' };
+  const makeId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join("");
+
+  let list = [], places = {}, texts = [], rest = {}, loaded = false, trouble = "", chosen = null, opened = null, drawn = "";
+  const get = id => list.find(i => i.id === id);
+  const title = () => meta ? scoreTitle() : "";
+
+  // ---- Keeping them ----
+
+  const ask = (what, more) => Transport.request({ do: "ideas", what, ...more }).then(r => { trouble = r.ok ? "" : r.reason; if (!r.ok) { Editor.message(r.reason + "."); } return r; });
+  const save = idea => ask("save", { idea });
+  const saveBoard = () => ask("board", { board: { ...rest, v: VERSION, places, texts } });
+
+  async function load() {
+    const r = await ask("load");
+    if (!r.ok) return;
+    list = r.ideas.map(proper).filter(Boolean);
+    rest = r.board && typeof r.board === "object" ? r.board : {};
+    places = Object.fromEntries(Object.entries(rest.places || {}).filter(([, p]) => Array.isArray(p) && p.every(Number.isFinite)));
+    texts = (Array.isArray(rest.texts) ? rest.texts : []).filter(t => t && typeof t.text === "string" && Number.isFinite(t.x) && Number.isFinite(t.y));
+    loaded = true;
+    if (r.damaged) Editor.message(r.damaged === 1 ? "One idea couldn’t be read and isn’t shown. Its file is still in the folder of ideas." : r.damaged + " ideas couldn’t be read and aren’t shown. Their files are still in the folder of ideas.");
+    changed();
+  }
+
+  // Files can be edited by hand, so nothing in them is taken for granted.
+  function proper(i) {
+    const notes = i.notes.filter(n => Array.isArray(n) && n.length >= 3 && n.slice(0, 3).every(Number.isFinite) && n[0] >= 0 && n[1] > n[0] && n[2] >= 0 && n[2] < 128)
+      .map(n => [n[0], n[1], n[2], typeof n[3] === "string" ? n[3] : "", Array.isArray(n[4]) ? n[4].filter(a => typeof a === "string") : [], -1, typeof n[6] === "number" ? n[6] : null, Array.isArray(n[7]) ? n[7] : null, n[8] ?? null, null]);
+    if (!notes.length) return null;
+    const meters = Array.isArray(i.meters) && i.meters.length && i.meters.every(m => Array.isArray(m) && m[1] > 0 && m[2] > 0) ? i.meters : [[0, 4, 4]], end = Math.max(...notes.map(n => n[1]));
+    return { ...i, name: typeof i.name === "string" && i.name || "Untitled", notes, meters, bpm: i.bpm > 0 ? i.bpm : 90, key: Number.isInteger(i.key) && Math.abs(i.key) <= 7 ? i.key : Score.detectKey(notes),
+      length: Math.max(i.length || 0, Score.buildMeasures(meters, end - 1).pop().end), used: Array.isArray(i.used) ? i.used : [], made: typeof i.made === "string" ? i.made : "", source: ICONS[i.source] ? i.source : "score" };
+  }
+
+  // Something about the ideas is different, here and perhaps over the score.
+  function changed() {
+    drawn = "";
+    if (!room.hidden) show();
+    document.dispatchEvent(new Event("ideas"));
+  }
+
+  // Takes in a new idea: from the score, or from a take that was recorded, whose sound comes as
+  // recording: { data: ArrayBuffer, type, seconds }. Resolves to it, or null if it couldn't be kept.
+  async function keep({ recording, ...what }) {
+    if (!loaded) await load();
+    const idea = proper({ v: VERSION, id: makeId(), made: new Date().toISOString(), from: title(), used: [], ...what });
+    if (!idea) return null;
+    if (recording) {
+      const bytes = new Uint8Array(recording.data);
+      let text = "";
+      for (let k = 0; k < bytes.length; k += 32768) text += String.fromCharCode(...bytes.subarray(k, k + 32768));
+      if ((await ask("record", { idea: idea.id, type: recording.type, data: btoa(text) })).ok) idea.recording = { type: recording.type, seconds: recording.seconds };
+    }
+    if (!(await save(idea)).ok) return null;
+    list.push(idea); chosen = idea.id;
+    changed();
+    return idea;
+  }
+
+  // What is selected in the score becomes an idea, from the start of its first bar.
+  function keepSelection(bar = null) {
+    const { bars, notes } = view ? Editor.selection() : { notes: [] };
+    let parts = notes.filter(p => p.notes.length), from, to;
+    if (bar && !(parts.length && bar.start < span(parts).to && bar.end > span(parts).from)) {
+      parts = view.ids.map(i => ({ track: i, notes: tracks[i].filter(n => n[0] >= bar.start && n[0] < bar.end) })).filter(p => p.notes.length);
+      from = bar.start; to = bar.end;
+    } else if (parts.length) ({ from, to } = bars ? { from: view.measures[bars.from].start, to: view.measures[bars.to].end } : span(parts));
+    if (!parts.length) return Editor.message(bar || bars ? "There are no notes in these bars to keep." : "Select some bars or notes first, then choose Keep as idea.");
+    const first = view.measures.findIndex(m => m.start === from), last = view.measures.findIndex(m => m.end >= to), known = new Map();
+    for (const n of parts.flatMap(p => p.notes)) { const id = n[0] + "/" + n[2], o = known.get(id); if (!o || o[1] < n[1]) known.set(id, n); } // what instruments double is there once
+    const made = [...known.values()].sort((a, b) => a[0] - b[0] || a[2] - b[2]).map(n => [n[0] - from, Math.min(n[1], to) - from, n[2], "", n[4], -1, n[6], n[7], n[8], null]);
+    const meters = [];
+    for (let k = first; k <= last; k++) { const m = view.measures[k], was = meters[meters.length - 1]; if (!was || was[1] !== m.num || was[2] !== m.den) meters.push([k - first, m.num, m.den]); }
+    const where = first === last ? `bar ${first + 1}` : `bars ${first + 1}–${last + 1}`, who = parts.length === 1 ? (meta.tracks[parts[0].track].name || "Track " + (parts[0].track + 1)) + ", " : "";
+    const name = who ? who + where : where[0].toUpperCase() + where.slice(1);
+    return keep({ name, source: "score", notes: made, meters, length: to - from, bpm: meta.bpm, key: view.key })
+      .then(idea => { if (idea) say(`Kept “${name}” on the board of ideas.`, "Show it", () => open(true)); return idea; });
+  }
+  function span(parts) {
+    const all = parts.flatMap(p => p.notes), a = Math.min(...all.map(n => n[0])), b = Math.max(...all.map(n => n[0]));
+    return { from: view.measures.find(m => a < m.end).start, to: view.measures.find(m => b < m.end).end };
+  }
+
+  async function remove(idea) {
+    if (!(await ask("delete", { idea: idea.id })).ok) return;
+    Sound.stop();
+    list = list.filter(i => i !== idea);
+    if (opened === idea.id) opened = null;
+    changed();
+    say(`Deleted “${idea.name}”.`, "Undo", async () => {
+      if (!(await ask("restore", { idea: idea.id })).ok) return;
+      list.push(idea); chosen = idea.id; changed();
+    });
+  }
+
+  // Says what was done, with one thing to do about it.
+  let saying = 0;
+  function say(text, name, run) {
+    const box = el("said");
+    box.replaceChildren(make("span", "", text), button(name, "", () => { box.replaceChildren(); run(); }));
+    clearTimeout(saying); saying = setTimeout(() => box.replaceChildren(), 9000);
+  }
+
+  // ---- Showing them ----
+
+  // Draws the notes of an idea as wide as they come. Returns how many bars were left out.
+  function engrave(into, idea, { bars = Infinity, width = 0 } = {}) {
+    const ms = Score.buildMeasures(idea.meters, idea.length - 1), end = ms[Math.min(bars, ms.length) - 1].end, small = bars < Infinity;
+    const notes = idea.notes.filter(n => n[0] < end).map(n => [n[0], Math.min(n[1], end), n[2], "", small ? n[4].filter(a => a === "slur") : n[4], -1, n[6], n[7], n[8], null]);
+    if (!notes.length) notes.push([0, 1, 60, "", [], -1, null, null, null, null]); // too short to be drawn
+    const v = Score.toABC([{ name: "", notes, clef: "auto" }], { panorama: !width, meters: idea.meters, bpm: small ? 0 : idea.bpm, grid: finest(notes), triplets: true, key: idea.key, dynamics: !small, minEnd: end - 1, title: "" });
+    ABCJS.renderAbc(into, v.abc, { add_classes: true, afterParsing: tune => Score.setStems(tune, v), staffwidth: width || Math.round(Math.max(150, v.width * 0.82 - 110)), paddingtop: 2, paddingbottom: 2, paddingleft: 2, paddingright: 2,
+      format: { stretchlast: !width, measurenb: 0, tempofont: "Palatino 14", annotationfont: "Palatino 14 italic" } });
+    spreadMarks(into);
+    return ms.length - Math.min(bars, ms.length);
+  }
+  // Cuts the paper to what is drawn on it, and makes that as large as it may be. Returns its width.
+  function crop(into, size, widest) {
+    const svg = into.querySelector("svg"), b = svg.getBBox(), k = Math.min(size, widest / b.width);
+    svg.removeAttribute("style"); into.removeAttribute("style");
+    svg.setAttribute("viewBox", [b.x - 1, b.y - 1, b.width + 2, b.height + 2].join(" ")); svg.setAttribute("width", b.width * k); svg.setAttribute("height", b.height * k);
+    return b.width * k;
+  }
+  const finest = notes => notes.some(n => n[1] - n[0] < 200 || n[0] % 240 && n[0] % 320) ? 120 : 240;
+
+  const day = made => {
+    const d = new Date(made), ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+    return isNaN(d) ? "" : ago === 0 ? "today" : ago === 1 ? "yesterday" : d.toLocaleDateString("en", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
+  };
+  const barsOf = idea => { const n = Score.buildMeasures(idea.meters, idea.length - 1).length; return n === 1 ? "1 bar" : n + " bars"; };
+  function about(idea) {
+    const e = make("div", "meta", icon(ICONS[idea.source]), [barsOf(idea), idea.meters[0].slice(1).join("/"), day(idea.made)].filter(Boolean).join(" · "));
+    const used = idea.used[idea.used.length - 1];
+    if (used) e.append(make("span", "where", `In ${used.piece}, bar ${used.bar}` + (idea.used.length > 1 ? ` and ${idea.used.length - 1} more` : "")));
+    return e;
+  }
+
+  function open(yes, id = null) {
+    Sound.stop();
+    if (yes && !loaded && !trouble) load();
+    if (yes) Laid.cancel();
+    room.hidden = !yes; opened = id; drawn = "";
+    document.body.classList.toggle("board", yes);
+    for (const [b, on] of [["b-score", !yes], ["b-ideas", yes]]) el(b).setAttribute("aria-pressed", on);
+    if (yes) { el("menu").matches(":popover-open") && el("menu").hidePopover(); show(); }
+    else dispatchEvent(new Event("resize")); // the score was hidden and couldn't be measured
+  }
+
+  const hearing = (b, run) => { if (b.dataset.on) return Sound.stop(); const was = b.textContent; run(() => { b.textContent = was; delete b.dataset.on; }); b.textContent = "Stop"; b.dataset.on = "1"; };
+  const hear = idea => b => hearing(b, done => Sound.play(idea.notes, idea.bpm, done));
+
+  function show() {
+    sheet.hidden = !opened; desk.hidden = !!opened; el("boardtools").hidden = !!opened;
+    if (opened) return showIdea(get(opened));
+    const words = el("findidea").value.trim().toLowerCase(), here = el("whichideas").value === "here" && title();
+    const shown = list.filter(i => (!words || i.name.toLowerCase().includes(words)) && (!here || i.from === here || i.used.some(u => u.piece === here)));
+    const key = JSON.stringify([shown.map(i => i.id), words, here]);
+    if (key !== drawn) {
+      drawn = key;
+      board.replaceChildren(...texts.map(words || here ? () => "" : textCard).filter(Boolean), ...shown.map(card));
+      settle(shown);
+    }
+    el("noideas").hidden = !loaded || !!shown.length || !!texts.length && !words;
+    el("noideas").querySelector("h2").textContent = list.length ? "No idea matches" : "No ideas yet";
+    el("noideas").querySelector("p").textContent = list.length ? "Change the words you search for, or choose All ideas."
+      : "Select some bars in your score and choose Keep as idea in the Home tab. It becomes a card here, to use in any piece.";
+    choose(chosen);
+  }
+
+  function card(idea) {
+    const e = make("article", "card"), notes = make("div", "notes");
+    e.dataset.id = idea.id; e.tabIndex = 0; e.setAttribute("aria-label", idea.name);
+    e.append(make("h3", "", idea.name), notes, about(idea),
+      make("div", "acts", button("Open", "main", () => open(true, idea.id)), button("Hear it", "outlined", hear(idea)), button("Lay over score", "outlined", () => { open(false); Laid.place(idea.id); })));
+    e.ondblclick = ev => { if (!ev.target.closest("button")) open(true, idea.id); };
+    e.onfocus = () => choose(idea.id);
+    return e;
+  }
+
+  function textCard(t) {
+    const e = make("div", "text " + (t.kind === "heading" ? "heading" : "note"), t.text);
+    e.dataset.text = t.id; e.tabIndex = 0;
+    e.ondblclick = () => write(e, t);
+    return e;
+  }
+
+  // Cards are as wide as their notes. Those without a place yet get the first that is free.
+  function settle(shown) {
+    const taken = [];
+    for (const e of board.querySelectorAll(".card")) {
+      const idea = get(e.dataset.id), notes = e.querySelector(".notes"), more = engrave(notes, idea, { bars: 4 });
+      const wide = crop(notes, 0.78, 420);
+      if (more) e.querySelector(".notes").append(make("span", "more", "…"));
+      e.style.width = Math.max(300, Math.ceil(wide) + (more ? 52 : 32)) + "px";
+    }
+    for (const e of board.querySelectorAll(".text")) { const t = texts.find(t => t.id === e.dataset.text); put(e, t.x, t.y); }
+    const sizes = new Map([...board.children].map(e => [e, { w: e.offsetWidth, h: e.offsetHeight }]));
+    for (const e of board.children) { const at = e.dataset.id ? places[e.dataset.id] : [parseFloat(e.style.left), parseFloat(e.style.top)]; if (at) { put(e, ...at); taken.push({ x: at[0], y: at[1], ...sizes.get(e) }); } }
+    let fresh = false;
+    const wide = Math.max(700, desk.clientWidth - 30);
+    for (const e of board.querySelectorAll(".card")) if (!places[e.dataset.id]) {
+      const { w, h } = sizes.get(e), at = free(taken, w, h + 44, wide); // its buttons show once it is chosen
+      places[e.dataset.id] = at; put(e, ...at); taken.push({ x: at[0], y: at[1], w, h: h + 44 }); fresh = true;
+    }
+    if (fresh) saveBoard();
+    stretch();
+  }
+  function free(taken, w, h, wide) {
+    for (let y = 28; ; y += 22) for (let x = 30; x === 30 || x + w < wide; x += 22)
+      if (!taken.some(t => x < t.x + t.w + 20 && x + w + 20 > t.x && y < t.y + t.h + 20 && y + h + 20 > t.y)) return [x, y];
+  }
+  function put(e, x, y) { e.style.left = x + "px"; e.style.top = y + "px"; }
+  function stretch() {
+    let w = 0, h = 0;
+    for (const e of board.children) { w = Math.max(w, e.offsetLeft + e.offsetWidth); h = Math.max(h, e.offsetTop + e.offsetHeight); }
+    board.style.minWidth = `max(100%, ${w + 60}px)`; board.style.minHeight = `max(100%, ${h + 90}px)`;
+  }
+
+  function choose(id) {
+    chosen = id;
+    for (const e of board.children) e.classList.toggle("chosen", !!id && (e.dataset.id || e.dataset.text) === id);
+  }
+
+  // Dragging moves a card; the empty board scrolls with the right button, like the score.
+  let drag = null;
+  desk.addEventListener("mousedown", e => {
+    const on = e.target.closest(".card, .text");
+    if (e.button === 2) { drag = { pan: true, x: e.clientX, y: e.clientY }; return; }
+    if (e.button || e.target.closest("button, [contenteditable=plaintext-only]")) return;
+    if (!on) return choose(null);
+    choose(on.dataset.id || on.dataset.text);
+    drag = { on, x: e.clientX, y: e.clientY, left: on.offsetLeft, top: on.offsetTop, moved: false };
+  });
+  addEventListener("mousemove", e => {
+    if (!drag) return;
+    if (!(e.buttons & (drag.pan ? 2 : 1))) return drop();
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (drag.pan) { desk.scrollLeft -= dx; desk.scrollTop -= dy; drag.x = e.clientX; drag.y = e.clientY; return; }
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    if (!drag.moved) { drag.moved = true; drag.on.classList.add("held"); board.append(drag.on); }
+    put(drag.on, Math.max(8, drag.left + dx), Math.max(8, drag.top + dy));
+  });
+  const drop = () => {
+    const was = drag; drag = null;
+    if (!was || was.pan || !was.moved) return;
+    was.on.classList.remove("held");
+    const x = Math.round(parseFloat(was.on.style.left)), y = Math.round(parseFloat(was.on.style.top));
+    if (was.on.dataset.id) places[was.on.dataset.id] = [x, y]; else Object.assign(texts.find(t => t.id === was.on.dataset.text), { x, y });
+    stretch(); saveBoard();
+  };
+  addEventListener("mouseup", drop); addEventListener("blur", drop);
+
+  // ---- Headings and notes ----
+
+  function add(kind) {
+    el("findidea").value = ""; el("whichideas").value = "all";
+    const taken = [...board.children].map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })).map(t => ({ ...t, x: t.x - desk.scrollLeft, y: t.y - desk.scrollTop }));
+    const [x, y] = free(taken, 200, kind === "heading" ? 30 : 70, Math.max(700, desk.clientWidth - 30)), t = { id: makeId(), kind, text: "", x: x + desk.scrollLeft, y: y + desk.scrollTop };
+    texts.push(t); drawn = ""; show();
+    write(board.querySelector(`[data-text="${t.id}"]`), t);
+  }
+  function write(e, t) {
+    if (e.isContentEditable) return;
+    e.contentEditable = "plaintext-only"; e.focus();
+    getSelection().selectAllChildren(e);
+    e.scrollIntoView({ block: "nearest", inline: "nearest" });
+    e.onkeydown = k => { k.stopPropagation(); if (k.key === "Escape" || k.key === "Enter" && !k.shiftKey) { k.preventDefault(); e.blur(); } };
+    e.onblur = () => {
+      e.onblur = e.onkeydown = null; e.contentEditable = "false";
+      t.text = e.textContent.trim();
+      if (!t.text) { texts = texts.filter(x => x !== t); e.remove(); } else e.textContent = t.text;
+      if (!texts.length && !list.length) show();
+      stretch(); saveBoard();
+    };
+  }
+
+  // ---- One idea ----
+
+  function showIdea(idea) {
+    if (!idea) return open(true);
+    const name = make("input"), paper = make("div", "paper");
+    name.value = idea.name; name.setAttribute("aria-label", "Name of the idea"); name.maxLength = 80;
+    name.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") name.blur(); if (e.key === "Escape") { name.value = idea.name; name.blur(); } };
+    name.onblur = () => { const to = name.value.trim(); if (to && to !== idea.name) { idea.name = to; save(idea); drawn = ""; document.dispatchEvent(new Event("ideas")); } name.value = idea.name; };
+    const acts = make("div", "acts", button("Hear it", "outlined", hear(idea)));
+    if (idea.recording) acts.append(button("Hear the recording", "outlined", b => hearing(b, done => fetch("/recording/" + idea.id).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(x => Sound.playFile(x, done))
+      .catch(() => { done(); Editor.message("The recording couldn’t be played. Its file may have been moved or deleted."); }))), button("Delete the recording", "outlined", async () => {
+        if (!(await ask("silence", { idea: idea.id })).ok) return;
+        Sound.stop(); delete idea.recording; await save(idea); show();
+      }));
+    acts.append(button("Delete", "outlined", () => remove(idea)), button("Lay over score", "main", () => { open(false); Laid.place(idea.id); }));
+    sheet.replaceChildren(make("header", "", button("‹ All ideas", "", () => open(true)), name, acts), make("main", "", paper, about(idea)));
+    engrave(paper, idea, { width: 760 });
+    crop(paper, 1.3, Math.max(300, sheet.clientWidth - 130));
+  }
+
+  // ---- Wiring ----
+
+  el("b-score").onclick = () => open(false); el("b-ideas").onclick = () => open(true);
+  el("findidea").oninput = () => show(); el("whichideas").onchange = () => show();
+  el("addheading").onclick = () => add("heading"); el("addnote").onclick = () => add("note");
+  el("ideasfolder").onclick = () => Transport.ask("ideas-folder");
+  addEventListener("keydown", e => {
+    if (room.hidden || e.target.matches("input, select, textarea") || e.target.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
+    const idea = get(opened || chosen), text = !opened && texts.find(t => t.id === chosen);
+    if (e.key === "Escape") { e.preventDefault(); if (opened) open(true); else if (chosen) choose(null); else open(false); }
+    else if (/^(Backspace|Delete)$/.test(e.key) && (idea || text)) {
+      e.preventDefault();
+      if (idea) return remove(idea);
+      texts = texts.filter(t => t !== text); drawn = ""; show(); saveBoard();
+      say("Deleted the " + text.kind + ".", "Undo", () => { texts.push(text); drawn = ""; show(); saveBoard(); });
+    }
+    else if (e.target.closest("button")) return;
+    else if (e.key === "Enter" && idea && !opened) { e.preventDefault(); open(true, idea.id); }
+    else if (e.key === "Enter" && text) { e.preventDefault(); write(board.querySelector(`[data-text="${text.id}"]`), text); }
+    else if (e.key === " " && idea) { e.preventDefault(); if (Sound.on) Sound.stop(); else (opened ? sheet : board.querySelector(".chosen")).querySelectorAll("button").forEach(b => b.textContent === "Hear it" && b.click()); }
+  });
+
+  // Notes on its card where an idea is in use; "bar" is null once it isn't there any more.
+  function note(id, bar) {
+    const idea = get(id), piece = title();
+    if (!idea || !piece) return;
+    idea.used = idea.used.filter(u => u.piece !== piece).concat(bar === null ? [] : [{ piece, bar }]);
+    drawn = ""; save(idea);
+  }
+
+  return { load, keep, keepSelection, open, get, note, say, all: () => list, about, hearing, engrave, get shown() { return !room.hidden; }, get loaded() { return loaded; } };
+})();

@@ -322,6 +322,17 @@ const Editor = (() => {
     return ok ? { left, count: ops.length, errors, change } : { problem: reason };
   }
 
+  // Puts notes into a track from one time to another, in place of what is there. One step to undo.
+  // Resolves to what went wrong, or "".
+  async function put(track, from, to, notes) {
+    const problem = await rest();
+    if (problem) return problem;
+    const after = tracks[track].filter(n => n[0] < from || n[0] >= to).map(n => n[0] < from && n[1] > from ? [n[0], from, ...n.slice(2)] : n).concat(notes);
+    if (diff(track, tracks[track], after).length > MOST) return `That is more than ${MOST} notes at once. Copy a shorter idea.`;
+    commit(track, after);
+    return "";
+  }
+
   function keepChanges() { changes.forEach(c => c.kept = true); settled(); draw(); }
 
   // Brings the last one into view.
@@ -679,6 +690,9 @@ const Editor = (() => {
   // Hairpins are drawn by measurement, so these always go together.
   function refresh() { if (stale) { measure(); drawHairpins(); drawNames(); } }
 
+  let overhead = [];
+  const above = () => view.over ? view.over.staves : 0;
+
   // Measures where everything was drawn, relative to the stage.
   function measure() {
     if (!stale) return;
@@ -688,7 +702,8 @@ const Editor = (() => {
     const origin = el("stage").getBoundingClientRect();
     const staves = [...el("paper").querySelectorAll(".abcjs-staff")].map(s => s.getBoundingClientRect())
       .filter(r => r.width > 0).sort((a, b) => a.top - b.top)
-      .map(r => ({ top: r.top - origin.top, bottom: r.bottom - origin.top, left: r.left - origin.left, right: r.right - origin.left, bars: [] }));
+      .map(r => ({ top: r.top - origin.top, bottom: r.bottom - origin.top, left: r.left - origin.left, right: r.right - origin.left, bars: [] }))
+      .filter((_, i) => i % (view.voices.length + above()) >= above());
     const inStage = r => ({ left: r.left - origin.left, right: r.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top });
     for (const m of view.map) {
       if (m.hidden) continue; // a rest left out because the other voice sounds
@@ -703,8 +718,17 @@ const Editor = (() => {
         low: svg.getBoundingClientRect().bottom - origin.top, high: svg.getBoundingClientRect().top - origin.top });
       if (m.notes.some(n => n.on === m.a)) signsOn(svg, m);
     }
+    // The notes of an idea over the score only help to say where its moments lie.
+    overhead = [];
+    for (const m of view.over ? view.over.map : []) {
+      const found = m.notes.length && view.visual.getElementFromChar(m.char), svg = found && found.abselem && found.abselem.elemset && found.abselem.elemset[0];
+      const head = svg && svg.querySelector && svg.querySelector(".abcjs-notehead");
+      if (!head || !staves[m.system * view.voices.length]) continue;
+      const r = head.getBoundingClientRect();
+      overhead.push({ ...m, left: r.left - origin.left, right: r.right - origin.left, staff: staves[m.system * view.voices.length] });
+    }
 
-    const drawn = view.voices.flatMap((v, voice) => v.data.slots.map((layer, k) => ({ voice, layer, first: !k }))); // as abcjs counts them
+    const drawn = [...Array(view.over ? view.over.lines : 0), ...view.voices.flatMap((v, voice) => v.data.slots.map((layer, k) => ({ voice, layer, first: !k })))]; // as abcjs counts them
 
     // Articulations and words are drawn inside the note they belong to.
     function signsOn(svg, m) {
@@ -1487,7 +1511,8 @@ const Editor = (() => {
     el("paper").querySelectorAll(".rolled").forEach(e => e.classList.remove("rolled"));
     if (!bars.length) return;
     const open = rollStaves(rolled.voice), first = rollStaff(rolled.voice, rolled.bar).first;
-    view.voices.flatMap((v, k) => v.data.slots.map(() => k)).forEach((k, voice) => {
+    view.voices.flatMap((v, k) => v.data.slots.map(() => k)).forEach((k, i) => {
+      const voice = i + (view.over ? view.over.lines : 0);
       if (!open.includes(k)) return;
       for (const b of bars) el("paper").querySelectorAll(`.abcjs-mm${b}.abcjs-v${voice}:is(.abcjs-note, .abcjs-rest, .abcjs-beam-elem, .abcjs-triplet)`).forEach(e => e.classList.add("rolled"));
       // Ties go too, and slurs that lie within the bars.
@@ -1637,6 +1662,8 @@ const Editor = (() => {
     playsel: icon('<path d="M4 3.500H2.500v13H4M16 3.500h1.500v13H16"/><path class="f" d="M7 5.500v9l7-4.500z"/>'),
     stop: icon('<path class="f" d="M5 5h10v10H5z"/>'),
     play: icon('<path class="f" d="M6 4.200v11.600l9.500-5.800z"/>'),
+    keep: icon('<path d="M10 17H4V3h12v6M7 7h6M7 10.500h3M14.500 11.500v6M11.500 14.500h6"/>'),
+    lay: icon('<path d="M3 13h14M3 16.500h14M10 2.500v7M7 6.800l3 3 3-3"/>'),
     instruments: icon('<path d="M2.500 5h10M2.500 10h7M2.500 15h7M15 9.500v7M11.500 13h7"/>'),
     help: icon('<circle cx="10" cy="10" r="7.200"/><path d="M8 8a2 2 0 113 1.700c-.700.450-1 .800-1 1.600M10 13.800v.100"/>')
   };
@@ -1664,7 +1691,7 @@ const Editor = (() => {
   // count: they are drawn mid-bar.
   function lineUp() {
     const out = [];
-    for (const e of layout) {
+    for (const e of [...layout, ...overhead]) {
       const s = out[e.system] || (out[e.system] = { spots: new Map(), top: Infinity, bottom: 0, first: Infinity, last: 0, staff: e.staff });
       s.top = Math.min(s.top, e.staff.top); s.bottom = Math.max(s.bottom, e.staff.bottom);
       s.first = Math.min(s.first, e.measure); s.last = Math.max(s.last, e.measure);
@@ -1763,6 +1790,7 @@ const Editor = (() => {
       button("redo", "Redo", "Shift+Cmd+Z", () => history(redo, undo), look));
     group("home", "Select", "", button("all", "Select all", "Cmd+A", selectAll, big), button("del", "Delete", "Delete", remove, big));
     group("home", "Score", "", button("instruments", "Instruments", "I", () => Instruments.open(), look));
+    group("home", "Ideas", "", button("keep", "Keep as idea", "", () => Ideas.keepSelection(), look), button("lay", "Lay an idea", "", () => Laid.choose(), look));
     group("home", "Output", "", button("print", "Print", "", printScore, look));
     group("home", "Help", "", button("help", "Shortcuts", "", () => el("help").togglePopover(), look));
 
@@ -2024,7 +2052,7 @@ const Editor = (() => {
   function keys(e) {
     // Delete means nothing to a menu or a checkbox, so there it still goes to the score.
     const erases = /^(Backspace|Delete)$/.test(e.key) && e.target.matches("select, [type=checkbox], [type=radio]");
-    if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName) && !erases || arranging || document.querySelector("dialog[open]")) return;
+    if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName) && !erases || arranging || document.querySelector("dialog[open], #ideas:not([hidden])")) return;
     const cmd = e.metaKey || e.ctrlKey, k = e.key;
     if (drag && drag.roll) { if (k === "Escape") { drag.canceled = true; draw(); } return e.preventDefault(); }
     if (drag && drag.note && drag.moved) { // Esc puts the note back; other keys wait
@@ -2102,5 +2130,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { put, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();
