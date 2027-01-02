@@ -183,6 +183,24 @@ const Laid = (() => {
     const x = list().find(x => x.id === id);
     if (x && (!old || old.at !== x.at)) Ideas.note(id, barOf(x.at) + 1);
   }
+  // The same without the pointer, for Claude. "what" may have at, shift, speed and part, and the rest stays as it is,
+  // or is as for a new one. Resolves to what went wrong, or "".
+  function arrange(id, what) {
+    const whole = Ideas.get(id), now = list().find(x => x.id === id);
+    const to = { at: now ? now.at : 0, speed: now ? now.speed : 1, part: now ? now.part : beginning(whole), ...what }, idea = partOf(whole, to.part);
+    if (to.shift === undefined) to.shift = now && to.at === now.at ? now.shift : fitting(idea, to.at);
+    const other = clashing(id, to.at, to.at + Math.round(idea.length / to.speed));
+    if (other) return `“${other.idea.name}” already lies there, and ideas can't overlap.`;
+    cancel(); change(id, to); draw();
+    return "";
+  }
+  // Puts all of them back as they were.
+  function restore(all) {
+    const ids = new Set([...Settings.ideas(), ...all].map(x => x.id)), before = new Map(Settings.ideas().map(x => [x.id, x.at]));
+    chosen = null; Settings.changeIdeas(all); render(); draw();
+    for (const id of ids) { const x = all.find(x => x.id === id); if (!x || before.get(id) !== x.at) Ideas.note(id, x ? barOf(x.at) + 1 : null); }
+  }
+
   function takeOff(x) {
     const was = Settings.ideas().find(o => o.id === x.id);
     Sound.stop(); chosen = null;
@@ -327,6 +345,7 @@ const Laid = (() => {
     const all = [...at.values()].filter(n => !notes.some(o => o[0] < n[0] && o[1] > n[0] && (which === "top" ? o[2] > n[2] : o[2] < n[2])));
     return all.map((n, k) => all[k + 1] ? [n[0], Math.min(n[1], all[k + 1][0]), ...n.slice(2)] : n);
   }
+  const written = (x, which) => line(notesOf(x), which).map(n => [n[0], n[1], n[2], "", n[4].filter(a => a === "slur" || a === "staccato" || a === "accent" || a === "tenuto"), -1, n[6], null, n[8], null]);
   function copyMenu() {
     const x = picked(), ticks = make("div", "choices"), rows = make("div", "rows");
     for (const [v, name] of [["all", "All notes"], ["top", "Top line"], ["low", "Bottom line"]]) { const b = button(name, "outlined", () => { voice = v; copyMenu(); }); b.setAttribute("aria-pressed", voice === v); ticks.append(b); }
@@ -334,7 +353,7 @@ const Laid = (() => {
       const there = tracks[i].filter(n => n[0] >= x.at && n[0] < x.to).length, b = make("button", "option", meta.tracks[i].name || "Track " + (i + 1), make("span", "soft", there ? `replaces ${there} note${there > 1 ? "s" : ""}` : "empty there"));
       b.onclick = async () => {
         pop.hidePopover(); Editor.message("");
-        const problem = await Editor.put(i, x.at, x.to, line(notesOf(x), voice).map(n => [n[0], n[1], n[2], "", n[4].filter(a => a === "slur" || a === "staccato" || a === "accent" || a === "tenuto"), -1, n[6], null, n[8], null]));
+        const problem = await Editor.put(i, x.at, x.to, written(x, voice));
         if (problem) return Editor.message(problem);
         Ideas.say(`Copied to ${meta.tracks[i].name || "track " + (i + 1)}.`, "Undo", () => Editor.undo());
       };
@@ -344,6 +363,12 @@ const Laid = (() => {
   }
 
   // ---- Directions for Claude ----
+
+  const inIdea = (x, t) => x.idea.start + Math.max(0, Math.min(x.idea.length, Math.round((t - x.at) * x.speed)));
+  // All of an idea's directions, when these are the ones for the bars that are shown.
+  const merged = (x, list) => list.concat(x.idea.whole.directions.filter(d => !x.idea.directions.includes(d))).sort((p, q) => p.from - q.from || q.to - p.to);
+  const direct = (id, all) => { const saved = Ideas.direct(id, all); draw(); return saved; };
+  const directionsOf = (x, list) => merged(x, list.map(d => ({ ...d, from: inIdea(x, d.from), to: inIdea(x, d.to) })));
 
   // Claude reads them with the idea (read_idea in claude.js). "was" is the one to change, or null for a new one.
   function directMenu(was) {
@@ -360,12 +385,11 @@ const Laid = (() => {
     from.onchange = () => { if (+to.value < +from.value) to.value = from.value; }; to.onchange = () => { if (+to.value < +from.value) from.value = to.value; };
     words.placeholder = all.length ? "Another direction" : "Strings alone, very soft"; words.value = was ? was.text : ""; words.maxLength = 500; words.ariaLabel = "Direction";
     words.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); put(); } else if (e.key === "Escape") { e.preventDefault(); pop.hidePopover(); } };
-    const set = list => { Ideas.direct(x.id, list.concat(x.idea.whole.directions.filter(d => !all.includes(d))).sort((p, q) => p.from - q.from || q.to - p.to)); // also those of bars that aren't shown
-      draw(); directMenu(null); };
+    const set = list => { direct(x.id, merged(x, list)); directMenu(null); };
     const put = () => {
       const text = words.value.trim().replace(/\s+/g, " ");
       if (!text) return words.focus();
-      const ms = view.measures, at = t => x.idea.start + Math.max(0, Math.min(x.idea.length, Math.round((t - x.at) * x.speed)));
+      const ms = view.measures, at = t => inIdea(x, t);
       // One that runs on past the bars that are shown still does.
       const d = { from: was && +from.value === near[0] ? was.from : at(ms[+from.value].start), to: was && +to.value === near[1] ? was.to : at(ms[+to.value].end), text };
       set(was ? all.map(o => o === was ? d : o) : [...all, d]);
@@ -401,5 +425,5 @@ const Laid = (() => {
 
   // Something about the ideas changed: a name, or one is gone.
   document.addEventListener("ideas", () => { telling = ""; if (meta && Settings.ideas().length) render(); });
-  return { part, key, dress, draw, place, lay, choose: () => pick(el("b-lay")), pick, cancel, list, notesOf, barsIn, get chosen() { return chosen; } };
+  return { arrange, restore, written, direct, directionsOf, part, key, dress, draw, place, lay, choose: () => pick(el("b-lay")), pick, cancel, list, notesOf, barsIn, get chosen() { return chosen; } };
 })();

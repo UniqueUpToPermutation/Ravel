@@ -136,7 +136,7 @@
   #desk { flex: 1; min-height: 0; overflow: hidden; overflow-anchor: none; }
   #table { box-sizing: content-box; width: max-content; min-width: 100%; min-height: 100%; padding: var(--aroundy, 0) var(--aroundx, 0); } /* room to pan past the paper */
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
-  .zooming :is(#lanes, #overlay, #trace, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
+  .zooming :is(#lanes, #overlay, #trace, #playhead, #names, .harmony, .staves, .swatch), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
 
   /* Keys and Roman numerals. Three colors say what a chord does in its key. */
   :root { --rest: light-dark(#cbe2fb, #1f3a57); --on-rest: light-dark(#1b4f86, #b5d8fb); --away: light-dark(#c6e9d3, #1b4231); --on-away: light-dark(#1c6a45, #a5e0bf);
@@ -183,10 +183,12 @@
   .staves { position: absolute; left: 0; top: 0; overflow: visible; fill: #16181d; --odd: #d9480f; --open: #c81e3a; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .staves .lines { stroke: #16181d; fill: none; }
   .staves .head { cursor: pointer; } .staves .touch { fill: transparent; }
-  .staves .plain { fill: #9aa1ad; } .staves .odd { fill: var(--odd); } .staves .open { fill: var(--open); }
+  .staves .plain { opacity: .4; }
   .staves .clash { fill: none; stroke: var(--odd); }
-  .staves ellipse { fill: none; stroke: var(--open); }
-  .staves .chosen { fill: #2557d6; }
+  .staves ellipse.odd { fill: #ffe3cc; stroke: var(--odd); } .staves ellipse.open { fill: #ffdfe3; stroke: var(--open); }
+  .staves .chosen .touch { fill: #2557d640; stroke: #2557d6; }
+  .swatch { position: absolute; border-radius: 2px; pointer-events: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .chip { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; } #harmonytracks .chip { margin: 0; }
   .staves .arrows { pointer-events: none; fill: none; } .staves .shaft { stroke: var(--odd); } .staves .tip { fill: var(--odd); } .staves .halo { stroke: #fff; }
   #staves .label { position: absolute; transform: translateY(-50%); padding: 1px 8px 1px 0; border-radius: 4px; background: #ffffffe6; color: #16181d; font: 14px/1.3 var(--serif); pointer-events: none; }
   #staves .playing { position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: #c2410c; opacity: .45; pointer-events: none; }
@@ -250,7 +252,7 @@
   #views { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 8px; background: light-dark(#cfd5dd, #0d0e10); }
   #views button { height: 24px; padding: 0 12px; border-radius: 6px; font-weight: 500; color: light-dark(#4d5563, #a9b0bc); background: none; } #views button[aria-pressed=true] { background: var(--bar); color: var(--accent); }
   .tabs { min-height: 40px; } #views { margin-right: 12px; }
-  body.board :is(#room, .ribbon, [role=tablist], #name, #b-ask, #claude) { display: none !important; } body.board #status { margin-left: auto; }
+  body.board :is(#room, .ribbon, [role=tablist], #name, #b-ask) { display: none !important; } body.board #claude { margin-left: auto; }
   #ideas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   #boardtools { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--line); } #boardtools .gap { flex: 1; }
   #ideas input { height: 32px; min-width: 0; padding: 0 11px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; } #findidea { width: 200px; }
@@ -446,6 +448,7 @@
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
 <script src="writing.js"></script>
+<script src="conducting.js"></script>
 <script src="claude.js"></script>
 <script src="chat.js"></script>
 <script>
@@ -533,6 +536,7 @@ function render() {
     title: panorama ? "" : scoreTitle() });
   view.ids = ids;
   Editor.keepSpread();
+  if (Ideas.shown) { lastAbc = ""; view.visual = visual; return; } // drawn once the score is back in sight
   $("empty").hidden = $("silent").hidden = true;
   const main = document.querySelector("main"), harmony = $("harmonybar").checked;
   const stay = keepSight(panorama !== main.classList.contains("panorama"));

@@ -1,0 +1,15 @@
+Violin treble 0, Double Bass bass 1, Line treble 0
+yes shown on the middle line
+middle line: 0/38
+yes drawn where it was shown
+typed c: 0/38 960/36
+yes one step lower
+yes dragged three steps up
+dragged: 0/43 960/36
+yes drawn there
+piano roll: 0/38 960/36 2880/42
+yes its bars stand on the notes
+yes tenor clef
+grand staff: treble , bass 38,36,42
+upper staff: 0/38 960/36 2880/42 7680/52
+yes on the upper staff

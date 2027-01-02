@@ -110,7 +110,17 @@ const Claude = (() => {
 
   // ---- The tools ----
 
+  // For what is done already and can be put back by "backs", as in Editor.proposeDone.
+  function done(title, backs) {
+    Editor.proposeDone(title, backs); changedElsewhere(title);
+    return "Done. The user can keep or undo it.";
+  }
+
+  const more = Conducting({ Problem, piece, old, number, range, listed, plural, trackAt, nameOf, barsOf, barAt, bigEnough, split, bar, told, done, LONG, Q, harmony: args => TOOLS.read_harmony(args) });
+
   const TOOLS = {
+    ...more.tools,
+
     async look_at_piece() {
       const p = await piece(), { bars, key } = p; met = true;
       const out = [`Title: ${scoreTitle()}`, `Tempo: ${number(meta.bpm)} at the start`];
@@ -168,7 +178,8 @@ const Claude = (() => {
     },
 
     async play({ action = "play", bar, quarter = 1, idea }) {
-      if (idea !== undefined) throw new Problem("Ideas can't be played this way yet.");
+      if (idea !== undefined) return `Playing the idea "${(await more.hearIdea(idea)).name}" in Ravel, by itself.`;
+      if (action === "stop" && Sound.on) { Sound.stop(); if (!(pos && pos.playing)) return "Stopped."; }
       await piece();
       const k = bar === undefined ? null : bar - 1;
       if (k !== null && (!Number.isInteger(k) || k < 0 || k > 1998)) throw new Problem("bar must be a whole number from 1.");
@@ -218,10 +229,11 @@ const Claude = (() => {
       return `Kept: ${list.join("; ")}. They are no longer marked, and Undo in the Home tab still takes them back.`;
     },
 
-    // Only ideas that lie over the score. The rest of the board is none of Claude's business, by the user's choice.
+    // Ideas that lie over the score, or with "idea" one from the board. Recordings stay with the user.
     async read_idea(args = {}) {
+      if (args.idea !== undefined) return more.readBoard(args);
       const list = Laid.list(), { key } = await piece(), signature = view ? view.key : key;
-      if (!list.length) throw new Problem("No idea lies over the score. The user can lay one there with Lay an idea in Ravel's Home tab.");
+      if (!list.length) throw new Problem("No idea lies over the score. lay_idea puts one there, and look_at_ideas lists them.");
       const first = (args.from_bar || 1) - 1, last = (args.to_bar || Infinity) - 1;
       let size = 0;
       const out = ["These are the user's own sketches. They lie over the score but aren't part of it: no instrument plays them."];
@@ -411,6 +423,8 @@ const Claude = (() => {
   }
 
   let stale = false; // whether Claude reached this page through another version of Ravel, which knows other tools
+  // What these do can only be seen in the score.
+  const ONSCORE = new Set(["write_music", "mark_music", "add_instruments", "remove_instruments", "rename_instrument", "change_settings", "correct_harmony", "copy_idea", "direct_idea"]);
   async function answer({ id, tool, args, current = true }) {
     stale = !current;
     if (!on) return Transport.answer(id, false, "The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window.");
@@ -418,6 +432,7 @@ const Claude = (() => {
     clearTimeout(calm); calm = setTimeout(() => button.classList.remove("reading"), 1200);
     try {
       if (!Object.hasOwn(TOOLS, tool)) throw new Problem("This version of Ravel can't do that. Ask the user to update Ravel.");
+      if (ONSCORE.has(tool) && Object.keys(args || {}).length && Ideas.shown) Ideas.open(false);
       const text = await TOOLS[tool](args || {});
       // The user may have switched it off in the meantime.
       on ? Transport.answer(id, true, text) : Transport.answer(id, false, "The user turned the Claude switch off.");

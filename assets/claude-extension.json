@@ -4,7 +4,7 @@
   "display_name": "Ravel",
   "version": "VERSION",
   "description": "Lets Claude read and change the score that is open in Ravel.",
-  "long_description": "Ask Claude about the piece you have open in Ravel, or have it write and change music there. You can play each change, keep it or undo it. Ravel must be open, with its Claude switch on. What Claude reads becomes part of your conversation.",
+  "long_description": "Ask Claude about the piece you have open in Ravel, or have it write music, add instruments, change settings and work with your ideas. You can play each change, keep it or undo it. Ravel must be open, with its Claude switch on. What Claude reads becomes part of your conversation.",
   "author": { "name": "The Ravel project", "url": "https://github.com/UniqueUpToPermutation/Ravel" },
   "icon": "icon.png",
   "server": {
@@ -16,7 +16,7 @@
     { "name": "look_at_piece", "description": "Title, tracks, meter, key, length and what you selected" },
     { "name": "read_music", "description": "The notes and markings in some bars" },
     { "name": "read_harmony", "description": "Keys, chords and Roman numerals in some bars" },
-    { "name": "read_idea", "description": "The idea you laid over the score, and your directions" },
+    { "name": "read_idea", "description": "An idea from the board or over the score, with your directions" },
     { "name": "write_music", "description": "Writes or changes the notes in some bars" },
     { "name": "mark_music", "description": "Adds dynamics, hairpins and articulations" },
     { "name": "take_back", "description": "Undoes Claude's latest change" },
@@ -27,7 +27,19 @@
     { "name": "play", "description": "Plays, stops or moves the playhead" },
     { "name": "show_music", "description": "Shows and selects some bars" },
     { "name": "undo", "description": "Undoes or redoes steps" },
-    { "name": "keep_changes", "description": "Accepts Claude's changes" }
+    { "name": "keep_changes", "description": "Accepts Claude's changes" },
+    { "name": "change_settings", "description": "Key, clefs, staves, layout and what is shown" },
+    { "name": "correct_harmony", "description": "Corrects chords and keys in the harmony bar" },
+    { "name": "look_at_ideas", "description": "Your ideas, headings and notes on the board" },
+    { "name": "keep_idea", "description": "Keeps some bars as an idea" },
+    { "name": "change_idea", "description": "Renames or deletes an idea" },
+    { "name": "lay_idea", "description": "Lays an idea over the score, moves it or takes it off" },
+    { "name": "direct_idea", "description": "Writes directions for an idea" },
+    { "name": "copy_idea", "description": "Copies an idea to an instrument" },
+    { "name": "arrange_board", "description": "Headings, notes and places on the board" },
+    { "name": "show_ideas", "description": "Opens the board of ideas" },
+    { "name": "print_score", "description": "Opens the print window" },
+    { "name": "refresh", "description": "Gets the score from Instrument X again" }
   ],
   "compatibility": { "platforms": ["PLATFORM"] }
 }

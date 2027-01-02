@@ -1,5 +1,5 @@
 error: The Claude switch in Ravel is off. Ask the user to turn it on, at the top right of Ravel's window.
-error: No idea lies over the score. The user can lay one there with Lay an idea in Ravel's Home tab.
+error: No idea lies over the score. lay_idea puts one there, and look_at_ideas lists them.
 yes an idea without directions can be read
 yes the menu opens for the whole idea
 yes they show over their bars
