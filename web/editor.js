@@ -1003,7 +1003,7 @@ const Editor = (() => {
   // Scrolls just enough to bring something into view, in either layout.
   function reveal(node) {
     const r = node.getBoundingClientRect(), page = el("desk");
-    if (r.bottom > innerHeight - 20 || r.top < el("top").offsetHeight + 8) page.scrollTop += r.top - innerHeight / 2;
+    if (r.bottom > innerHeight - 20 || r.top < page.getBoundingClientRect().top + 8) page.scrollTop += r.top - innerHeight / 2;
     if (r.left < 30 || r.right > innerWidth - 60) page.scrollLeft += r.left - innerWidth * 0.3;
   }
 
@@ -1287,5 +1287,8 @@ const Editor = (() => {
   }
 
   build();
-  return { get on() { return S.on; }, keyName, draw, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, opened, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
+  // For each line of music: its times, its edges and where its moments lie.
+  const lines = () => { refresh(); return timeline; };
+
+  return { get on() { return S.on; }, keyName, draw, lines, linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, opened, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
 })();

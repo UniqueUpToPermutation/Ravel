@@ -38,6 +38,11 @@ written on two staves, the higher pair on top.
 
 ![Four horn voices on a treble and a bass staff](docs/horns.png)
 
+### See the harmony
+
+Tick **Harmony** in the View tab for a bar of Roman numerals over the score, colored by what each chord
+does in its key. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to choose another reading.
+
 ### Play from any bar
 
 Right-click a bar and choose **Play from here**. The playhead glides along with Instrument X.

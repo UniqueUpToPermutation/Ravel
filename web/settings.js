@@ -3,7 +3,8 @@
 // keeps it wherever that host can; here it arrives with "meta" and leaves as a
 // "settings" edit. Only settings belong in it, never notes.
 //
-//   piece  { v: 1, id, key: sharps or -flats, shortest: 8 | 16 | 32, triplets, combine, show: { dynamics, lyrics } }
+//   piece  { v: 1, id, key: sharps or -flats, shortest: 8 | 16 | 32, triplets, combine, show: { dynamics, lyrics, harmony },
+//            readings: [{ from, to, ... }] the chords and keys the user chose; see harmony.js }
 //   track  { id, staves: ["treble"] or ["treble", "bass"] }
 //
 // A missing field means "decide for me". Fields this version doesn't know are kept.
@@ -19,7 +20,8 @@ const Settings = (() => {
     triplets: { usual: true, get: d => d.triplets, put: (d, v) => d.triplets = v },
     dynamics: shown("dynamics"),
     combine: { usual: true, get: d => d.combine, put: (d, v) => d.combine = v },
-    lyrics: { ...shown("lyrics"), usual: false }
+    lyrics: { ...shown("lyrics"), usual: false },
+    harmonybar: { ...shown("harmony"), usual: false }
   };
 
   let host = null;                                  // the last "meta"
@@ -45,6 +47,17 @@ const Settings = (() => {
   // The clef of a staff that these tracks share.
   const clefOf = list => list.map(clef).find(c => c !== "auto") || "auto";
 
+  // Chords and keys the user chose. Anything that isn't one is left out.
+  const time = r => r && Number.isFinite(r.from) && Number.isFinite(r.to) && r.from < r.to, pitch = p => Number.isInteger(p) && p >= 0 && p < 12;
+  const savedReadings = () => (Array.isArray(piece().readings) ? piece().readings : []).filter(r => time(r)
+    && (r.none === true || pitch(r.tonic) && /^(major|minor)$/.test(r.mode) || pitch(r.root) && Object.hasOwn(Harmony.QUALITIES, r.quality)));
+  const readings = () => mine.readings || savedReadings();
+  function changeReadings(list) {
+    if (!host) return;
+    mine.readings = list;
+    save();
+  }
+
   const field = id => typeof PIECE[id].usual === "boolean" ? "checked" : "value";
   // Makes the controls say what is in force.
   function show() {
@@ -57,6 +70,9 @@ const Settings = (() => {
     e.title = on.length && host ? "For " + on.map(i => host.tracks[i].name || "Track " + (i + 1)).join(", ") : "Click a bar to choose whose clef to change";
   }
 
+  // The host may keep fields in another order.
+  const sorted = list => JSON.stringify(list.map(r => Object.entries(r).sort()));
+
   function receive(meta) {
     const before = host ? host.tracks.map((t, i) => clef(i)) : [], names = m => m.tracks.map(t => t.name).join("\n");
     if (host && host.file !== meta.file) { mine = { piece: {}, clefs: {}, ids: {} }; waiting = false; }
@@ -64,6 +80,7 @@ const Settings = (() => {
     host = meta;
     for (const id in mine.piece) if (mine.piece[id] === saved(id)) delete mine.piece[id];
     for (const i in mine.clefs) if (mine.clefs[i] === savedClef(i)) delete mine.clefs[i];
+    if (mine.readings && sorted(mine.readings) === sorted(savedReadings())) delete mine.readings;
     const changed = meta.tracks.map((t, i) => i).filter(i => before[i] !== undefined && before[i] !== clef(i));
     if (changed.length) Editor.reclef(changed);
     show();
@@ -95,6 +112,7 @@ const Settings = (() => {
     if (why) return Editor.message(why);
     const doc = { ...piece(), v: VERSION, id: idFor("piece", piece().id) };
     for (const id in mine.piece) PIECE[id].put(doc, mine.piece[id]);
+    if (mine.readings) { if (mine.readings.length) doc.readings = mine.readings; else delete doc.readings; }
     const seen = new Set(), tracks = [];
     host.tracks.forEach((t, i) => {
       // Duplicating a track copies its id with it, so the copy gets a new one.
@@ -112,5 +130,5 @@ const Settings = (() => {
   // Editing was allowed after all.
   function retry() { if (waiting && host && !Editor.blocked()) save(); }
 
-  return { receive, show, change, changeClef, clef, clefOf, retry, piece: Object.keys(PIECE), field };
+  return { receive, show, change, changeClef, clef, clefOf, readings, changeReadings, retry, piece: Object.keys(PIECE), field };
 })();

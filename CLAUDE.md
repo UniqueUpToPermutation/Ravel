@@ -39,7 +39,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - `clipboard.rs` saves the clipboard, lends it, and restores it unless the user copied
   something meanwhile. It refuses to send if it can't save the contents.
 - `web/`: `transport.js` (IPC), `settings.js` (what a piece remembers), `score.js` (notes to ABC notation, pure, also loads in
-  Node), `editor.js` (selection, input, undo), `index.html` (ribbon, layout, playhead,
+  Node), `harmony.js` (keys and chords, pure, also loads in Node), `editor.js` (selection, input, undo),
+  `numerals.js` (the harmony bar), `index.html` (ribbon, layout, playhead,
   navigation).
   There is no web server; files are compiled in, so rebuild after changing them.
 
@@ -75,6 +76,16 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Another project: `leaves` in `index.html` notices that one was opened or tracks went away, and
   `Editor.opened` drops the selection and undo. The page keeps `tracks`, as the panel sends only
   what changed. `showEmpty` is the page without notes.
+- Harmony: `Harmony.analyze` finds keys and chords together, as the best path through (key, chord)
+  over the beats, from every pitched track whatever is shown. Then `settle` puts visits to another key
+  back into the one around them unless they last three bars and have a cadence. `steps` is the same a
+  little at a time. The format of the result is at the top of `harmony.js`; anything that needs chords uses
+  that result (`Numerals.found` in the page). `tests/harmony.js` checks it. `COST` was tuned on eight Bach
+  chorales with published analyses; on nine others about 90% of roots and 67% of keys agreed.
+- Harmony bar: `numerals.js` draws it in `#harmony`, pinned under the ribbon, or in pages as a strip over
+  each line, for which `makeRoom` moves the lines apart in the finished SVG. Colors are by role: blue
+  tonic, green subdominant, purple dominant; orange and red are kept for dissonances. What the user
+  corrects is `readings` in the piece's settings, with a checksum that shows when the notes changed.
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.

@@ -1,0 +1,233 @@
+// The harmony bar: keys and Roman numerals over the score, from what Harmony finds.
+// In panorama it stays under the ribbon; in pages each line of music has a strip of its own.
+const Numerals = (() => {
+  const PITCHES = ["C", "D", "E", "F", "G", "A", "B"], SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const QUALITY = { major: ["", "major"], minor: ["m", "minor"], diminished: ["°", "diminished"], augmented: ["+", "augmented"], dominant7: ["7", "seventh"],
+    major7: ["maj7", "major seventh"], minor7: ["m7", "minor seventh"], "half-diminished7": ["ø7", "half-diminished seventh"],
+    diminished7: ["°7", "diminished seventh"], dominant9: ["9", "ninth"] };
+  const SIGN = { "-2": "𝄫", "-1": "♭", 0: "", 1: "♯", 2: "𝄪" };
+  const bar = document.getElementById("harmony"), stage = document.getElementById("stage"), menu = document.getElementById("reading");
+  let found = null, was = "", job = 0, chosen = null;
+
+  const on = () => document.getElementById("harmonybar").checked;
+  const pitchName = (pc, sharps) => { const s = Score.spell(60 + pc, sharps); return s.letter + SIGN[s.alter]; };
+  const keyName = k => pitchName(k.tonic, k.sharps) + " " + k.mode;
+  const chordName = (c, k) => pitchName(c.root, k.sharps) + QUALITY[c.quality][0] + (c.inversion ? "/" + pitchName(c.bass, k.sharps) : "");
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+  // A numeral with its figures raised, one above the other when there are two.
+  function write(into, n, small) {
+    into.append(n.base);
+    if (n.figure && !small) {
+      const f = make("span", "figure" + (/^\d\d$/.test(n.figure) ? " two" : ""));
+      if (/^\d\d$/.test(n.figure)) f.append(make("i", "", n.figure[0]), make("i", "", n.figure[1])); else f.textContent = n.figure === "M7" ? "maj7" : n.figure;
+      into.append(f);
+    }
+    if (n.of) into.append("/" + n.of);
+    return into;
+  }
+
+  // Looks at the notes again if anything changed, a little at a time so that
+  // editing stays quick. What was found before stays until then.
+  function update() {
+    if (!on() || !view) { job++; was = ""; if (!view) found = null; return draw(); }
+    const all = meta.tracks.map((t, i) => ({ name: t.name, notes: tracks[i] || [] }));
+    const options = { tracks: all, meters: meta.meters, grid: +$("grid").value, triplets: $("triplets").checked,
+      key: $("key").value !== "auto" ? +$("key").value : null, readings: Settings.readings() };
+    const now = JSON.stringify([meta.file, options.meters, options.grid, options.triplets, options.key, options.readings, all.map(t => [t.name, Harmony.sum([t], 0, Infinity), t.notes.length])]);
+    if (now !== was) {
+      was = now;
+      const mine = ++job, work = Harmony.steps(options);
+      const go = () => {
+        if (mine !== job) return;
+        const until = performance.now() + 12;
+        do {
+          const r = work.next();
+          if (r.done) { found = r.value; job++; return draw(); }
+        } while (performance.now() < until);
+        setTimeout(go);
+      };
+      go();
+    }
+    draw();
+  }
+
+  // Another project: nothing found in the last one applies to it.
+  function opened() { job++; found = null; was = ""; close(); draw(); }
+
+  // For pages: moves the lines of music apart, so that each has a strip above its highest note.
+  const ROOM = 64;
+  let tops = [];
+  function makeRoom(svg) {
+    const lines = [...svg.querySelectorAll(".abcjs-staff-wrapper")], boxes = lines.map(g => g.getBBox());
+    lines.forEach((g, i) => g.setAttribute("transform", `translate(0 ${(i + 1) * ROOM})`));
+    tops = boxes.map((b, i) => b.y + i * ROOM);
+    const [x, y, w, h] = svg.getAttribute("viewBox").split(" ").map(Number), taller = h + lines.length * ROOM;
+    svg.setAttribute("viewBox", [x, y, w, taller].join(" "));
+    svg.parentNode.style.paddingBottom = taller / w * 100 + "%"; // abcjs keeps the shape of the page this way
+  }
+
+  const shown = () => on() && view && found && found.chords.length;
+
+  function draw() {
+    stage.querySelectorAll(".harmony").forEach(e => e.remove());
+    const pinned = view && $("panorama").checked && !printing;
+    bar.replaceChildren();
+    if (!shown()) return;
+    const ratio = pinned ? 1 : stage.clientWidth / (document.querySelector("#paper svg").viewBox.baseVal.width || stage.clientWidth), size = Math.min(1, ratio);
+    for (const [n, line] of Editor.lines().entries()) {
+      const strip = make("div", "harmony"), at = t => xOf(line, t), ends = t => t < line.to ? at(t) : line.staff.right + 4;
+      const edge = 7 * size;
+      const put = (e, from, to) => {
+        const left = at(Math.max(from, line.from)) - edge, width = ends(Math.min(to, line.to)) - edge - left - 3;
+        e.style.left = left + "px"; e.style.width = Math.max(2, width) + "px";
+        strip.append(e);
+        return width;
+      };
+      for (const k of found.keys) if (k.to > line.from && k.from < line.to) {
+        const e = make("div", "key" + (k.from < line.from ? " goes-on" : ""));
+        e.append(make("span", "", keyName(k)));
+        put(e, k.from, k.to);
+      }
+      found.chords.forEach((c, i) => { if (c.to > line.from && c.from < line.to && !c.silent) block(c, i, put); });
+      if (pinned) { bar.append(strip); break; } // panorama is a single line
+      strip.style.top = (tops[n] + 4) * ratio + "px";
+      strip.style.setProperty("--size", size);
+      stage.append(strip);
+    }
+    fitText([...document.querySelectorAll(".harmony .chord")]);
+    follow(); mark();
+  }
+
+  function block(c, i, put) {
+    const key = found.keys[c.key], e = make("button", "chord " + (c.root === null ? "unclear" : c.sure < 0.5 ? "unsure " + c.family : c.family));
+    e.type = "button"; e.tabIndex = -1; e.dataset.i = i;
+    if (c.chromatic) e.classList.add("outside");
+    if (c.chosen) e.classList.add("chosen");
+    if (c.stale) e.classList.add("stale");
+    e.title = (c.root === null ? "No clear chord" : chordName(c, key) + " in " + keyName(key)) + (c.stale ? ". The notes changed since you chose this." : c.chosen ? ". Chosen by you." : c.sure < 0.5 ? ". Ravel isn’t sure." : "");
+    e.setAttribute("aria-label", placeOf(c) + ": " + e.title);
+    e.onclick = () => { e.blur(); open(c, e); };
+    put(e, c.from, c.to);
+  }
+
+  // Writes as much as there is room for: everything, no figures, or nothing. The color
+  // stays, and pointing at a block tells the rest.
+  function fitText(list) {
+    for (const [size, brief] of [[1], [0.75], [1, true], [0.75, true]]) {
+      for (const e of list) {
+        const c = found.chords[e.dataset.i], more = c.stale ? " !" : c.sure < 0.5 && c.root !== null ? " ?" : "", text = make("span", "numeral");
+        if (c.root === null || more && brief) text.append(more.trim() || "?"); else write(text, c.numeral, brief).append(more);
+        text.style.fontSize = size + "em";
+        e.replaceChildren(text);
+      }
+      list = list.filter(e => e.firstChild.offsetWidth > e.clientWidth - 2); // all at once: changes make measuring slow
+    }
+    list.forEach(e => e.replaceChildren());
+  }
+
+  function xOf(line, t) {
+    const p = line.line;
+    let lo = 0, hi = p.length - 1;
+    while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (p[mid][0] <= t) lo = mid; else hi = mid; }
+    const [a, x] = p[lo], [b, y] = p[hi];
+    return x + (y - x) * Math.max(0, Math.min(1, (t - a) / (b - a || 1)));
+  }
+
+  // Moves the pinned bar along with the paper, and keeps the key in sight.
+  function follow() {
+    const strip = bar.firstChild;
+    if (!strip) return;
+    const x = stage.getBoundingClientRect().left;
+    strip.style.transform = `translateX(${x}px)`;
+    for (const e of strip.querySelectorAll(".key")) {
+      const left = parseFloat(e.style.left), room = parseFloat(e.style.width) - e.firstChild.offsetWidth - 8;
+      e.firstChild.style.transform = `translateX(${Math.max(0, Math.min(room, -x - left + 4))}px)`;
+    }
+  }
+
+  // Shows which chord is sounding.
+  let sounding = -1;
+  function play(t) {
+    const i = t === null || !shown() ? -1 : found.chords.findIndex(c => t < c.to);
+    if (i !== sounding) { sounding = i; mark(); }
+  }
+  const mark = () => document.querySelectorAll(".harmony .chord").forEach(e => e.classList.toggle("now", +e.dataset.i === sounding));
+
+  // "Bar 3, beat 2" or "Bars 3 to 4".
+  function placeOf(c) {
+    const at = t => view.measures.findIndex(m => t < m.end), a = at(c.from), b = at(c.to - 1) < 0 ? view.measures.length - 1 : at(c.to - 1);
+    if (a < 0) return "";
+    if (a !== b) return `Bars ${a + 1} to ${b + 1}`;
+    const m = view.measures[a], beat = t => Math.floor((t - m.start) / m.beat) + 1, x = beat(c.from), y = beat(c.to - 1);
+    return `Bar ${a + 1}` + (c.from === m.start && c.to >= m.end ? "" : x === y ? `, beat ${x}` : `, beats ${x} to ${y}`);
+  }
+
+  // The menu for one chord: other readings, any chord, and the key.
+  function open(c, e) {
+    const key = found.keys[c.key], readings = Settings.readings();
+    chosen = c;
+    menu.replaceChildren(make("h3", "", placeOf(c)), make("p", "", c.stale ? "The notes here changed since you chose this chord." : c.chosen ? "You chose this reading."
+      : c.root === null ? "No chord explains these notes well." : c.sure < 0.5 ? "Ravel isn’t sure about this one." : "Choose another reading if you hear it differently."));
+    const pick = (label, hint, is, run) => {
+      const b = make("button", "option"); b.type = "button"; b.setAttribute("aria-pressed", is);
+      b.append(label, make("span", "hint", hint)); b.onclick = () => { close(); run(); };
+      menu.append(b); return b;
+    };
+    const say = x => pitchName(x.root, key.sharps) + " " + QUALITY[x.quality][1];
+    const list = (c.root === null ? [] : [{ root: c.root, quality: c.quality, inversion: c.inversion }]).concat(c.others);
+    for (const x of list) pick(write(make("span", "numeral"), Harmony.numeral(key, x, x.inversion || 0).numeral), say(x), x.root === c.root, () => choose({ root: x.root, quality: x.quality }));
+    pick("No clear chord", "", c.root === null, () => choose({ none: true }));
+
+    const roots = make("select"), kinds = make("select"), row = make("div", "row"), use = make("button", "outlined", "Use");
+    for (let i = 0; i < 12; i++) roots.add(new Option(pitchName((key.tonic + i) % 12, key.sharps), (key.tonic + i) % 12));
+    for (const q in QUALITY) kinds.add(new Option(QUALITY[q][1], q));
+    roots.value = c.root ?? key.tonic; kinds.value = c.quality || "major";
+    roots.setAttribute("aria-label", "Root of the chord"); kinds.setAttribute("aria-label", "Kind of chord");
+    use.type = "button"; use.onclick = () => { close(); choose({ root: +roots.value, quality: kinds.value }); };
+    row.append(roots, kinds, use); menu.append(row);
+
+    const keys = make("select"), label = make("label", "row", "Key of this section");
+    keys.add(new Option("Auto", "auto"));
+    for (const mode of ["major", "minor"]) for (let t = 0; t < 12; t++) keys.add(new Option(usual(t, mode) + " " + mode, t + " " + mode));
+    keys.value = key.chosen ? key.tonic + " " + key.mode : "auto";
+    if (!key.chosen) keys.options[0].text = `Auto (${keyName(key)})`;
+    keys.onchange = () => { close(); chooseKey(key, keys.value); };
+    label.append(keys); menu.append(label);
+
+    if (c.chosen) pick("Let Ravel decide again", "", false, () => keep(readings.filter(r => r.mode || r.to <= c.from || r.from >= c.to)));
+    document.querySelectorAll(".harmony .picked").forEach(x => x.classList.remove("picked"));
+    e.classList.add("picked");
+    menu.showPopover();
+    const r = e.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = (r.bottom + 8 + menu.offsetHeight < innerHeight ? r.bottom + 8 : Math.max(8, r.top - menu.offsetHeight - 8)) + "px";
+    menu.querySelector(".option").focus({ preventScroll: true });
+  }
+  const close = () => { if (menu.matches(":popover-open")) menu.hidePopover(); };
+  menu.addEventListener("toggle", e => { if (e.newState === "closed") document.querySelectorAll(".harmony .picked").forEach(x => x.classList.remove("picked")); });
+  menu.addEventListener("keydown", e => {
+    e.stopPropagation(); // not an editing shortcut
+    const all = [...menu.querySelectorAll(".option")], i = all.indexOf(document.activeElement);
+    if (i >= 0 && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus(); }
+  });
+
+  // The key's usual name: as few sharps or flats as possible.
+  const usual = (tonic, mode) => { const n = ((tonic + (mode === "minor" ? 3 : 0)) * 7 + 5) % 12 - 5; return pitchName(tonic, n); };
+
+  // A new choice takes the place of older ones in the same stretch.
+  const keep = list => { Settings.changeReadings(list.sort((a, b) => a.from - b.from)); update(); };
+  function choose(what) {
+    const { from, to } = chosen, all = meta.tracks.map((t, i) => ({ name: t.name, notes: tracks[i] || [] }));
+    keep(cut(r => !r.mode, from, to).concat({ from, to, ...what, sum: Harmony.sum(all, from, to) }));
+  }
+  function chooseKey({ from, to }, value) {
+    const [tonic, mode] = value.split(" ");
+    keep(cut(r => r.mode, from, to).concat(value === "auto" ? [] : { from, to, tonic: +tonic, mode }));
+  }
+  // The readings there are, without that kind of one between two times.
+  const cut = (kind, from, to) => Settings.readings().flatMap(r => !kind(r) || r.to <= from || r.from >= to ? [r]
+    : r.mode ? [{ ...r, to: from }, { ...r, from: to }].filter(x => x.from < x.to) : []);
+
+  return { update, draw, makeRoom, opened, follow, play, close, get found() { return found; } };
+})();
