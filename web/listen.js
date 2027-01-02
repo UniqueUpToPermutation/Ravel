@@ -217,12 +217,16 @@ const Listen = (() => {
   // A free take without beats, or a very long one, waits beside the score instead. False if nothing is left on the beat.
   function check(r, list, { sound = null, rate = 0 } = {}) {
     if (r.spot && (!meta || !meta.tracks[r.spot.i] || r.spot.name !== (meta.tracks[r.spot.i].name || "Track " + (r.spot.i + 1)))) r.spot = null; // another project was opened
+    if (r.free && r.spot && !(r.beats && r.beats.ticks)) {
+      const learned = learnBeats({ ...r, notes: list }, { from: r.spot.t, spot: r.spot });
+      if (learned) r = { ...r, beats: learned.beats, perSecond: learned.perSecond, bpm: learned.bpm };
+    }
     const loose = r.free && !(r.beats && r.beats.ticks), written = loose ? { notes: [], late: 0, octaves: 0 } : Rhythm.write(list, options(r, list));
     if (!(loose ? list : written.notes).length) return false;
     const laid = !loose && r.spot && written.notes.length <= LAID;
     now = null; mode = laid ? "checking" : "waiting"; Editor.room = 0; trace();
     // The notes keep their seconds, and the sound its rate, for as long as the take is there.
-    take = { spot: r.spot, source: r.source || "voice", free: !!r.free, beats: loose ? null : r.beats && r.beats.ticks ? r.beats : null, raw: laid || loose ? null : written.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, null, null]), notes: list, sound, rate, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves,
+    take = { spot: r.spot, source: r.source || "voice", free: !!r.free, bpm: r.bpm || null, beats: loose ? null : r.beats && r.beats.ticks ? r.beats : null, raw: laid || loose ? null : written.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, null, null]), notes: list, sound, rate, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves,
       doubts: new Map(written.notes.filter(n => n.other !== null).map(n => [n.on + "|" + n.pitch, n])) };
     if (!laid) { if (Editor.drafting) Editor.endDraft(false); render(); show(); return true; }
     Editor.layDraft(take.spot, written.notes);
@@ -266,14 +270,17 @@ const Listen = (() => {
       const what = words("what", ""), strong = document.createElement("b");
       strong.textContent = "Your take";
       what.append(strong, list.length ? ` in ${take.spot.name}, ${from === to ? "bar " + from : `bars ${from} to ${to}`}` : " has no notes left",
-        words("soft", list.length ? ` · ${check ? many(check, "note") + " to check" : many(list.length, "note")}` : ""), words("soft", list.length && take.octaves ? ` · ${Math.abs(take.octaves) === 1 ? "an octave" : Math.abs(take.octaves) + " octaves"} ${take.octaves > 0 ? "above" : "below"} your voice` : ""));
+        words("soft", list.length && (check || !take.bpm) ? ` · ${check ? many(check, "note") + " to check" : many(list.length, "note")}` : ""), words("soft", list.length && take.bpm ? ` · about ${take.bpm} bpm` : ""), words("soft", list.length && take.octaves ? ` · ${Math.abs(take.octaves) === 1 ? "an octave" : Math.abs(take.octaves) + " octaves"} ${take.octaves > 0 ? "above" : "below"} your voice` : ""));
       const shift = words("pair", "");
       shift.append(button("←", () => nudge(-1), "outlined", "Move all notes an 8th earlier"), button("→", () => nudge(1), "outlined", "Move all notes an 8th later"));
       shift.firstChild.setAttribute("aria-label", "Earlier"); shift.lastChild.setAttribute("aria-label", "Later");
+      const pace = words("pair", "");
+      pace.append(button("½", () => changeSpeed(0.5), "outlined", "Write it with half as many beats"), button("×2", () => changeSpeed(2), "outlined", "Write it with twice as many beats"));
+      pace.firstChild.setAttribute("aria-label", "Half the tempo"); pace.lastChild.setAttribute("aria-label", "Twice the tempo");
       const add = button("Add to score", keep, "main");
       const idea = button("Keep as idea", keepAsIdea, "outlined", "Put it on the board of ideas with its recording, and leave the score as it was");
       add.disabled = idea.disabled = !list.length;
-      box.append(words("sign", ""), what, ...(take.free && take.sound ? [button("Tap again", tapTake, "outlined", "Tap the beats once more")] : []), ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), button(playing === "notes" ? "Stop" : "Hear the notes", () => hear("notes")), shift,
+      box.append(words("sign", ""), what, ...(take.free ? [pace] : []), ...(take.free && take.sound ? [button(take.bpm ? "Tap the beats" : "Tap again", tapTake, "outlined", "If the rhythm is wrong, hear your take and tap along")] : []), ...(take.sound ? [button(playing === "voice" ? "Stop" : "Hear me", () => hear("voice"))] : []), button(playing === "notes" ? "Stop" : "Hear the notes", () => hear("notes")), shift,
         button("Again", again), button("Discard", discard), idea, add);
     }
   }
@@ -487,6 +494,28 @@ const Listen = (() => {
     const r = { ...what, beats, spot, late: 0, perSecond: (beats.ticks[beats.ticks.length - 1] - beats.ticks[0]) / (beats.seconds[beats.seconds.length - 1] - beats.seconds[0]) };
     return { notes: Rhythm.write(what.notes, { ...options(r, what.notes), from }).notes, beats, perSecond: r.perSecond };
   }
+  // The beats found in the notes themselves, as from onBeats, with bpm, or null. Free playing may be heard at half or twice
+  // its speed, or from another beat on, so the user can always change it.
+  function learnBeats(what, { from = 0, meters = meta ? meta.meters : [[0, 4, 4]], spot = null } = {}) {
+    const ms = Score.buildMeasures(meters, from + 1), m = ms[ms.length - 1], found = Rhythm.find(what.notes, { thirds: m.beat % 960 !== 0, bar: Math.round((m.end - m.start) / m.beat) });
+    return found && paced(what, found.seconds, { from, meters, spot });
+  }
+  // The same with twice (factor 2) or half (0.5) as many beats.
+  const otherSpeed = (what, beats, factor, { from = 0, meters = meta ? meta.meters : [[0, 4, 4]], spot = null } = {}) => paced(what, Rhythm.respeed(beats.seconds, factor), { from, meters, spot });
+  function paced(what, seconds, where) {
+    const out = onBeats(what, seconds, where), steps = seconds.slice(1).map((t, k) => t - seconds[k]).sort((a, b) => a - b);
+    return out && { ...out, bpm: Math.round(60 / steps[steps.length >> 1]) };
+  }
+  function changeSpeed(factor) {
+    const mine = take, found = otherSpeed(mine, mine.beats, factor, { from: mine.spot.t, spot: mine.spot });
+    if (!found) return Editor.message("The take is too short to be written any slower.");
+    relay(mine, found);
+  }
+  // Writes a take down again with other beats.
+  function relay(mine, found) {
+    if (Editor.drafting) Editor.endDraft(false);
+    if (!check({ ...mine, beats: found.beats, perSecond: found.perSecond, bpm: found.bpm, late: 0 }, mine.notes, mine)) { mode = "waiting"; show(); }
+  }
   function findBeats(what, taps, from, meters) {
     const seconds = Rhythm.tapped(taps, what.notes.map(n => n.start).sort((a, b) => a - b));
     if (!seconds) return null;
@@ -514,8 +543,7 @@ const Listen = (() => {
   async function tapTake() {
     const mine = take, found = await tapBeats(mine, { from: mine.spot ? mine.spot.t : 0, spot: mine.spot });
     if (!found || take !== mine) return;
-    if (Editor.drafting) Editor.endDraft(false);
-    if (!check({ ...mine, beats: found.beats, perSecond: found.perSecond, late: 0 }, mine.notes, mine)) { mode = "waiting"; show(); }
+    relay(mine, found);
   }
 
   function dropTake() { hush(); take = null; if (el("doubt").matches(":popover-open")) el("doubt").hidePopover(); }
@@ -572,5 +600,5 @@ const Listen = (() => {
   fits();
   el("delay").onclick = () => { el("delay").blur(); measure(); };
 
-  return { toggle, start, stop, check, tapBeats, onBeats, heard: msg => hears && hears(msg), source: null, get mode() { return mode; }, get take() { return take; } };
+  return { toggle, start, stop, check, tapBeats, onBeats, learnBeats, otherSpeed, heard: msg => hears && hears(msg), source: null, get mode() { return mode; }, get take() { return take; } };
 })();

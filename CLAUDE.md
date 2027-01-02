@@ -103,7 +103,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   at a time, every 8, while recording goes on, so notes appear late. `scripts/piano-weights.py` makes its weights (27 MB); with one byte for each weight instead of two it
   heard long notes in silence. They were trained on MAESTRO, which is non-commercial: check that before Ravel is sold. `Rhythm.play` puts chords and two hands on the beat.
 - Free takes have no click. `Listen.tapBeats` plays one back while the user taps, and gives `{ notes, beats: { ticks, seconds }, perSecond }`, for anything that holds notes in
-  seconds and a recording. Until then a take is `waiting`, not a draft, as is one with over 1,500 notes (`LAID`), which only fits an idea. Takes last up to 30 minutes.
+  seconds and a recording. Without beats a take is `waiting`, not a draft, as is one with over 1,500 notes (`LAID`), which only fits an idea. Takes last up to 30 minutes.
+- Free takes get their beats by themselves, by request (`Rhythm.find`, `Listen.learnBeats`), as the best path through every speed at every moment; `BEAT` was tuned on 23 pieces with
+  made-up timing. On 22 others its beats were right in about half, and at twice or half the tempo in one of eight; where they were right, the bars began in the right place in 7 of 10. So **½**, **×2** (`otherSpeed`) and tapping must stay within reach.
 - `Listen.check` takes notes as `{ start, end, pitch, sure }` from anywhere, so MIDI can come in there. Next: step by step, then MIDI.
 - A take is a draft, in teal, by the user's choice: `tracks` shows it, but the host hears nothing until "Add to score", which is one step to undo. While it is open,
   `draft` in `editor.js` has its own undo steps, `send` keeps changes to its notes and refuses others, and Claude and the Instruments window have to wait.

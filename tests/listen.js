@@ -93,6 +93,7 @@ function play(times, time) {
 }
 const clicked = play(60, t => t / 960 * 0.6);
 check("two hands at a piano, every note right", clicked >= 90, clicked + "% of times");
+check("a bass note just before the first beat stays", plain(Rhythm.write([{ start: 0, end: 0.5, pitch: 40 }, { start: 0.09, end: 0.6, pitch: 72 }, { start: 0.6, end: 1.2, pitch: 74 }, { start: 1.2, end: 1.8, pitch: 76 }, { start: 1.8, end: 2.4, pitch: 77 }], { bpm: 100, hands: 2, key: 0, exact: true }).notes).startsWith("0-"));
 // The same played freely, between 75 and 130 a minute, with taps as uneven as people's.
 const moments = [0.8];
 for (let k = 1; k <= 16; k++) moments.push(moments[k - 1] + 0.62 + 0.16 * Math.sin(k / 2));
@@ -105,9 +106,20 @@ for (let k = 0; k < 60; k++) {
 }
 check("played freely, with the beats tapped", fits >= 45, Math.round(fits / 60 * 100) + "% of times");
 check("no beats in one tap", Rhythm.tapped([1], [1]) === null);
+// The same without taps: the beats are found in what was played.
+let learned = 0;
+for (let k = 0; k < 20; k++) {
+  const found = Rhythm.find(piece.map(n => ({ start: freely(n.on) + normal() * 0.012, end: freely(n.off), pitch: n.pitch, sure: 1 })), { bar: 4 });
+  learned += !!found && found.seconds.length >= 15 && found.seconds.slice(0, 15).every((t, i) => Math.abs(t - moments[i]) < 0.06);
+}
+check("the beats found by themselves, from the first of a bar", learned >= 17, learned + " of 20");
+check("half and twice as fast", Rhythm.respeed([1, 2, 3], 2).join() === "1,1.5,2,2.5,3" && Rhythm.respeed([1, 2, 3, 4], 0.5).join() === "1,3");
+check("no tempo in three notes", Rhythm.find([1, 2, 3].map(t => ({ start: t, end: t + 1, pitch: 60 }))) === null);
 // Half an hour must not take long.
 const long = Array.from({ length: 12000 }, (_, k) => ({ start: k * 0.15 + normal() * 0.01, end: k * 0.15 + 0.3, pitch: 40 + Math.floor(random() * 45), sure: 1 })), began = Date.now();
 check("12,000 notes", Rhythm.write(long, { bpm: 100, hands: 2, key: 0 }).notes.length > 11000 && Date.now() - began < 5000);
+const then = Date.now();
+check("and their beats", Rhythm.find(long).seconds.length > 1000 && Date.now() - then < 8000, process.env.SLOW ? Date.now() - then + " ms" : "");
 // Clapping along with a click, to measure the delay. The click itself may be heard too, softly.
 function clapped(late, blur, { bleed = 0, noise = 0.001, skip = 0 } = {}) {
   const clicks = Array.from({ length: 8 }, (_, k) => 2 + k * 0.75), level = Array.from({ length: 1900 }, () => Math.abs(normal()) * noise);

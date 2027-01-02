@@ -43,6 +43,15 @@ addEventListener("load", async () => {
   play({ free: true, beats: { ticks: [3840, 4800, 5760, 6720], seconds: [0.05, 1.05, 2.05, 3.05] } }); show("with beats"); log(bar());
   press("Discard"); await settle(); check("discarded again", music() === start && !bar());
 
+  // Long enough to find the beats in: a chord, then two eighths, four times over, at 80 beats a minute.
+  const LONG = [0, 1, 2, 3].flatMap(k => [[0, 1, 48, 60, 64, 67], [1, 0.5, 62], [1.5, 0.5, 64], [2, 1, 55, 65], [3, 1, 64]].flatMap(([t, d, ...chord]) => chord.map(pitch => ({ start: 1 + (k * 4 + t) * 0.75, end: 1 + (k * 4 + t + d) * 0.75 - 0.03, pitch, sure: 0.5 }))));
+  S.caret = { voice: 0, t: 3840 }; S.layer = 0; Listen.check({ spot: Editor.spotForTake("piano"), source: "piano", free: true, perSecond: 960, offset: 0, late: 0 }, LONG);
+  show("with beats it found itself"); log(bar()); const found = music();
+  press("Twice the tempo"); log(bar()); check("twice the tempo writes longer notes", music() !== found);
+  press("Half the tempo"); check("half of that is the first again", music() === found);
+  press("Add to score"); await settle(); check("added", !Editor.drafting && music() !== start);
+  key("z", { metaKey: true }); await settle(); check("and undone in one step", music() === start);
+
   check("nothing but breath is no take", !record(3840, []));
   check("nothing is left open", !Editor.drafting && !bar());
   post({ do: "quit" });

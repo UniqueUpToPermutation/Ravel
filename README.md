@@ -142,7 +142,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | Home, or Cmd+Shift+← | Move the playhead to the start |
 | I | Add or remove instruments |
 | N | Turn note input on or off |
-| M | Record: sing or play the piano from the caret on, in time with a click, or freely and tap the beats afterwards. Check the notes, then add them to the score. **Record from here** in a bar's right-click menu does the same |
+| M | Record: sing or play the piano from the caret on, in time with a click, or freely. Ravel then finds the beats by itself, and **½**, **×2** and **Tap the beats** correct them. Check the notes, then add them to the score. **Record from here** in a bar's right-click menu does the same |
 | R | Turn the piano roll on or off |
 | A–G | Write a note; add Shift to add it to the chord |
 | 2–7 | Note length, from a 32nd to a whole note |

@@ -146,6 +146,100 @@ const Rhythm = (() => {
     return out.length > 1 ? out : null;
   }
 
+  // ---- Finding the beats ----
+
+  // What makes one way to hear the beat likelier than another: a note between the beats costs a little,
+  // by where it falls, as do a beat without a note, a beat at an unusual speed and a change of speed.
+  const BEAT = { step: 0.02, shortest: 15, longest: 75, blur: 0.036, most: 3.2, half: 0.83, third: 2.1, quarter: 1.7, silent: 1.4, usual: 0.7, range: 0.7, pace: 1.65, change: 0.11,
+    chord: 0.06, bass: 0.23, pause: 0.38, long: 0.65 };
+
+  // How much a beginning sounds like a beat: chords, bass notes and what is followed by a pause do.
+  function accents(struck, C) {
+    const low = struck.map(c => Math.min(...c.notes.map(n => n.pitch))), gaps = struck.map((c, k) => k + 1 < struck.length ? struck[k + 1].start - c.start : 1);
+    const held = struck.map(c => Math.max(...c.notes.map(n => n.end - n.start)));
+    return struck.map((c, k) => {
+      const near = (list, by) => list.slice(Math.max(0, k - by), k + by + 1).sort((a, b) => a - b), lows = near(low, 8), pauses = near(gaps, 8), helds = near(held, 8);
+      return 0.6 + C.chord * Math.min(4, c.notes.length - 1) + (low[k] <= lows[lows.length >> 2] ? C.bass : 0) + C.pause * Math.min(1.5, Math.max(0, gaps[k] / pauses[pauses.length >> 1] - 1)) + C.long * Math.min(3, Math.max(0, held[k] / helds[helds.length >> 1] - 1));
+    });
+  }
+
+  // Finds the beats of notes played freely, as the best path through every speed at every moment.
+  // thirds: a beat has three parts, as in 6/8. bar: how many beats a bar has. Returns the seconds of
+  // the beats, from the first of a bar on, and the usual tempo in beats a minute, or null.
+  function find(list, { thirds = false, bar = 4, costs = BEAT } = {}) {
+    const C = costs, struck = chords(list, 240, () => 1920);
+    if (struck.length < 6) return null;
+    const loud = accents(struck, C), zero = struck[0].start - C.longest * C.step, count = Math.ceil((struck[struck.length - 1].start - zero) / C.step) + 3;
+    const at = struck.map(c => Math.round((c.start - zero) / C.step)), reach = Math.round(0.06 / C.step), on = new Uint8Array(count + C.longest);
+    for (const b of at) on.fill(1, Math.max(0, b - reach), b + reach + 1);
+    const first = new Int32Array(count + 1); // the first beginning at a moment or later
+    for (let b = 0, k = 0; b <= count; b++) { while (k < at.length && at[k] < b) k++; first[b] = k; }
+    const wide = C.longest - C.shortest + 1, size = C.longest + 1;
+    // What a note costs in a beat of each length, at each place: what depends on its accent, and what doesn't.
+    const parts = thirds ? [[0, 0], [1, 0], [1 / 3, C.half], [2 / 3, C.half], [1 / 6, C.quarter], [1 / 2, C.quarter], [5 / 6, C.quarter]]
+      : [[0, 0], [1, 0], [1 / 2, C.half], [1 / 3, C.third], [2 / 3, C.third], [1 / 4, C.quarter], [3 / 4, C.quarter]];
+    const LEVELS = 12, level = loud.map(a => Math.min(LEVELS - 1, Math.round((a - 0.6) / 0.3))), table = new Float32Array(wide * size * LEVELS), speed = new Float32Array(wide);
+    for (let p = 0; p < wide; p++) {
+      const long = p + C.shortest;
+      speed[p] = C.pace * (Math.log2(long * C.step / C.usual) / C.range) ** 2 / 2;
+      for (let x = 0; x <= long; x++) for (let a = 0; a < LEVELS; a++)
+        table[(p * size + x) * LEVELS + a] = Math.min(C.most, ...parts.map(([f, price]) => price * (0.6 + 0.3 * a) + ((x - f * long) * C.step / C.blur) ** 2 / 2));
+    }
+    const change = new Float32Array(wide * wide), near = new Int32Array(wide * 2);
+    for (let p = 0; p < wide; p++) {
+      const long = p + C.shortest;
+      near[2 * p] = Math.max(0, Math.floor(long * 0.8) - C.shortest); near[2 * p + 1] = Math.min(wide - 1, Math.ceil(long * 1.25) - C.shortest);
+      for (let q = 0; q < wide; q++) change[p * wide + q] = (Math.log2(long / (q + C.shortest)) / C.change) ** 2 / 2;
+    }
+    const total = new Float32Array(count * wide).fill(Infinity), back = new Uint8Array(count * wide);
+    for (let b = 0; b < count; b++) for (let p = 0; p < wide; p++) {
+      const from = b - p - C.shortest;
+      let best = Infinity, by = 0;
+      if (from < 0) { if (b <= C.longest + reach) best = 0; else continue; } // the first beat
+      else {
+        const row = from * wide;
+        for (let q = near[2 * p]; q <= near[2 * p + 1]; q++) { const t = total[row + q] + change[p * wide + q]; if (t < best) { best = t; by = q; } }
+        if (best === Infinity) continue;
+        for (let k = first[from]; k < at.length && at[k] < b; k++) best += table[(p * size + at[k] - from) * LEVELS + level[k]];
+      }
+      total[b * wide + p] = best + speed[p] + (on[b] ? 0 : C.silent); back[b * wide + p] = from < 0 ? 255 : by;
+    }
+    let b = count - 1, p = 0, least = Infinity;
+    const last = at[at.length - 1];
+    for (let t = Math.max(0, last - reach); t < count; t++) for (let q = 0; q < wide; q++) if (total[t * wide + q] < least) { least = total[t * wide + q]; b = t; p = q; }
+    if (least === Infinity) return null;
+    const rough = [];
+    for (;;) { rough.push(zero + b * C.step); const q = back[b * wide + p]; if (q === 255) break; b -= p + C.shortest; p = q; }
+    rough.reverse();
+    // Each beat goes to the notes played there.
+    const seconds = rough.map(t => { const c = struck[nearest(struck, t)]; return Math.abs(c.start - t) < 0.07 ? c.start : t; });
+    while (seconds.length && seconds[0] < struck[0].start - 0.06) seconds.shift();
+    if (seconds.length < 3) return null;
+    const steps = seconds.slice(1).map((t, k) => t - seconds[k]).sort((a, b) => a - b);
+    return { seconds: seconds.slice(opening(struck, seconds, bar)), bpm: 60 / steps[steps.length >> 1] };
+  }
+  // The same beats twice as fast, or half as fast, as a guess can land on the wrong one of these.
+  function respeed(seconds, factor) {
+    return factor > 1 ? seconds.flatMap((t, k) => k + 1 < seconds.length ? [t, (t + seconds[k + 1]) / 2] : [t]) : seconds.filter((t, k) => k % 2 === 0);
+  }
+  const nearest = (struck, t) => { let a = 0, b = struck.length - 1; while (a < b) { const k = a + b >> 1; if (struck[k].start < t) a = k + 1; else b = k; } return a && t - struck[a - 1].start < struck[a].start - t ? a - 1 : a; };
+  // Which beat is the first of a bar: bars begin with long notes and new ones in the bass, and a take likely with a bar.
+  function opening(struck, seconds, bar) {
+    const sums = new Array(bar).fill(0), counts = new Array(bar).fill(0), beat = (seconds[seconds.length - 1] - seconds[0]) / (seconds.length - 1);
+    let bass = null, before = new Set();
+    seconds.forEach((t, k) => {
+      const i = nearest(struck, t), c = struck[i], now = new Set();
+      for (let n = i; n < struck.length && struck[n].start < t + beat / 2; n++) for (const m of struck[n].notes) now.add(m.pitch % 12);
+      const fresh = [...now].filter(p => !before.has(p)).length / (now.size || 1);
+      before = now; counts[k % bar]++; sums[k % bar] += 0.18 * fresh;
+      if (Math.abs(c.start - t) > 0.05) return;
+      const low = Math.min(...c.notes.map(n => n.pitch)) % 12;
+      sums[k % bar] += 0.46 + (low !== bass ? 0.52 : 0) + Math.min(3, Math.max(...c.notes.map(n => n.end - n.start)) / beat); bass = low;
+    });
+    const score = k => counts[k] ? sums[k] / counts[k] + (k ? 0 : 0.4) : -1;
+    return sums.map((s, k) => k).reduce((a, b) => score(b) > score(a) ? b : a);
+  }
+
   // ---- The delay of the microphone ----
 
   // When claps began, in steps, from the loudest sample of each step of 5 ms.
@@ -188,7 +282,7 @@ const Rhythm = (() => {
   function write(heard, options) {
     const { bpm, from = 0, shortest = 240, triplets = true, key = null, middle = null, late: usual = 0, exact = false, hands: played = 0 } = options;
     const make = late => { const t = options.beats ? beats(options.beats) : steady(bpm, from); return { tick: s => t.tick(s - late), perSecond: s => t.perSecond(s - late) }; };
-    const limits = { from, shortest, triplets }, list = heard.filter(n => make(usual).tick(n.end) > from + 60);
+    const limits = { from, shortest, triplets }, list = heard.filter(n => make(usual).tick(n.end) > from + 60 || played && make(usual).tick(n.start) > from - 120);
     if (played) return play(list, make, limits, usual, exact, played);
     const { out, late } = settle(list, make, limits, usual, exact), time = make(late);
     const off = exact ? 0 : tuning(list, key), notes = [];
@@ -229,10 +323,11 @@ const Rhythm = (() => {
         const own = [...c.notes].sort((a, b) => a.pitch - b.pitch).slice(...(side ? [0, left[k]] : [left[k]]));
         if (!own.length) return;
         // What is too quick for the shortest note joins the chord before it.
-        if (out[k] === null) { const last = line[line.length - 1]; if (last) last.own.push(...own.filter(n => !last.own.some(m => m.pitch === n.pitch))); return; }
+        const on = out[k] ?? (line.length ? null : out.slice(k).find(t => t !== null) ?? null), last = line[line.length - 1]; // or the first one
+        if (on === null || last && last.on === on) { if (last) last.own.push(...own.filter(n => !last.own.some(m => m.pitch === n.pitch))); return; }
         // The hand lets go of a chord together, or nearly.
         const ends = own.map(n => n.end).sort((a, b) => a - b);
-        line.push({ on: out[k], own, heard: { end: ends[ends.length >> 1] } });
+        line.push({ on, own, heard: { end: ends[ends.length >> 1] } });
       });
       lengths(line, time, limits.shortest);
       for (const c of line) for (const n of c.own) notes.push({ on: c.on, off: c.off, pitch: n.pitch, other: null, heard: n, hand: side });
@@ -242,6 +337,6 @@ const Rhythm = (() => {
     return { notes: notes.sort((a, b) => a.on - b.on || a.pitch - b.pitch).filter(n => !seen.has(n.on + "|" + n.pitch) && seen.add(n.on + "|" + n.pitch)), late, octaves: 0 };
   }
 
-  return { write, tapped, claps, delay, names, tuning };
+  return { write, tapped, find, respeed, BEAT, claps, delay, names, tuning };
 })();
 if (typeof module !== "undefined") module.exports = Rhythm;
