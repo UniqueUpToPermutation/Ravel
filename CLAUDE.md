@@ -53,6 +53,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   takes too long for each step, so until then most markers are hidden, and the numeral bar and harmony
   staves (`zoom` in each) follow along on `Editor.grownLines`, the last measurements scaled. A right-click that
   doesn't drag opens `#menu` for that bar.
+- Past the edges: `#table` keeps empty room (`around`) about the paper, so the paper's start is at
+  `scrollLeft === around.x`, not 0. Only panning and zooming by hand go there. Any other scrolling
+  uses `scrollDesk(dx, dy)`, which stops at the paper's edges; `keepSight` does so after a redraw.
 - Voices: `buildStaff` in `score.js` puts a track's notes that overlap without matching in
   its second voice (a chosen voice is kept as script data). `view.voices` lists
   staves; `tracks` the tracks on each, `data.slots` the voices in use, and `ids` and

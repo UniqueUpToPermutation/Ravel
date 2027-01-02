@@ -20,9 +20,9 @@ addEventListener("load", async () => {
   check("bar shown", !$("harmony").hidden && blocks().length === Numerals.found.chords.length);
   const lined = () => blocks().every(b => { const c = Numerals.found.chords[b.dataset.i], x = $("stage").getBoundingClientRect().left + Editor.place(c.from).x; return Math.abs(b.getBoundingClientRect().left - x) < 12; });
   check("lined up", lined());
-  desk.scrollLeft = 200; await sleep(150); check("lined up after moving", lined()); desk.scrollLeft = 0;
+  desk.scrollLeft = around.x + 200; await sleep(150); check("lined up after moving", lined()); desk.scrollLeft = around.x;
   check("steady while zooming", await steady("1.4", ".harmony .chord, .harmony .numeral") && await steady("0.5", ".harmony .chord, .harmony .numeral") && lined());
-  zoomTo("fit", 0, 0); await sleep(200);
+  zoomTo("fit", 0, 0, false); await sleep(200);
   check("kept in the project", await settled(() => meta.settings && meta.settings.show && meta.settings.show.harmony));
 
   // Choose another reading for the second chord.

@@ -134,7 +134,8 @@
   #take[data-mode=finishing] { padding: 14px 18px; } #take .beats { display: flex; gap: 6px; } #take .beats i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); font: 600 12px/22px system-ui; text-align: center; color: var(--soft); } #take .beats i.on { background: var(--draft); color: #fff; }
   #take.counting .beats i { width: 22px; height: 22px; } #take .level { width: 84px; height: 6px; margin: 0 6px; border-radius: 3px; background: var(--line); overflow: hidden; } #take .level i { display: block; height: 100%; background: var(--draft); border-radius: 3px; }
   #doubt { position: fixed; inset: auto; margin: 0; padding: 12px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--bar); color: var(--ink); box-shadow: 0 12px 36px #0003; } #doubt h3 { margin: 0; font-size: 14px; } #doubt p { margin: 1px 0 9px; color: var(--soft); } #doubt div { display: flex; gap: 6px; } #doubt button { height: 30px; min-width: 56px; justify-content: center; border: 1px solid var(--line); }
-  #desk { flex: 1; min-height: 0; overflow: hidden; }
+  #desk { flex: 1; min-height: 0; overflow: hidden; overflow-anchor: none; }
+  #table { box-sizing: content-box; width: max-content; min-width: 100%; min-height: 100%; padding: var(--aroundy, 0) var(--aroundx, 0); } /* room to pan past the paper */
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
   .zooming :is(#lanes, #overlay, #trace, #playhead, #names) { visibility: hidden; }
 
@@ -296,7 +297,7 @@
   body:has(:is(#laid, #where, #strip):not([hidden])) #message { bottom: 142px; }
   @media (max-width: 800px) { main { margin-top: 12px; } #b-ask { padding: 0 6px; } #b-ask span { display: none; } }
   @media print { #top, #ask, #strip, #take, #trace, #harmony, #staves, #overlay, #playhead, #names, #message, #lanes, #aim, #laid, #where, #said, #ideas, [popover] { display: none !important; } body { display: block; height: auto; overflow: visible; background: #fff; }
-    #room, #sheet { display: block; } #desk { overflow: visible; }
+    #room, #sheet { display: block; } #desk { overflow: visible; } #table { width: auto; padding: 0; }
     main { margin: 0; padding: 0; width: auto !important; box-shadow: none; } #paper .now, #paper .chosen { fill: #000 !important; } }
 </style>
 </head>
@@ -406,6 +407,7 @@
 <div id="reading" popover role="dialog" aria-label="Chord"></div>
 <dialog id="instruments" aria-labelledby="instrumentstitle"></dialog>
 <div id="desk">
+<div id="table">
 <main>
   <div id="silent" class="empty" hidden><h2></h2><p></p></div>
   <div id="empty" class="empty">
@@ -415,6 +417,7 @@
   </div>
   <div id="stage"><div id="paper"></div><div id="lanes"></div><div id="aim" hidden></div><div id="overlay"></div><div id="playhead" hidden></div><div id="names" aria-hidden="true"></div></div>
 </main>
+</div>
 </div>
 <div id="take" role="status" hidden></div>
 <div id="strip" role="status" hidden><button type="button" class="what"></button><button type="button" class="outlined">Play</button><button type="button" class="outlined">Undo</button><button type="button" class="main">Keep</button></div>
@@ -538,6 +541,7 @@ function render() {
   if (Ideas.shown) { lastAbc = ""; view.visual = visual; return; } // drawn once the score is back in sight
   $("empty").hidden = $("silent").hidden = true;
   const main = document.querySelector("main"), harmony = $("harmonybar").checked;
+  const stay = keepSight(panorama !== main.classList.contains("panorama"));
   $("harmony").hidden = !harmony || !panorama;
   main.classList.toggle("panorama", panorama);
   showZoom();
@@ -563,6 +567,7 @@ function render() {
     resizePaper();
   }
   else resizePaper();
+  stay();
   view.visual = visual;
   Editor.draw(); Laid.draw();
   Numerals.update();
@@ -577,7 +582,7 @@ function showEmpty(choice) {
   lastAbc = lit = ""; view = visual = natural = null;
   $("paper").innerHTML = ""; $("paper").removeAttribute("style");
   main.style.width = ""; main.classList.remove("panorama", "scrolled");
-  desk.scrollTo(0, 0);
+  desk.scrollTo(around.x, around.y);
   $("empty").hidden = known; $("silent").hidden = !known;
   $("silent").querySelector("h2").textContent = !meta.tracks.length ? "This project has no tracks yet" : several ? "This track has no notes yet" : "This project has no notes yet";
   $("silent").querySelector("p").textContent = !meta.tracks.length ? "Choose Instruments in the Home tab to add one, or add a track in Instrument X."
@@ -622,6 +627,52 @@ function spreadMarks(paper = $("paper")) {
 
 // Zooming only resizes the finished drawing, so it stays quick for big scores.
 const desk = $("desk");
+
+// There is empty room around the paper (#table), so that it can be pulled past the window's
+// edges. Only panning and zooming by hand go there. Everything else that scrolls uses
+// `scrollDesk`, which stops at the paper's edges, or stays as far past them as it already was.
+const around = { x: 0, y: 0 }, BEYOND = 0.4; // of the window
+function makeAround() {
+  if (!desk.clientWidth) return; // behind the board of ideas
+  const x = Math.round(innerWidth * BEYOND), y = Math.round(innerHeight * BEYOND), dx = x - around.x, dy = y - around.y;
+  if (!dx && !dy) return;
+  $("table").style.setProperty("--aroundx", x + "px"); $("table").style.setProperty("--aroundy", y + "px");
+  Object.assign(around, { x, y });
+  desk.scrollLeft += dx; desk.scrollTop += dy;
+}
+// How far the desk scrolls each way: `from` and `to` at the paper's edges, `least` and `most` by hand.
+function reach(across) {
+  const main = document.querySelector("main"), from = across ? around.x : around.y;
+  const room = across ? desk.clientWidth : desk.clientHeight, whole = across ? desk.scrollWidth : desk.scrollHeight;
+  const a = main.getBoundingClientRect(), b = $("table").getBoundingClientRect();
+  const start = across ? a.left - b.left : a.top - b.top, size = across ? a.width : a.height;
+  const to = Math.max(from, whole - room - from), spare = BEYOND * room;
+  // Some of the paper always stays in sight, also when it is smaller than the window.
+  return { from, to, least: from - spare, most: Math.max(to, Math.min(to + spare, start + Math.max(size / 2, size - room + spare))) };
+}
+const between = (x, low, high) => Math.max(low, Math.min(high, x));
+function scrollDesk(dx, dy, byHand) {
+  for (const [side, d] of [["scrollLeft", dx], ["scrollTop", dy]]) {
+    if (!d) continue;
+    const now = desk[side], r = reach(side === "scrollLeft");
+    desk[side] = between(now + d, Math.min(now, byHand ? r.least : r.from), Math.max(now, byHand ? r.most : r.to));
+  }
+}
+// The paper may get smaller when it is drawn again. Call the result afterwards: the view is
+// then no further past the paper's edges than before.
+function keepSight(afresh) {
+  const past = ["scrollLeft", "scrollTop"].map(side => {
+    const r = reach(side === "scrollLeft"), now = desk[side];
+    return afresh ? 0 : now - between(now, r.from, r.to);
+  });
+  return () => ["scrollLeft", "scrollTop"].forEach((side, k) => {
+    const r = reach(side === "scrollLeft"), now = desk[side], low = r.from + Math.min(0, past[k]), high = r.to + Math.max(0, past[k]);
+    if (now < low - 1 || now > high + 1) desk[side] = between(now, low, high);
+  });
+}
+makeAround();
+new ResizeObserver(makeAround).observe(desk);
+
 const zoomKey = () => $("panorama").checked ? "zoom" : "pageZoom";
 const zoomSetting = () => localStorage[zoomKey()] || "fit";
 let natural = null, scale = 1;
@@ -658,15 +709,15 @@ function showZoom() {
 
 // Changes the zoom while the music under the given point stays where it is.
 let settling = 0;
-function zoomTo(value, x, y) {
+function zoomTo(value, x, y, byHand = true) {
   if (!view) return;
-  const stage = $("stage"), a = stage.getBoundingClientRect();
+  const stage = $("stage"), paper = $("paper"), a = paper.getBoundingClientRect(); // the stage can be wider than the music
   const fx = (x - a.left) / a.width, fy = (y - a.top) / a.height;
   localStorage[zoomKey()] = value;
   resizePaper();
-  const b = stage.getBoundingClientRect();
-  desk.scrollLeft += b.left + fx * b.width - x;
-  desk.scrollTop += b.top + fy * b.height - y;
+  const b = paper.getBoundingClientRect();
+  scrollDesk(b.left + fx * b.width - x, b.top + fy * b.height - y, true);
+  if (!byHand) keepSight(true)();
   showZoom();
   Numerals.close(); Staves.close();
   Numerals.zoom(); Staves.zoom();
@@ -700,8 +751,7 @@ addEventListener("mousemove", e => {
   if (!(e.buttons & 2)) return letGo(); // released outside the window
   if (!grip.moved && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 5) return;
   desk.classList.add("panning");
-  desk.scrollLeft -= e.clientX - grip.x;
-  desk.scrollTop -= e.clientY - grip.y;
+  scrollDesk(grip.x - e.clientX, grip.y - e.clientY, true);
   grip = { x: e.clientX, y: e.clientY, moved: true };
   strayed = true; // stop following the playhead until playback next starts
 });
@@ -763,11 +813,11 @@ function printPaper(after) {
 }
 $("zoom").addEventListener("change", () => {
   const r = desk.getBoundingClientRect(), value = $("zoom").value;
-  $("zoom").blur(); zoomTo(value, r.left + r.width / 2, r.top + r.height / 2);
+  $("zoom").blur(); zoomTo(value, r.left + r.width / 2, r.top + r.height / 2, false);
 });
 desk.addEventListener("scroll", () => {
-  document.querySelector("main").classList.toggle("scrolled", desk.scrollLeft > 90);
-  $("names").style.left = desk.scrollLeft - 32 + "px";
+  document.querySelector("main").classList.toggle("scrolled", desk.scrollLeft - around.x > 90);
+  $("names").style.left = desk.scrollLeft - around.x - 32 + "px";
   Numerals.close(); Numerals.follow(); Staves.close(); Staves.follow();
 });
 $("panorama").checked = localStorage.layout !== "pages";
@@ -803,9 +853,9 @@ function movePlayhead(to) {
   const line = $("playhead");
   if (line.hidden) return;
   const r = line.getBoundingClientRect(), top = desk.getBoundingClientRect().top, wide = desk.clientWidth;
-  if (r.left < 110 || r.left > wide - 60) desk.scrollLeft += r.left - wide * 0.3;
+  if (r.left < 110 || r.left > wide - 60) scrollDesk(r.left - wide * 0.3, 0);
   const fits = r.height < innerHeight - top - 40;
-  if (fits ? r.top < top || r.bottom > innerHeight - 20 : r.bottom < top + 100 || r.top > innerHeight - 100) desk.scrollTop += r.top - top - 60;
+  if (fits ? r.top < top || r.bottom > innerHeight - 20 : r.bottom < top + 100 || r.top > innerHeight - 100) scrollDesk(0, r.top - top - 60);
 }
 
 function showPosition() {
@@ -829,13 +879,14 @@ function showPosition() {
       const ahead = r.left - desk.clientWidth * 0.35;
       const step = Math.abs(ahead) > desk.clientWidth * 0.3 ? ahead : ahead * (1 - Math.exp(-since / 350));
       const want = desk.scrollLeft + step + drift;
-      desk.scrollLeft = Math.round(want);
+      scrollDesk(Math.round(want) - desk.scrollLeft, 0);
       drift = Math.max(-1, Math.min(1, want - desk.scrollLeft)); // scrolling is in whole pixels
     }
     const far = r.top < bar + 10 || r.bottom > innerHeight - 40;
     if (far && now - scrolled > 900) {
       scrolled = now;
-      desk.scrollTo({ top: desk.scrollTop + r.top - bar - 60, behavior: "smooth" });
+      const edge = reach(false), now = desk.scrollTop;
+      desk.scrollTo({ top: between(now + r.top - bar - 60, Math.min(now, edge.from), Math.max(now, edge.to)), behavior: "smooth" });
     }
   }
   if (!gliding) { gliding = true; requestAnimationFrame(() => { gliding = false; showPosition(); }); }

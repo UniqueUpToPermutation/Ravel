@@ -1199,8 +1199,8 @@ const Editor = (() => {
     if (drag.note) { event.preventDefault(); return dragNote(y); }
     plain();
     const page = el("desk"); // keep going past the window's edge
-    if (event.clientX > page.clientWidth - 40) page.scrollLeft += 24;
-    else if (event.clientX < 40) page.scrollLeft -= 24;
+    if (event.clientX > page.clientWidth - 40) scrollDesk(24, 0);
+    else if (event.clientX < 40) scrollDesk(-24, 0);
     event.preventDefault();
     const box = { left: Math.min(x, drag.x), right: Math.max(x, drag.x), top: Math.min(y, drag.y), bottom: Math.max(y, drag.y) };
     const hits = [];
@@ -1676,7 +1676,7 @@ const Editor = (() => {
   function pullRoll(event) {
     event.preventDefault();
     const page = el("desk"); // keep going past the window's edge
-    if (event.clientX > page.clientWidth - 40) page.scrollLeft += 24; else if (event.clientX < 40) page.scrollLeft -= 24;
+    if (event.clientX > page.clientWidth - 40) scrollDesk(24, 0); else if (event.clientX < 40) scrollDesk(-24, 0);
     const o = el("stage").getBoundingClientRect(), staff = rollStaff(rolled.voice, rolled.bar);
     if (!drag.moved && Math.hypot(event.clientX - o.left - drag.x, event.clientY - o.top - drag.y) < 4) return;
     drag.moved = true;
@@ -1957,8 +1957,8 @@ const Editor = (() => {
   // Scrolls just enough to bring something into view, in either layout.
   function reveal(node) {
     const r = node.getBoundingClientRect(), page = el("desk");
-    if (r.bottom > innerHeight - 20 || r.top < page.getBoundingClientRect().top + 8) page.scrollTop += r.top - innerHeight / 2;
-    if (r.left < 30 || r.right > page.clientWidth - 60) page.scrollLeft += r.left - page.clientWidth * 0.3;
+    if (r.bottom > innerHeight - 20 || r.top < page.getBoundingClientRect().top + 8) scrollDesk(0, r.top - innerHeight / 2);
+    if (r.left < 30 || r.right > page.clientWidth - 60) scrollDesk(r.left - page.clientWidth * 0.3, 0);
   }
 
   const controls = {};

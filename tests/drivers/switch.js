@@ -16,7 +16,7 @@ addEventListener("load", async () => {
     const r = $("silent").getBoundingClientRect();
     return !$("silent").hidden && $("empty").hidden && $("silent").textContent.includes(text) && r.left >= 0 && r.right <= innerWidth && r.top >= 0;
   };
-  const clean = () => !$("paper").innerHTML && !$("names").innerHTML && !$("overlay").innerHTML && $("playhead").hidden && desk.scrollWidth <= Math.max(1120, desk.clientWidth);
+  const clean = () => !$("paper").innerHTML && !$("names").innerHTML && !$("overlay").innerHTML && $("playhead").hidden && desk.scrollWidth - 2 * around.x <= Math.max(1120, desk.clientWidth);
   for (const layout of ["panorama", "pages"]) {
     $(layout).click();
     await full(); desk.scrollLeft = 3000; desk.scrollTop = 3000; await sleep(100);

@@ -8,6 +8,13 @@ yes zoom shown
 yes wheel zooms out
 yes zoom has a limit
 yes pans up and down
+yes pans past the start and the top
+yes moving the playhead leaves that alone
+yes keeps the score in sight
+yes and at the other end
+yes a shorter score stays in sight
+yes the playhead brings back the start, not more
+yes Fit lines it up again
 yes clicking a note works when zoomed
 yes pages zoom too
 yes pages have no scroll bars
