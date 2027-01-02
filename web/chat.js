@@ -18,12 +18,45 @@ const Chat = (() => {
   const fresh = make("button", "", "New conversation"), shut = make("button", "", "✕"), on = make("button", "", "Turn on");
   const off = make("div", "off", make("span", "", "Claude can’t read the score until you turn it on. What it reads goes to Anthropic."), on);
   const title = make("span", "", "Claude");
-  fresh.style.marginLeft = "auto"; shut.setAttribute("aria-label", "Close"); chip.title = "Ask about the whole piece instead";
+  title.style.marginRight = "auto"; shut.setAttribute("aria-label", "Close"); chip.title = "Ask about the whole piece instead";
   box.placeholder = "Ask about the music"; box.setAttribute("aria-label", "Your question"); log.append(hint);
   panel.append(make("header", "", title, fresh, shut), log, off, form);
 
+  // ---- Where to talk: in the Claude app, unless the user chose this panel. ----
+
+  let here = localStorage.talk === "here";
+  const button = (text, cls, run) => { const b = make("button", cls, text); b.onclick = () => { b.blur(); run(); }; return b; };
+  const what = make("p"), go = button("", "main", () => { if (!Claude.on) document.getElementById("claude").click(); toApp(); }), wrong = make("p", "wrong");
+  const app = make("div", "app", what, go, wrong,
+    make("h3", "", "The first time"), make("p", "", "Add Ravel to the Claude app, so that Claude can read your score. Choose Install there."),
+    button("Add Ravel to the Claude app", "outlined", () => { wrong.textContent = ""; Transport.chat("add"); }),
+    make("h3", "", "Or talk here"), make("p", "", "The conversation can also be in this panel. That needs Claude Code on this computer."),
+    button("Talk in this panel", "outlined", () => choose(true)));
+  const leave = button("Use the Claude app instead", "leave", () => choose(false));
+  panel.append(leave, app);
+
+  function choose(panelToo) { if (waiting) stop(); here = panelToo; localStorage.talk = here ? "here" : "app"; wrong.textContent = ""; open(true); }
+
+  // Opens a new chat there that starts with what it is about, and a question already typed here. The user completes and sends it.
+  function toApp() {
+    wrong.textContent = "";
+    Transport.chat("app", { text: (topic ? `About ${topic.detail}, in the score open in Ravel: ` : "About the score open in Ravel: ") + box.value.trim() });
+    topic = null; box.value = ""; show();
+  }
+
+  function opened({ what, ok, found }) {
+    if (ok) return;
+    wrong.textContent = what === "extension" && !found ? "Ravel can’t find its file for the Claude app. Open Ravel.mcpb, which came with Ravel."
+      : "The Claude app didn’t open. Install it from claude.com/download, then try again.";
+    open(true);
+  }
+
   function show() {
-    off.hidden = Claude.on; form.hidden = !Claude.on;
+    app.hidden = here; log.hidden = fresh.hidden = leave.hidden = !here;
+    what.replaceChildren(...(topic ? ["Ask about ", make("span", "tag", topic.label), " in a new chat in the Claude app."] : ["Ask about the music in a new chat in the Claude app."]),
+      " Add your question there and send it." + (Claude.on ? "" : " Claude can read the score once you turn it on. What it reads goes to Anthropic."));
+    go.textContent = Claude.on ? "Open the Claude app" : "Turn on and open the Claude app";
+    off.hidden = !here || Claude.on; form.hidden = !here || !Claude.on;
     chip.hidden = !topic; tag.textContent = topic ? topic.label : "";
     send.innerHTML = waiting ? STOP : SEND;
     send.setAttribute("aria-label", waiting ? "Stop" : "Send"); send.title = waiting ? "Stop" : "Send (Return)";
@@ -38,7 +71,7 @@ const Chat = (() => {
       dispatchEvent(new Event("resize")); // the score has more or less room now
     }
     show();
-    if (yes) (Claude.on ? box : on).focus({ preventScroll: true });
+    if (yes) (!here ? go : Claude.on ? box : on).focus({ preventScroll: true });
   }
 
   // ---- What a question is about ----
@@ -60,7 +93,11 @@ const Chat = (() => {
     return [capital(bars(k, k)), `${bars(k, k)}, all tracks`];
   }
 
-  function about(label, detail) { topic = { label, detail }; open(true); }
+  // In the Claude app this goes straight there, unless Claude is still off.
+  function about(label, detail) {
+    topic = { label, detail };
+    if (here || !Claude.on) open(true); else toApp();
+  }
 
   // ---- Asking ----
 
@@ -101,6 +138,7 @@ const Chat = (() => {
   // ---- Hearing back ----
 
   function receive(msg) {
+    if (msg.is === "opened") return opened(msg);
     if (msg.run !== run) return; // from a conversation that has ended
     if (msg.is === "gone") { skip = 0; return gone(msg); }
     if (skip) { if (msg.is === "done") skip--; return; }
@@ -119,9 +157,8 @@ const Chat = (() => {
     if (during) back();
     again();
     if (why === "missing") {
-      const how = make("button", "outlined", "Show me how");
-      how.onclick = () => { how.blur(); Transport.chat("help"); };
-      problem("To talk with Claude here, Ravel needs Claude Code on this computer. Install it and sign in there once. Then ask again here.", document.createElement("br"), how);
+      problem("Talking here needs Claude Code on this computer. You can use the normal Claude app instead, or install Claude Code, sign in there once and ask again here.", document.createElement("br"),
+        button("Use the Claude app", "main", () => choose(false)), " ", button("Show me how to install", "outlined", () => Transport.chat("help")));
     } else if (why === "old") problem("Your Claude Code is too old for this. Open Terminal, run ", make("code", "", "claude update"), ", then ask again here.");
     else if (during) problem("Claude Code stopped. Ask again to start over." + (reason ? " It said: " + reason.slice(-300) : ""));
     else if (log.querySelector(".me")) problem("Claude Code stopped. Your next question starts a new conversation, so Claude won’t remember this one.");

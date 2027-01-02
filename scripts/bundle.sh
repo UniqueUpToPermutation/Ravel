@@ -63,14 +63,17 @@ cat > "$app/Contents/Info.plist" <<P
 </dict></plist>
 P
 extension "$app/Contents/MacOS/ravel" darwin
-for what in "$app" dist/extension/server/ravel; do
+sign() {
   if [ -n "${SIGN_ID:-}" ]; then
-    codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$what"
+    codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$1"
   else
-    codesign --force --sign - "$what"
+    codesign --force --sign - "$1"
   fi
-done
+}
+sign dist/extension/server/ravel
 ditto -c -k dist/extension dist/Ravel.mcpb
+cp dist/Ravel.mcpb "$app/Contents/Resources/" # for the button that adds Ravel to the Claude app
+sign "$app" # last, as it covers everything inside
 rm -rf dist/extension dist/zip; mkdir dist/zip
 ditto "$app" dist/zip/Ravel.app; cp dist/Ravel.mcpb dist/zip/
 ditto -c -k dist/zip "dist/Ravel-$version-macos.zip"; rm -rf dist/zip

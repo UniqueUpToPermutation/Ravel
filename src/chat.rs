@@ -192,12 +192,49 @@ fn ask_shell() -> Option<PathBuf> {
 
 /// Shows how to install Claude Code, in the browser.
 pub fn help() {
-    let _ = Command::new(if cfg!(windows) { "explorer" } else { "open" }).arg(HELP).spawn();
+    open(HELP);
+}
+
+/// Opens a new chat in the Claude app with this text filled in. The user sends it.
+/// https://claude.com/docs/desktop/deep-links
+pub fn new_chat(text: &str) -> Value {
+    let link = new_chat_link(text);
+    json!({ "t": "chat", "is": "opened", "what": "chat", "ok": open(&link), "link": link })
+}
+
+fn new_chat_link(text: &str) -> String {
+    let safe = |b: u8| b.is_ascii_alphanumeric() || b"-_.~".contains(&b);
+    let encoded: String = text.bytes().map(|b| if safe(b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    format!("claude://claude.ai/new?q={encoded}")
+}
+
+/// Opens the file that adds Ravel to the Claude app, which then asks the user.
+pub fn add_to_app() -> Value {
+    let file = std::env::current_exe().ok().and_then(|exe| {
+        let folder = exe.parent()?;
+        [folder.join("../Resources/Ravel.mcpb"), folder.join("Ravel.mcpb")].into_iter().find(|p| p.is_file())
+    });
+    let ok = file.as_ref().is_some_and(|f| open(f));
+    json!({ "t": "chat", "is": "opened", "what": "extension", "ok": ok, "found": file.is_some() })
+}
+
+/// Opens a link or file as a double-click would. False if no app takes it. Windows doesn't tell.
+fn open(what: impl AsRef<std::ffi::OsStr>) -> bool {
+    if cfg!(debug_assertions) && std::env::var_os("RAVEL_TEST").is_some() {
+        return true; // a check must not open apps
+    }
+    let result = Command::new(if cfg!(windows) { "explorer" } else { "/usr/bin/open" }).arg(what).status();
+    result.is_ok_and(|status| cfg!(windows) || status.success())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn links_to_the_claude_app() {
+        assert_eq!(new_chat_link("Bar 7 & C♯?"), "claude://claude.ai/new?q=Bar%207%20%26%20C%E2%99%AF%3F");
+    }
 
     #[test]
     fn understands_claude_code() {

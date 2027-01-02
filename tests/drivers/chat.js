@@ -1,4 +1,5 @@
 // The conversation beside the score, with tests/claude_code.js in place of Claude Code.
+delete localStorage.talk;
 addEventListener("load", async () => {
   await until(() => view && tracks[0] && tracks[1] && pos);
   const panel = $("ask"), box = panel.querySelector("textarea"), list = panel.querySelector(".log"), tag = panel.querySelector("form .tag");
@@ -11,11 +12,22 @@ addEventListener("load", async () => {
   const spot = k => { const e = Editor._layout().find(e => e.a >= view.measures[k].start), o = $("stage").getBoundingClientRect(); return [o.left + (e.left + e.right) / 2, o.top + (e.staff.top + e.staff.bottom) / 2]; };
 
   tell("starts closed", !shown(panel));
+  // In the Claude app, as it is at first. Nothing opens in a check; the link comes back.
+  const sent = [], pass = Transport.chat, by = text => [...panel.querySelectorAll("button")].find(b => b.textContent === text && shown(b));
+  Transport.chat = (what, more) => { if (what === "app" || what === "add") sent.push(what + " " + (more ? more.text : "")); pass(what, more); };
+  right(...spot(1)); $("askhere").click();
+  tell("for the app", panel.querySelector(".app p").textContent + ", sent " + sent.length);
+  by("Turn on and open the Claude app").click(); tell("opened", sent.pop() + "| on " + $("claude").getAttribute("aria-checked"));
+  by("✕").click(); right(...spot(0)); $("askhere").click(); tell("straight there", sent.pop() + "| panel " + shown(panel));
+  $("b-ask").click(); by("Add Ravel to the Claude app").click(); tell("added", sent.pop());
+  await until(() => panel.querySelector(".wrong").textContent); tell("no file", panel.querySelector(".wrong").textContent);
+  by("Talk in this panel").click(); tell("here instead", shown(box)); by("✕").click(); $("claude").click();
+
   const room = desk.clientWidth;
   right(...spot(1)); tell("menu", $("askhere").textContent);
   $("askhere").click();
   tell("open with the switch off", shown(panel) + ", can type " + shown(box) + ", makes room " + (desk.clientWidth === room - panel.offsetWidth));
-  panel.querySelector(".off button").click();
+  by("Turn on").click();
   tell("switched on", $("claude").getAttribute("aria-checked") + ", can type " + shown(box) + ", about " + tag.firstChild.textContent);
 
   await ask("What happens here?");
@@ -43,7 +55,7 @@ addEventListener("load", async () => {
   await ask("Again?"); tell("starts over", last());
   box.value = "slowly"; press("Enter"); await until(() => last() === "This goes on"); $("claude").click();
   tell("switched off while answering", idle() + ", can type " + shown(box)); $("claude").click();
-  panel.querySelector("header button").click(); tell("new conversation", last()); await ask("Hello?"); tell("knows nothing before", last());
+  by("New conversation").click(); tell("new conversation", last()); await ask("Hello?"); tell("knows nothing before", last());
 
   // A project without notes, then one without tracks.
   receive({ t: "track", i: 0, notes: [] }); receive({ t: "track", i: 1, notes: [] }); Editor.on && $("b-edit").click(); render();
@@ -56,6 +68,10 @@ addEventListener("load", async () => {
   tell("no tracks", $("silent").querySelector("h2").textContent); await ask("And now?"); tell("asked", last());
 
   panel.querySelector("[aria-label=Close]").click(); tell("closed", !shown(panel) + ", room again " + (desk.clientWidth === room));
+  $("b-ask").click();
+  by("Use the Claude app instead").click(); tell("back to the app", !!by("Open the Claude app") + ", can type " + shown(box));
+  box.value = "Why?"; by("Open the Claude app").click(); tell("question goes along", sent.pop() + "| left " + JSON.stringify(box.value));
   tell("nothing went wrong", msg() === "");
+  delete localStorage.talk;
   log("done"); post({ do: "quit" });
 });

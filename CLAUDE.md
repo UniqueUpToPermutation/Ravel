@@ -125,7 +125,10 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 `web/chat.js` (panel beside the score, and "Ask Claude" in the right-click and chord menus) ── IPC ──> `src/chat.rs`
 ── stdin, stdout ──> the user's own Claude Code ── MCP ──> `ravel --mcp`, as above.
 
-- The user chose this over an API key. Anthropic doesn't let other apps offer a claude.ai sign-in or handle its
+- The user prefers the normal Claude app, so that is the default: `chat::new_chat` opens a `claude://` link that fills in a
+  new chat but doesn't send it, and `add_to_app` opens the `Ravel.mcpb` inside the app. The panel's own conversation is
+  the alternative; `localStorage.talk` remembers the choice.
+- The user chose Claude Code over an API key. Anthropic doesn't let other apps offer a claude.ai sign-in or handle its
   credentials, so Claude Code must stay unmodified and the user signs in to it in Terminal. Never add a sign-in to Ravel.
 - It is started without its own tools, the user's settings or a saved session. `MAX_MCP_OUTPUT_TOKENS` is high because it
   writes longer answers from tools to a file, and notes must not reach the disk. Check this again when changing the options.

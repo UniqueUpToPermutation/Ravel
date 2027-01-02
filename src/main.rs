@@ -224,7 +224,14 @@ fn main() {
                 }
                 Some("chat-stop") => chat.stop(),
                 Some("chat-end") => chat.end(),
-                Some("chat-help") => chat::help(),
+                Some("chat-help") => drop(std::thread::spawn(chat::help)),
+                Some(what @ ("chat-app" | "chat-add")) => {
+                    let (proxy, add) = (proxy.clone(), what == "chat-add");
+                    std::thread::spawn(move || {
+                        let text = message["text"].as_str().unwrap_or("");
+                        proxy.send_event(Task::Tell(if add { chat::add_to_app() } else { chat::new_chat(text) }))
+                    });
+                }
                 Some("open") => link.open(),
                 Some("show") => process::show(),
                 Some("relaunch") => link.relaunch(),

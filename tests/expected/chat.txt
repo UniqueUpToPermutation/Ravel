@@ -1,4 +1,10 @@
 starts closed: true
+for the app: Ask about Bar 2 in a new chat in the Claude app. Add your question there and send it. Claude can read the score once you turn it on. What it reads goes to Anthropic., sent 0
+opened: app About bar 2, all tracks, in the score open in Ravel: | on true
+straight there: app About bar 1, all tracks, in the score open in Ravel: | panel false
+added: add 
+no file: Ravel can’t find its file for the Claude app. Open Ravel.mcpb, which came with Ravel.
+here instead: true
 menu: Ask Claude about bar 2
 open with the switch off: true, can type false, makes room true
 switched on: true, can type true, about Bar 2
@@ -29,5 +35,7 @@ asked: Question 2, asked safely: / How do I begin? / Title: Edit Test, Length: n
 no tracks: This project has no tracks yet
 asked: Question 3, asked safely: / The user has opened another piece since the last question. / And now? / Title: Edit Test, Length: no notes yet. Bar 2 and bars 1 to 2, not bar 99. / one two / <b>three</b>
 closed: true, room again true
+back to the app: true, can type false
+question goes along: app About the score open in Ravel: Why?| left ""
 nothing went wrong: true
 done

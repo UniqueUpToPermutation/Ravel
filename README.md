@@ -53,8 +53,8 @@ see what it is and who plays it.
 Turn on the **Claude** switch at the top right, and Claude can read the open score: its notes, its chords and the
 bars you selected. It can't change anything yet. [Set it up](#connect-claude) once first.
 
-Right-click a bar, a selection or a chord and choose **Ask Claude**, and the conversation opens beside the score.
-Bars that Claude mentions are links.
+Right-click a bar or a selection, or click a chord in the harmony bar, and choose **Ask Claude**. A new chat opens in
+the Claude app. Or talk in a panel beside the score, where bars that Claude mentions are links.
 
 ### Play from any bar
 
@@ -79,17 +79,18 @@ edit or click **Refresh**, and the playhead doesn't move. Click **Relaunch for l
 
 ### Connect Claude
 
-To talk with Claude inside Ravel, [install Claude Code](https://code.claude.com/docs/en/setup), run `claude` once in
-Terminal and sign in. Questions count toward your Claude plan. Ravel doesn't save the conversation, and it ends when
-you close Ravel.
+1. Get the [Claude desktop app](https://claude.com/download) and sign in.
+2. In Ravel, click **Ask Claude** at the top right, then **Add Ravel to the Claude app**, and choose **Install** in the
+   Claude app. You do this once.
+3. Turn on the **Claude** switch. It is off again each time you open Ravel.
 
-To use the Claude desktop app instead:
+**Ask Claude** then opens a new chat in the Claude app that starts with the bars you clicked. Add your question and send it.
 
-1. Open `Ravel.mcpb`, which comes with the app, and choose **Install** in the Claude desktop app.
-2. In Ravel, turn on the **Claude** switch. It is off again each time you open Ravel.
-3. Ask Claude about the piece, such as "Which chords are in the bars I selected?"
+The conversation can also be in a panel in Ravel: click **Ask Claude**, then **Talk in this panel**. That needs
+[Claude Code](https://code.claude.com/docs/en/setup); run `claude` once in Terminal to sign in. Ravel doesn't save the
+conversation, and it ends when you close Ravel.
 
-For Claude Code, run this once instead of step 1:
+To use Ravel from Claude Code itself, run this once:
 `claude mcp add --scope user ravel -- /Applications/Ravel.app/Contents/MacOS/ravel --mcp`
 
 ### Useful keys
