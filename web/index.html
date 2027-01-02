@@ -182,10 +182,12 @@
   .staves { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; fill: #16181d; --odd: #d9480f; --open: #c81e3a; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .staves .lines { stroke: #16181d; fill: none; }
   .staves .head { cursor: pointer; } .staves .touch { fill: transparent; }
-  .staves .plain { fill: #9aa1ad; } .staves .odd { fill: var(--odd); } .staves .open { fill: var(--open); }
+  .staves .plain { opacity: .4; }
   .staves .clash { fill: none; stroke: var(--odd); }
-  .staves ellipse { fill: none; stroke: var(--open); }
-  .staves .chosen { fill: #2557d6; }
+  .staves ellipse.odd { fill: #ffe3cc; stroke: var(--odd); } .staves ellipse.open { fill: #ffdfe3; stroke: var(--open); }
+  .staves .chosen .touch { fill: #2557d640; stroke: #2557d6; }
+  .swatch { position: absolute; border-radius: 2px; pointer-events: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .chip { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; } #harmonytracks .chip { margin: 0; }
   .staves .arrows { pointer-events: none; fill: none; } .staves .shaft { stroke: var(--odd); } .staves .tip { fill: var(--odd); } .staves .halo { stroke: #fff; }
   #staves .label { position: absolute; transform: translateY(-50%); padding: 1px 8px 1px 0; border-radius: 4px; background: #ffffffe6; color: #16181d; font: 14px/1.3 var(--serif); pointer-events: none; }
   #staves .playing { position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: #c2410c; opacity: .45; pointer-events: none; }

@@ -72,9 +72,9 @@ Tick **Roman numerals** in the View tab for a bar of Roman numerals over the sco
 does in its key. Changes of key are marked, and chords Ravel isn't sure about are gray. Click one to choose another reading.
 
 Tick **Harmony staves**, or press H, for two staves above the score with every instrument reduced to its chords.
-Dissonances are orange, with an arrow to the note they resolve to. Those that don't resolve are red. That includes
-dissonances inside a chord: its seventh, and a tritone, which has a bracket. Click one to
-see what it is and who plays it.
+Notes have the color of the instrument that plays them, as shown by the swatch at each staff. Dissonances are ringed: in orange,
+with an arrow to the note they resolve to, or in dashed red if they don't. That includes dissonances inside a chord: its seventh,
+and a tritone, which has a bracket. Click one to see what it is and who plays it.
 
 ### Ask Claude about your piece
 

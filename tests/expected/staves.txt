@@ -12,6 +12,9 @@ yes and in the staves
 F5 · ViolinPassing toneAgainst C major (I). Reached by step from E5, then goes by step to G5.
 yes a tritone in the chord
 B3 · LineTritone with F4, not resolvedBoth are in G seventh (V). Reached by leap from G3, then leaps down to G3.
+yes a swatch by each staff
+yes in the color of its notes
+yes both colors for both
 yes one arrow for both
 yes drawn as reduced
 yes every note adds more
