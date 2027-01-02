@@ -1,0 +1,50 @@
+start: 0-1920/72 slur 0.5, 1920-9600/71 accent+slur+tremolo 0.5 [-12,0,-12], 9600-10560/74 0.5
+yes the button shows a tie
+at the part clicked: 0-1920/72 slur 0.5, 1920-7680/71 accent+tremolo 0.5 [-12,-3,-6], 7680-9600/71 slur+tremolo 0.5 [-6,-9,-12], 9600-10560/74 0.5 selected=1920,7680 msg=
+yes as long as before
+yes undone in one step
+again: 0-1920/72 slur 0.5, 1920-7680/71 accent+tremolo 0.5 [-12,-3,-6], 7680-9600/71 slur+tremolo 0.5 [-6,-9,-12], 9600-10560/74 0.5 selected=1920,7680 msg=
+at the first tie: 0-1920/72 slur 0.5, 1920-3840/71 accent+tremolo 0.5 [-12,-9,-6], 3840-9600/71 slur+tremolo 0.5 [-6,-3,-12], 9600-10560/74 0.5 selected=1920,3840 msg=
+every tie of several notes: 0-1920/72 slur 0.5, 1920-3840/71 accent+tremolo 0.5 [-12,-9,-6], 3840-7680/71 tremolo 0.5 [-6,0,-6], 7680-9600/71 slur+tremolo 0.5 [-6,-9,-12], 9600-10560/74 0.5 selected=1920,3840,7680,9600 msg=
+nothing selected: 0-1920/72 slur 0.5, 1920-9600/71 accent+slur+tremolo 0.5 [-12,0,-12], 9600-10560/74 0.5 selected= msg=Select a tied note to break it, or a note to tie it to the next one.
+yes no tie here
+tied to the next: 0-1920/67 accent+slur 0.5, 1920-2880/67 0.5, 3840-4800/67 0.5, 4800-5760/69 0.5 selected=0 msg=
+yes undone
+tied to the one before: 0-960/67 accent 0.5, 960-2880/67 0.5, 3840-4800/67 0.5, 4800-5760/69 0.5 selected=960 msg=
+nothing to tie to: 0-960/67 accent 0.5, 960-1920/67 slur 0.5, 1920-2880/67 0.5, 3840-4800/67 0.5, 4800-5760/69 0.5 selected=4800 msg=There is no note of the same pitch right before or after this one to tie it to.
+several: 0-2880/67 accent 0.5, 3840-4800/67 0.5, 4800-5760/69 0.5 selected=0,3840,4800 msg=
+yes undone
+one note of a chord: 0-5760/60 0.5, 0-3840/64 0.5, 3840-5760/64 0.5 selected=0,3840 msg=
+the chord: 0-3840/60 0.5, 0-3840/64 0.5, 3840-5760/64 0.5, 3840-5760/60 0.5 selected=0,0,3840,3840 msg=
+and back: 0-5760/60 0.5, 0-5760/64 0.5 selected=0,0 msg=
+yes as it was
+yes the menu offers it
+Break the tie
+from the menu: 0-3840/60 0.5, 0-5760/64 0.5, 3840-5760/60 0.5 selected=0,3840 msg=
+Tie to the next note
+yes and ties it again
+slurred: 0-1920/72 slur 0.5, 1920-5760/71 slur 0.5, 1920-5760/67 slur 0.5, 5760-7680/74 0.5
+yes the tie of 71 is selected
+deleted: 0-1920/72 slur 0.5, 1920-3840/71 0.5, 1920-5760/67 slur 0.5, 3840-5760/71 slur 0.5, 5760-7680/74 0.5 selected= msg=
+yes nothing more to delete
+yes undone
+yes the tie of 67 is selected
+deleted: 0-1920/72 slur 0.5, 1920-5760/71 slur 0.5, 1920-3840/67 0.5, 3840-5760/67 slur 0.5, 5760-7680/74 0.5 selected= msg=
+yes nothing more to delete
+yes undone
+with L: 0-1920/72 slur 0.5, 1920-3840/71 0.5, 1920-5760/67 slur 0.5, 3840-5760/71 slur 0.5, 5760-7680/74 0.5 selected=1920,3840 msg=
+Break the tie
+from the menu: 0-1920/72 slur 0.5, 1920-3840/71 0.5, 1920-5760/67 slur 0.5, 3840-5760/71 slur 0.5, 5760-7680/74 0.5 selected=1920,3840 msg=
+yes the slur is its own
+slur deleted: 0-1920/72 0.5, 1920-5760/71 0.5, 1920-5760/67 0.5, 5760-7680/74 0.5 selected= msg=
+pages: ties=12 in two halves=true
+yes half 1 breaks it
+yes half 2 breaks it
+.abcjs-voice-name0 selected=true: This is the name of the track. Change it under Instruments in the Home tab.
+.abcjs-clef0 selected=true: Every staff needs a clef. Choose another one under Clef in the View tab.
+.abcjs-key-signature0 selected=true: A key signature can't be deleted. Choose another key under Key in the View tab.
+.abcjs-time-signature0 selected=true: The meter belongs to the whole project, so it can't be deleted here. Change it in Instrument X.
+.abcjs-tempo0 selected=true: The tempo belongs to the whole project, so it can't be deleted here. Change it in Instrument X.
+.abcjs-triplet0 selected=true: The 3 shows that these notes are triplets. To remove it, give the notes another length, or turn off Recognize triplets in the View tab.
+yes and the notes stay
+yes the word is selected

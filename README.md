@@ -152,6 +152,8 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | A–G | Write a note; add Shift to add it to the chord |
 | 2–7 | Note length, from a 32nd to a whole note |
 | Option+1 to 4 | Choose a voice |
+| L | Break a tied note, or tie a note to the next one of the same pitch |
+| Delete | Remove the selected notes or marking. Click a slur, tie, dynamic, hairpin or any other marking to select it |
 | ↑ ↓ | Move by step; add Shift for a semitone, or Cmd for an octave |
 | Drag a note | Change its pitch, along with any other selected notes |
 | Cmd+Z | Undo |

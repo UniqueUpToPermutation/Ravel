@@ -58,7 +58,7 @@ addEventListener("load", async () => {
   const real = tracks[0], names = [["staccato"], ["slur"], ["slur", "pizzicato"], ["slur"], ["slur", "tremolo"], ["slur", "scoop"], ["con-sordino"]];
   tracks[0] = []; for (let i = 0; i < 120; i++) tracks[0].push([i * 960, i * 960 + 960, 62 + i % 9, "", names[i % 7], 1, [.3, .3, .9, .9, .5][i % 5], null, null]);
   $("pages").click(); render(); await sleep(300);
-  const all = Editor._marks(), missed = new Set();
+  const all = Editor._marks().filter(m => m.sign.kind !== "fixed"), missed = new Set();
   for (const m of all) {
     // Crowded marks may cover each other, so a slur is tried at several points.
     const found = (m.sign.kind === "slur" ? [1, 2, 3, 4, 5, 6, 7] : [4]).some(k => { clickMark(m.sign.kind, "", m, k / 16);

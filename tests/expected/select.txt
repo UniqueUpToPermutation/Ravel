@@ -28,7 +28,7 @@ dynamic ff: bar=- mark=0,dynamic,2880,ff notes= caret=2880 boxes=1 picked=1
   staccato switched off: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
   hairpins: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.429(pizzicato) 71@0.5(pizzicato) 67@0.643(tenuto) msg=
 its dynamic: bar=- mark=0,dynamic,3840,p notes= caret=3840 boxes=1 picked=1
-  kept: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.429(pizzicato) 71@0.5(pizzicato) 67@0.643(tenuto) msg=This dynamic starts or ends a hairpin. Delete the hairpin first, or choose another dynamic.
+  kept: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.429(pizzicato) 71@0.5(pizzicato) 67@0.643(tenuto) msg=The hairpin needs this dynamic, as it starts or ends there. Delete the hairpin first, or choose another dynamic.
 hairpin: bar=- mark=0,hairpin,3840,< notes= caret=3840 boxes=0 picked=1
   deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.357(pizzicato) 71@0.357(pizzicato) 67@0.643(tenuto) msg=
 one note's hairpin: bar=- mark=0,shape,2880, notes= caret=2880 boxes=0 picked=1

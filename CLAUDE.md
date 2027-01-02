@@ -204,6 +204,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Selecting: `aim` in `editor.js` picks a note, then a marking, then the bar.
   `Score.markings` lists every marking as a sign with the notes it covers and how to
   erase it; `measure` ties signs to what abcjs drew.
+- Ties: a tied note is one note in the host. `tie` cuts it where a tie is drawn (`tiesOf`), or joins two; `cutNote` says which
+  articulations belong to its start or end. `FIXED` lists signs that can be selected but not deleted, and the reason shown.
 
 ## Claude
 

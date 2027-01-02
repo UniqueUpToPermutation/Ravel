@@ -588,7 +588,7 @@ const Editor = (() => {
   // The ribbon changes the notes under a selected marking.
   function adopt() {
     const m = picked();
-    if (!m) return;
+    if (!m || m.sign.why) return;
     S.mark = null;
     choose([m.sign, ...m.sign.also].flatMap(s => (s.kind === "dynamic" ? s.first : s.notes)
       .map(raw => ({ track: trackOf(view.voices[m.voice], s.layer), raw }))));
@@ -683,6 +683,127 @@ const Editor = (() => {
     });
     S.sel = made;
     commit(S.track, after);
+  }
+
+  // ---- Ties ----
+
+  // A held note is one note, drawn as several that are tied. These are the times in
+  // it at which a tie ends, so where it can be broken.
+  let knots = { of: null, at: null };
+  function tiesOf(track, raw) {
+    if (knots.of !== view) {
+      knots = { of: view, at: new Map() };
+      for (const m of view ? view.map : []) for (const n of m.notes) {
+        if (m.a <= n.on || m.a <= n.raw[0] || m.a >= n.raw[1]) continue;
+        const id = [trackOf(view.voices[m.voice], m.layer), ...n.raw.slice(0, 3)].join();
+        knots.at.set(id, [...new Set([...(knots.at.get(id) || []), m.a])].sort((a, b) => a - b));
+      }
+    }
+    return knots.at.get([track, ...raw.slice(0, 3)].join()) || [];
+  }
+
+  // The note of the same pitch that begins where this one ends, or ends where it begins.
+  function neighbor(track, raw, dir) {
+    const all = view.voices.flatMap(v => v.notes.filter(q => q.raw[2] === raw[2] && trackOf(v, q.layer) === track));
+    const me = all.find(q => same(q.raw, raw)), next = me && all.filter(q => q !== me && (dir > 0 ? q.on === me.off : q.off === me.on));
+    return next && next.length ? (next.find(q => q.layer === me.layer) || next[0]).raw : null;
+  }
+
+  // What belongs to the start of a note, and what to its end. A slur leads on to the next note.
+  const STARTS = ["accent", "scoop", "portamento"], ENDS = ["slur", "breath", "fall", "doit"];
+  const shaped = s => Math.max(...s) - Math.min(...s) < 0.5 ? null : s.map(x => Math.round(x * 10) / 10);
+
+  // Cuts a note at these times. The parts are struck again, and together sound as loud as it did.
+  function cutNote(n, times) {
+    const edges = [n[0], ...times, n[1]], last = edges.length - 2;
+    const loud = t => { const x = 2 * (t - n[0]) / (n[1] - n[0]), k = x < 1 ? 0 : 1; return n[7][k] + (n[7][k + 1] - n[7][k]) * (x - k); };
+    return edges.slice(1).map((b, k) => {
+      const a = edges[k], m = n.slice();
+      m[0] = a; m[1] = b;
+      if (k) m[3] = "";
+      m[4] = n[4].filter(x => !(k && STARTS.includes(x)) && !(k < last && ENDS.includes(x)));
+      if (n[7]) m[7] = shaped([loud(a), loud((a + b) / 2), loud(b)]);
+      return m;
+    });
+  }
+
+  // Makes one note of two. The first says how loud it is, and how it is written.
+  function joinNotes(a, b) {
+    const m = a.slice();
+    m[1] = b[1];
+    m[4] = [...new Set([...a[4].filter(x => !ENDS.includes(x)), ...b[4].filter(x => !STARTS.includes(x))])];
+    if (a[7] || b[7]) {
+      const x = a[7] || [0, 0, 0], y = b[7] || [0, 0, 0], half = (a[0] + b[1]) / 2, first = half < a[1], n = first ? a : b, s = first ? x : y;
+      const at = 2 * (half - n[0]) / (n[1] - n[0]), k = at < 1 ? 0 : 1;
+      m[7] = shaped([x[0], s[k] + (s[k + 1] - s[k]) * (at - k), y[2]]);
+    }
+    return m;
+  }
+
+  // Breaks the tied notes among those selected, or else ties notes of the same pitch. Of one
+  // note or chord, it breaks the tie before the part that was clicked, or the first one. Of
+  // several, it breaks every tie.
+  function tie() {
+    adopt();
+    const all = parts();
+    if (!all.length) return message("Select a tied note to break it, or a note to tie it to the next one.");
+    const ons = new Set(all.flatMap(p => p.sel.map(n => n[0]))), one = ons.size === 1 && !S.bar, at = S.caret && S.caret.t;
+    const breaks = all.some(p => p.sel.some(n => tiesOf(p.track, n).length));
+    // Worked out beforehand, as the page is drawn from the notes as they are now.
+    const plans = new Map(all.map(({ track, sel }) => {
+      const plan = { gone: [], made: [] };
+      if (breaks) for (const n of sel) {
+        const ties = tiesOf(track, n), times = !one ? ties : ties.includes(at) ? [at] : ties.slice(0, 1);
+        if (times.length) { plan.gone.push(n); plan.made.push(...cutNote(n, times)); }
+      }
+      else for (const n of sel) {
+        if (plan.gone.some(g => same(g, n))) continue;
+        let whole = n, next;
+        if (one) {
+          const before = neighbor(track, n, -1), after = neighbor(track, n, 1);
+          // While writing, it is the note just written that carries on the one before.
+          if (before && (S.input || !after)) { whole = joinNotes(before, n); plan.gone.push(before, n); }
+          else if (after) { whole = joinNotes(n, after); plan.gone.push(n, after); }
+        } else {
+          for (let end = n; (next = neighbor(track, end, 1)) && sel.some(x => same(x, next)); end = next) {
+            if (whole === n) plan.gone.push(n);
+            whole = joinNotes(whole, next); plan.gone.push(next);
+          }
+        }
+        if (whole !== n) plan.made.push(whole);
+      }
+      return [track, plan];
+    }));
+    if (![...plans.values()].some(p => p.made.length))
+      return message(one ? "There is no note of the same pitch right before or after this one to tie it to." : "None of the selected notes can be tied: they need the same pitch, without a rest between them.");
+    S.bar = null;
+    each(() => {
+      const { gone, made } = plans.get(S.track), has = (list, n) => list.some(x => same(x, n));
+      S.sel = [...S.sel.filter(n => !has(gone, n)), ...made].sort((a, b) => a[0] - b[0]);
+      commit(S.track, [...tracks[S.track].filter(n => !has(gone, n)), ...made]);
+    });
+  }
+
+  // For the menu: what can be done about a tie on the note under the pointer, or null.
+  function tieAt(event) {
+    const at = aim(event), sign = at && at.mark && at.mark.sign;
+    if (sign && sign.kind === "tie") return { name: "Break the tie", run() {
+      if (!S.on) toggle();
+      if (!S.on) return;
+      message(""); S.input = false; plain(); S.sel = [];
+      S.mark = at.mark.id; S.caret = { voice: at.mark.voice, t: sign.on };
+      refresh(); tie();
+    } };
+    if (!at || !at.hit || !holds(view.voices[at.e.voice], at.e.layer)) return null;
+    const track = trackOf(view.voices[at.e.voice], at.e.layer), raw = at.hit, tied = tiesOf(track, raw).length;
+    if (!tied && !neighbor(track, raw, 1) && !neighbor(track, raw, -1)) return null;
+    return { name: tied ? "Break the tie" : neighbor(track, raw, 1) ? "Tie to the next note" : "Tie to the note before", run() {
+      if (!S.on) toggle();
+      if (!S.on || !tracks[track].some(n => same(n, raw))) return;
+      message(""); S.input = false; plain();
+      S.track = track; S.sel = [raw]; S.layer = at.e.layer; S.caret = { voice: at.e.voice, t: at.e.a };
+      tie();
+    } };
   }
 
   function articulate(name) {
@@ -830,7 +951,14 @@ const Editor = (() => {
     const mark = picked();
     if (mark) {
       const signs = [mark.sign, ...mark.sign.also];
-      if (signs.some(s => s.anchors)) return message("This dynamic starts or ends a hairpin. Delete the hairpin first, or choose another dynamic.");
+      if (mark.sign.why) return message(mark.sign.why);
+      if (mark.sign.kind === "tie") {
+        adopt();
+        tie();
+        S.sel = []; S.others = []; // so that Delete doesn't go on to the notes
+        return draw();
+      }
+      if (signs.some(s => s.anchors)) return message("The hairpin needs this dynamic, as it starts or ends there. Delete the hairpin first, or choose another dynamic.");
       choose(signs.map(s => ({ s, track: trackOf(view.voices[mark.voice], s.layer) })).flatMap(({ s, track }) => s.notes.map(raw => ({ track, raw }))));
       S.mark = null;
       each(() => {
@@ -919,8 +1047,22 @@ const Editor = (() => {
 
     const drawn = [...Array(view.over ? view.over.lines : 0), ...view.voices.flatMap((v, voice) => v.data.slots.map((layer, k) => ({ voice, layer, first: !k })))]; // as abcjs counts them
 
+    // What a score can't do without can be selected too, to say how to change it.
+    function fixedSigns() {
+      for (const part of el("paper").querySelectorAll(Object.keys(FIXED).join())) {
+        const at = k => +(new RegExp("abcjs-" + k + "(\\d+)").exec(part.getAttribute("class")) || [])[1];
+        const own = drawn[at("v")], kind = Object.keys(FIXED).find(k => part.matches(k));
+        if (!own) continue;
+        const on = (view.measures[at("mm")] || view.measures[0]).start;
+        addMark(own.voice, { kind: "fixed", label: kind + at("l"), on, to: on, layer: own.layer, first: [], notes: [], also: [], why: FIXED[kind] }, part, inStage(part.getBoundingClientRect()));
+      }
+    }
+
     // Articulations and words are drawn inside the note they belong to.
     function signsOn(svg, m) {
+      const sung = svg.querySelector(".abcjs-lyric"), singer = sung && m.notes.find(n => n.on === m.a && Score.cleanLyric(n.raw[3]));
+      if (singer) addMark(m.voice, { kind: "lyric", label: "", on: m.a, to: m.a, layer: m.layer, first: [singer.raw], notes: [singer.raw], also: [],
+        erase: n => [...n.slice(0, 3), "", ...n.slice(4)] }, sung, inStage(sung.getBoundingClientRect()));
       const own = view.voices[m.voice].data.signs.filter(s => s.on === m.a && s.layer === m.layer);
       for (const s of own.filter(s => s.kind === "mark"))
         for (const part of svg.querySelectorAll(`[data-name="${GLYPHS[s.label]}"]`)) addMark(m.voice, s, part, inStage(part.getBoundingClientRect()));
@@ -958,6 +1100,7 @@ const Editor = (() => {
         .map(({ e, stem }) => { const b = inStage(stem.getBoundingClientRect()); return { e, x: (b.left + b.right) / 2 }; }));
       beams.push({ part, joins: stems.get(row).filter(s => s.x > r.left - 2 && s.x < r.right + 2).map(s => s.e) });
     }
+    const ties = new Map(); // by what they lead to, as a chord has several
     for (const part of el("paper").querySelectorAll(".abcjs-bar, .abcjs-dynamics, .abcjs-slur")) {
       const at = k => +(new RegExp("abcjs-" + k + "(\\d+)").exec(part.getAttribute("class")) || [])[1];
       if (!drawn[at("v")]) continue;
@@ -966,6 +1109,18 @@ const Editor = (() => {
       const r = inStage(part.getBoundingClientRect()), x = (r.left + r.right) / 2;
       if (part.matches(".abcjs-bar")) { if (first) staff.bars.push(x); continue; }
       const { row, signs, dynamics } = rowOf(staff, voice, layer);
+      if (part.matches(".abcjs-tie")) {
+        // After a line break, a tie begins before the first note of the line.
+        const from = row.filter(e => e.left <= r.left + 3).pop(), time = from ? from.b : row.length ? row[0].a : 0;
+        const held = (from || row[0] || { notes: [] }).notes.filter(n => n.on < time && n.off > time);
+        const id = [staves.indexOf(staff), voice, layer, time].join();
+        // abcjs also calls the rest of a slur a tie, after a line break. There no note is held.
+        if (held.length) {
+          if (!ties.has(id)) ties.set(id, { voice, layer, time, held, drawn: [] });
+          ties.get(id).drawn.push({ part, r });
+          continue;
+        }
+      }
       if (part.matches(".abcjs-slur")) {
         const e = row.filter(e => e.left <= x).pop() || row[0];
         const s = e && signs.find(s => s.on <= e.a && e.a <= s.to);
@@ -975,6 +1130,14 @@ const Editor = (() => {
         if (dynamics.length) addMark(voice, dynamics.reduce((a, b) => off(b.e) < off(a.e) ? b : a).s, part, r);
       }
     }
+    // The ties of a chord are in the order of its notes.
+    for (const { voice, layer, time, held, drawn } of ties.values()) {
+      const end = ({ part }) => part.getPointAtLength(0).matrixTransform(part.getScreenCTM()).y;
+      const notes = held.sort((a, b) => b.p - a.p), parts = drawn.map(d => ({ ...d, y: end(d) })).sort((a, b) => a.y - b.y);
+      if (notes.length === parts.length) parts.forEach(({ part, r }, k) =>
+        addMark(voice, { kind: "tie", label: String(notes[k].p), on: time, to: time, layer, first: [notes[k].raw], notes: [notes[k].raw], also: [] }, part, r));
+    }
+    fixedSigns();
     for (const part of el("paper").querySelectorAll(".abcjs-staff-extra")) { // clefs, keys and meters
       const at = k => +(new RegExp("abcjs-" + k + "(\\d+)").exec(part.getAttribute("class")) || [])[1];
       const staff = drawn[at("v")] && staves[at("l") * view.voices.length + drawn[at("v")].voice];
@@ -1000,26 +1163,38 @@ const Editor = (() => {
   const GLYPHS = { ".": "scripts.staccato", "!tenuto!": "scripts.tenuto", "!accent!": "scripts.sforzato", "!trill!": "scripts.trill",
     "!///!": "flags.ugrace", "!open!": "scripts.open", "!+!": "scripts.stopped", "!breath!": "," };
 
+  // Signs that can't be deleted, and why.
+  const FIXED = {
+    ".abcjs-tempo": "The tempo belongs to the whole project, so it can't be deleted here. Change it in Instrument X.",
+    ".abcjs-time-signature": "The meter belongs to the whole project, so it can't be deleted here. Change it in Instrument X.",
+    ".abcjs-key-signature": "A key signature can't be deleted. Choose another key under Key in the View tab.",
+    ".abcjs-clef": "Every staff needs a clef. Choose another one under Clef in the View tab.",
+    ".abcjs-triplet": "The 3 shows that these notes are triplets. To remove it, give the notes another length, or turn off Recognize triplets in the View tab.",
+    ".abcjs-voice-name": "This is the name of the track. Change it under Instruments in the Home tab."
+  };
+
   // A marking may be drawn in several pieces, which share an id.
   function addMark(voice, sign, part, box) {
     if (sign) marks.push({ id: [voice, sign.kind, sign.on, sign.label, ...(sign.layer ? [sign.layer] : [])].join(), voice, sign, part, box });
   }
 
-  // The marking at a point on the stage. Slurs count only near the curve itself.
+  // The marking at a point on the stage, or close to it, as many are small. Slurs and ties
+  // count only near the curve itself, and signs that can't be deleted only right on them.
+  const NEAR = 6;
   function markAt(x, y) {
-    const outside = b => Math.max(b.left - x, x - b.right, b.top - y, y - b.bottom);
-    const near = marks.filter(m => m.sign.kind !== "slur" && outside(m.box) <= 4);
-    const best = near.length ? near.reduce((a, b) => outside(b.box) < outside(a.box) ? b : a) : null;
+    const outside = b => Math.max(b.left - x, x - b.right, b.top - y, y - b.bottom), curved = m => /^(slur|tie)$/.test(m.sign.kind);
+    const closest = list => list.length ? list.reduce((a, b) => outside(b.box) < outside(a.box) ? b : a) : null;
+    const best = closest(marks.filter(m => !curved(m) && m.sign.kind !== "fixed" && outside(m.box) <= NEAR));
     if (best && outside(best.box) <= 0) return best;
     const origin = el("stage").getBoundingClientRect();
-    const slur = marks.find(m => {
-      if (m.sign.kind !== "slur" || outside(m.box) > 4) return false;
+    let curve = null, off = NEAR + 1;
+    for (const m of marks) {
+      if (!curved(m) || outside(m.box) > NEAR) continue;
       const back = m.part.getScreenCTM().inverse();
-      for (let dy = -4; dy <= 4; dy++)
-        if (m.part.isPointInFill(new DOMPoint(x + origin.left, y + origin.top + dy).matrixTransform(back))) return true;
-      return false;
-    });
-    return slur || best;
+      for (let dy = -NEAR; dy <= NEAR; dy++)
+        if (Math.abs(dy) < off && m.part.isPointInFill(new DOMPoint(x + origin.left, y + origin.top + dy).matrixTransform(back))) { curve = m; off = Math.abs(dy); }
+    }
+    return curve || best || closest(marks.filter(m => m.sign.kind === "fixed" && outside(m.box) <= 1));
   }
 
   // The bars of a staff run from barline to barline.
@@ -1360,7 +1535,7 @@ const Editor = (() => {
     if (S.bar) box("box bar", S.bar.voice, S.bar.last, S.bar.from, S.bar.to);
     const chosen = parts(), pieces = marks.filter(m => m.id === S.mark);
     pieces.forEach(m => m.part && m.part.classList.add("picked"));
-    if (pieces.length && !/slur|hairpin|shape/.test(pieces[0].sign.kind)) {
+    if (pieces.length && !/slur|tie|hairpin|shape/.test(pieces[0].sign.kind)) {
       const edge = (side, pick) => pick(...pieces.map(m => m.box[side])), left = edge("left", Math.min) - 3, top = edge("top", Math.min) - 3;
       put("box", { left: left + "px", top: top + "px", width: edge("right", Math.max) + 3 - left + "px", height: edge("bottom", Math.max) + 3 - top + "px" });
     }
@@ -1843,6 +2018,7 @@ const Editor = (() => {
     dot: icon(head(6.6, 15) + '<path d="M9.5 14V3"/><circle class="f" cx="14" cy="14.5" r=".9"/>'),
     trip: icon('<path d="M3 9V6h4M17 9V6h-4"/><text class="f" stroke="none" x="10" y="9.5" text-anchor="middle" font-size="9" font-weight="700">3</text>' +
       [4, 10, 16].map(x => `<circle class="f" cx="${x}" cy="15" r="1.5"/>`).join("")),
+    tie: icon(head(4.2, 11.5) + head(13.2, 11.5) + '<path d="M6.5 10.5V2.5M15.5 10.5V2.5M4.6 15c2.6 3.4 6.8 3.4 9.4 0"/>'),
     rest: icon('<path d="M8 3l4 4.6L9.2 11l3.6 4c-3-1-4.6.6-2.6 2.6" stroke-width="1.9"/>'),
     roll: icon('<path d="M2 4.500h16M2 10h16M2 15.500h16" stroke-width=".9"/><path class="f" stroke="none" d="M3 11h5.500v3.400H3zM8.500 5.600h4v3.400h-4zM12.500 11H18v3.400h-5.500z"/>'),
     listen: icon('<rect x="7.500" y="2.500" width="5" height="9" rx="2.500"/><path d="M4.500 9.500a5.500 5.500 0 0 0 11 0M10 15v2.500M7 17.500h6"/>'),
@@ -2012,6 +2188,7 @@ const Editor = (() => {
     group("input", "Note length", "grid icons", ...LENGTHS.map(([name, ticks, key]) => button("len" + ticks, name + " note", key, () => setLength(ticks))));
     group("input", "Rhythm", "", button("dot", "Dotted", ".", () => { S.dot = !S.dot; S.trip = false; resize(); draw(); }, big),
       button("trip", "Triplet", "T", () => { S.trip = !S.trip; S.dot = false; resize(); draw(); }, big),
+      button("tie", "Tie", "L", tie, { ...big, title: "Tie notes of the same pitch, or break a tied note (L)" }),
       button("rest", "Rest", "0", () => S.input ? insert(null) : remove(), big));
     group("input", "Voice", "grid icons pairs", ...["first", "second", "third", "fourth"].map((color, k) => button("voice" + (k + 1), "Voice " + (k + 1), "Option+" + (k + 1), () => setVoice(k),
       { label: `<span class="sign ${color}" aria-hidden="true">${k + 1}</span>` })));
@@ -2066,6 +2243,7 @@ const Editor = (() => {
     const layers = S.input || !view ? [] : view.voices.flatMap(v => v.notes.filter(q => parts().some(p => p.track === trackOf(v, q.layer) && p.sel.some(n => same(n, q.raw)))).map(q => q.layer));
     [0, 1, 2, 3].forEach(k => press("voice" + (k + 1), layers.length ? layers.every(l => l === k) : S.layer === k));
     [2, 3].forEach(k => controls["voice" + (k + 1)].disabled = k >= choices());
+    press("tie", S.mark && picked() ? picked().sign.kind === "tie" : view && parts().some(p => p.sel.some(n => tiesOf(p.track, n).length)));
     press("dot", S.dot); press("trip", S.trip);
     press("flat", S.acc === -1); press("natural", S.acc === 0); press("sharp", S.acc === 1);
     press("edit", S.on); Settings.show();
@@ -2330,6 +2508,7 @@ const Editor = (() => {
     else if (/^[rR]$/.test(k)) toggleRoll();
     else if (/^[mM]$/.test(k)) Listen.toggle();
     else if (/^[tT]$/.test(k)) controls.trip.onclick();
+    else if (/^[lL]$/.test(k)) controls.tie.onclick();
     else if (/^[a-gA-G]$/.test(k)) {
       if (!S.input) message("Press N to start note input.");
       else if (voice()) insert(letterPitch(k.toUpperCase(), e.shiftKey), e.shiftKey, writtenAs(k.toUpperCase()));
@@ -2405,5 +2584,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { exchange, did, control, put, replacing, rest, handsFor, staffAt, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, grownLines, growth, paperWidth, zoom, staffs, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, voiceAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { exchange, tieAt, did, control, put, replacing, rest, handsFor, staffAt, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, grownLines, growth, paperWidth, zoom, staffs, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, voiceAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, renameTrack, proposeTracks, proposeDone, undo: () => history(undo, redo), redo: () => history(redo, undo), steps: () => ({ undo: undo.length, redo: redo.length }), WAITING, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();
