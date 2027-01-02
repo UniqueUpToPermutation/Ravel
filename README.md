@@ -114,6 +114,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | Home, or Cmd+Shift+← | Move the playhead to the start |
 | I | Add or remove instruments |
 | N | Turn note input on or off |
+| M | Record: sing from the caret on, in time with a click. Check the notes, then add them to the score |
 | R | Turn the piano roll on or off |
 | A–G | Write a note; add Shift to add it to the chord |
 | 2–7 | Note length, from a 32nd to a whole note |
@@ -171,4 +172,5 @@ To block merging when a test fails, import `.github/protect-main.json` once unde
 ## Credits
 
 Notation is drawn by [abcjs](https://www.abcjs.net) (MIT; see [its license](web/abcjs-LICENSE.md)).
+Singing is heard by [SwiftF0](https://github.com/lars76/swift-f0) (MIT; see [its license](web/pitch-LICENSE.md)), on your computer.
 Ravel is an independent project, not made by Dreamtonics.

@@ -88,6 +88,15 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - A press that turns editing on draws the page again, so the browser sends no click for it:
   `released` finishes it. Test presses on the notehead itself, as `tests/drivers/delete.js` does.
 - During note input, Delete with nothing selected takes back the note before the caret.
+- Recording (M, `listen.js`): microphone > `capture.js` > `pitch.js` (notes in seconds, in a worker) > `rhythm.js` (notes in ticks) >
+  `Editor.layDraft`. `pitch.js` runs SwiftF0 in plain JavaScript; `scripts/pitch-weights.py` makes its weights. Nothing is added to the Rust side but
+  permission for the microphone. The sound stays in the page's memory until the take is added or discarded; **never save or send it**.
+  `Listen.check` takes notes as `{ start, end, pitch, sure }` from anywhere, so MIDI and the piano can come in there. Piano by microphone is next
+  (Transkun did best in trials), then step by step, then MIDI.
+- A take is a draft, in teal, by the user's choice: `tracks` shows it, but the host hears nothing until "Add to score", which is one step to undo. While it is open,
+  `draft` in `editor.js` has its own undo steps, `send` keeps changes to its notes and refuses others, and Claude and the Instruments window have to wait.
+- `Rhythm.write` finds how late and how uneven the singer was from the take itself, and moves it by octaves to where the part lies.
+  `localStorage.late` remembers the lateness of this computer. `tests/listen.js` tests hearing and rhythm with made-up singing.
 - Settings: key, shortest note, triplets and what's shown belong to the piece, clefs and
   staves to a track. The format (top of `settings.js`) is ours, versioned and the same for
   every host; the script in the host keeps it. Here that is script data on the project and
@@ -249,6 +258,8 @@ Not yet confirmed in the real Instrument X:
 - adding and removing tracks: whether a copy keeps its instrument, and whether a removed one comes back whole
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
+- the microphone inside the app's web view on a Mac (`getUserMedia` on a `ravel:` page), and its permission prompt. It needs `Ravel.app`, as
+  `cargo run` has no usage text. Recording was tried in Chromium, also with recorded voices
 - Claude's changes, and how many notes the host confirms within 4 seconds (`MOST` in `editor.js`)
 
 Also untested: printing, dark mode, Intel Macs, macOS's paste permission prompt.

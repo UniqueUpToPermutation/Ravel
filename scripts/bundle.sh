@@ -20,7 +20,7 @@ case $(uname) in MINGW*|MSYS*)
   folder=dist/Ravel
   rm -rf "$folder" dist/Ravel-*-windows.zip; mkdir -p "$folder"
   cp target/x86_64-pc-windows-msvc/release/ravel.exe "$folder/Ravel.exe"
-  cp web/abcjs-LICENSE.md "$folder/"
+  cp web/abcjs-LICENSE.md web/pitch-LICENSE.md "$folder/"
   extension target/x86_64-pc-windows-msvc/release/ravel.exe win32
   /c/Windows/System32/tar.exe -a -c -f dist/extension.zip -C dist/extension manifest.json icon.png server
   mv dist/extension.zip "$folder/Ravel.mcpb"; rm -rf dist/extension
@@ -44,7 +44,7 @@ rm -rf "$app" dist/Ravel-*-macos.zip
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/ravel"
 cp assets/icon.icns "$app/Contents/Resources/"
-cp web/abcjs-LICENSE.md "$app/Contents/Resources/"
+cp web/abcjs-LICENSE.md web/pitch-LICENSE.md "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -60,21 +60,28 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Ravel listens while you record, to write down the notes you sing. The sound stays on this computer and is not saved.</string>
 </dict></plist>
 P
 extension "$app/Contents/MacOS/ravel" darwin
-sign() {
+# A signed app may use the microphone only if it says so.
+cat > dist/entitlements.plist <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.security.device.audio-input</key><true/></dict></plist>
+P
+sign() { # FILE [OPTIONS]
   if [ -n "${SIGN_ID:-}" ]; then
-    codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$1"
+    codesign --force --options runtime --timestamp --sign "$SIGN_ID" "${@:2}" "$1"
   else
-    codesign --force --sign - "$1"
+    codesign --force --sign - "${@:2}" "$1"
   fi
 }
 sign dist/extension/server/ravel
 ditto -c -k dist/extension dist/Ravel.mcpb
 cp dist/Ravel.mcpb "$app/Contents/Resources/" # for the button that adds Ravel to the Claude app
-sign "$app" # last, as it covers everything inside
-rm -rf dist/extension dist/zip; mkdir dist/zip
+sign "$app" --entitlements dist/entitlements.plist # last, as it covers everything inside
+rm -rf dist/extension dist/entitlements.plist dist/zip; mkdir dist/zip
 ditto "$app" dist/zip/Ravel.app; cp dist/Ravel.mcpb dist/zip/
 ditto -c -k dist/zip "dist/Ravel-$version-macos.zip"; rm -rf dist/zip
 echo "Built $app and dist/Ravel.mcpb for: ${targets[*]}"

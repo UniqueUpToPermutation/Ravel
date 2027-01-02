@@ -21,7 +21,7 @@ use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::WindowBuilder;
-use wry::{WebContext, WebViewBuilder, http::Response};
+use wry::{PermissionKind, PermissionResponse, WebContext, WebViewBuilder, http::Response};
 
 const PANEL: &str = include_str!("../panel/RavelPanel.js");
 
@@ -38,6 +38,11 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
         "/" => ("text/html; charset=utf-8", include_bytes!("../web/index.html")),
         "/score.js" => ("text/javascript", include_bytes!("../web/score.js")),
         "/harmony.js" => ("text/javascript", include_bytes!("../web/harmony.js")),
+        "/listen.js" => ("text/javascript", include_bytes!("../web/listen.js")),
+        "/capture.js" => ("text/javascript", include_bytes!("../web/capture.js")),
+        "/pitch.js" => ("text/javascript", include_bytes!("../web/pitch.js")),
+        "/pitch-weights.js" => ("text/javascript", include_bytes!("../web/pitch-weights.js")),
+        "/rhythm.js" => ("text/javascript", include_bytes!("../web/rhythm.js")),
         "/numerals.js" => ("text/javascript", include_bytes!("../web/numerals.js")),
         "/reduction.js" => ("text/javascript", include_bytes!("../web/reduction.js")),
         "/staves.js" => ("text/javascript", include_bytes!("../web/staves.js")),
@@ -196,6 +201,11 @@ fn main() {
     let webview = builder
         .with_incognito(test.is_some()) // tests start without saved settings
         .with_custom_protocol("ravel".into(), |_, request| page(request.uri().path()))
+        // The page is Ravel's own. The system still asks the user about the microphone.
+        .with_permission_handler(|kind| match kind {
+            PermissionKind::Microphone => PermissionResponse::Allow,
+            _ => PermissionResponse::Deny,
+        })
         .with_navigation_handler(|url| url.starts_with("ravel:") || (cfg!(windows) && url.starts_with("http://ravel.localhost/")))
         .with_ipc_handler(move |request| {
             let Ok(message) = serde_json::from_str::<Value>(request.body()) else { return };
