@@ -10,7 +10,7 @@ function getClientInfo() {
     "name": SCRIPT_TITLE,
     "category": "Utilities",
     "author": "Local",
-    "versionNumber": 5,
+    "versionNumber": 6,
     "minEditorVersion": 65537,
     "type": "SidePanelSection"
   };
@@ -240,11 +240,13 @@ function readMeta() {
   var meters = [];
   for(var j = 0; j < marks.length; j ++)
     meters.push([marks[j].position, marks[j].numerator, marks[j].denominator]);
-  var current = SV.getMainEditor().getCurrentTrack();
+  var current = null;
+  try { current = SV.getMainEditor().getCurrentTrack(); } catch(e) { } // it may just have been removed
   return {
     "t": "meta",
     "protocol": 2, // 2: our own articulation names, and settings
     "storage": typeof project.setScriptData == "function",
+    "arrange": typeof project.addTrack == "function" && typeof project.removeTrack == "function",
     "settings": readSettings(project),
     "file": String(project.getFileName() || "").split(/[\/\\]/).pop(),
     "tracks": tracks,
@@ -404,6 +406,59 @@ function groupFor(track, on, off) {
   return created;
 }
 
+// ---- Adding and removing tracks ----
+
+// Scripts can't choose the instrument a track plays. A copy of a track keeps it, so
+// "like" names a track to copy without its notes. Otherwise the user has to choose it.
+var removed = {}; // copies of removed tracks by key, so undo restores every detail
+
+function sameTrack(index, name, notes) {
+  var track = SV.getProject().getTrack(index);
+  if(!track || track.getName() != name || (notes !== undefined && readTrack(index).notes.length != notes))
+    throw new Error("the track changed in the meantime, so try again");
+  return track;
+}
+
+function emptyCopy(track) {
+  var copy = track.clone();
+  for(var g = copy.getNumGroups() - 1; g >= 0; g --) {
+    var ref = copy.getGroupReference(g);
+    if(!ref.isMain()) copy.removeGroupReference(g);
+    else if(ref.getTarget().getNumNotes())
+      throw new Error("the notes of " + track.getName() + " can't be left out of a copy, so add this track in Instrument X");
+  }
+  if(typeof copy.getScriptData == "function" && copy.getScriptData(SETTINGS) !== undefined)
+    copy.removeScriptData(SETTINGS);
+  return copy;
+}
+
+// Returns the index of the track that came or went.
+function arrange(op) {
+  var project = SV.getProject(), track, at;
+  if(op.k == "track-del") {
+    if(project.getNumTracks() < 2) throw new Error("a project needs at least one track");
+    track = sameTrack(op.i, op.name, op.notes);
+    removed[op.key] = { "track": track.clone(), "notes": op.notes };
+    project.removeTrack(op.i);
+    return op.i;
+  }
+  if(op.k == "track-back") {
+    var saved = removed[op.key];
+    if(!saved) throw new Error("Ravel no longer has a copy of that track, so choose Undo in Instrument X");
+    at = project.addTrack(saved.track.clone());
+  } else {
+    track = typeof op.like == "number" ? emptyCopy(sameTrack(op.like, op.likeName)) : SV.create("Track");
+    track.setName(op.name);
+    at = project.addTrack(track);
+  }
+  if(typeof at != "number") at = project.getNumTracks() - 1;
+  if(saved && readTrack(at).notes.length != saved.notes) {
+    project.removeTrack(at);
+    throw new Error("the track didn't come back whole, so choose Undo in Instrument X");
+  }
+  return at;
+}
+
 function applyOp(op) {
   if(op.k == "read") return;
   if(op.k == "settings") return writeSettings(op);
@@ -487,14 +542,23 @@ function checkForEdits() {
       var batch = match ? JSON.parse(match[1]) : null;
       if(batch && batch.id !== lastEdit) {
         lastEdit = batch.id;
-        var errors = [], touched = {}, undo = false, settings = false;
+        var errors = [], touched = {}, undo = false, settings = false, at = null;
         for(var i = 0; i < batch.ops.length; i ++) {
           var op = batch.ops[i];
           try {
             if(op.k == "settings") settings = true;
-            if(op.i !== undefined || op.k == "settings") {
+            var arranges = /^track-/.test(op.k);
+            if(op.i !== undefined || op.k == "settings" || arranges) {
               if(!undo) SV.getProject().newUndoRecord();
               undo = true;
+            }
+            if(arranges) { // later tracks have other numbers now
+              at = arrange(op);
+              touched = {};
+              for(var key in sent) if(/^track/.test(key) && Number(key.slice(5)) >= at) delete sent[key];
+              for(var n = at; n < SV.getProject().getNumTracks(); n ++) touched[n] = true;
+              delete sent.meta;
+              continue;
             }
             if(op.i !== undefined) touched[op.i] = true;
             applyOp(op);
@@ -502,12 +566,12 @@ function checkForEdits() {
             errors.push(op.k + ": " + (e && e.message || e));
           }
         }
-        var ack = frame({ "t": "ack", "id": batch.id, "errors": errors });
+        var ack = frame({ "t": "ack", "id": batch.id, "errors": errors, "at": at });
         if(batch.reply == "clipboard") {
           // Nothing is listening to our output, so the answer goes back the same way.
           SV.setHostClipboard(answer(touched, batch.ops) + ack);
         } else {
-          if(settings) sendIfChanged("meta", readMeta());
+          if(settings || at !== null) sendIfChanged("meta", readMeta());
           for(var t in touched) sendIfChanged("track" + t, readTrack(Number(t)));
           SV.print(ack);
         }

@@ -1,0 +1,143 @@
+// The Instruments window: adds tracks to the project and removes them. Each change
+// is made at once and is one step to undo, notes and all.
+//
+// A host may not let Ravel choose which instrument a track plays. A new track gets
+// the sound of one that is already there for the same instrument; for others the
+// user chooses it in the host, and the window says so.
+const Instruments = (() => {
+  const FAMILIES = {
+    Strings: ["Violin", "Viola", "Cello", "Double Bass"],
+    Woodwinds: ["Piccolo", "Flute", "Oboe", "Clarinet", "Bassoon"],
+    Brass: ["Horn", "Trumpet", "Trombone", "Tuba"],
+    Saxophones: ["Alto Saxophone", "Tenor Saxophone"]
+  };
+  const ALSO = { "french horn": "horn", "contrabass": "double bass", "string bass": "double bass", "violoncello": "cello", "alto sax": "alto saxophone", "tenor sax": "tenor saxophone" };
+  const SOUND = '<svg class="i" viewBox="0 0 20 20" role="img" aria-label="Plays at once"><path class="f" d="M3 8v4h3l4 3.500v-11L6 8z"/><path d="M13 7.500a3.500 3.500 0 010 5M15.300 5a7 7 0 010 10"/></svg>';
+  const box = document.getElementById("instruments");
+  let working = false, steps = 0, mute = [], said = "", problem = false, added = null;
+
+  const make = (tag, text = "", look = "") => Object.assign(document.createElement(tag), { textContent: text, className: look });
+  const kind = name => { const what = Score.instrument(name); return ALSO[what] || what; };
+  const nameOf = i => meta.tracks[i].name || "Track " + (i + 1);
+  const mates = name => kind(name) ? order().filter(i => kind(meta.tracks[i].name) === kind(name)) : [];
+
+  // Tracks to take the sound from, best first. Those whose sound the user has yet to choose have none to give.
+  const silentTrack = i => mute.includes(meta.tracks[i].name);
+  const sources = name => mates(name).sort((a, b) => silentTrack(a) - silentTrack(b));
+
+  // "Violin" is followed by "Violin 2", and "Horn 3" by "Horn 4".
+  function nextName(name) {
+    const same = mates(name);
+    if (!same.length) return name;
+    const numbers = same.map(i => +(/(\d+)\)?$/.exec(meta.tracks[i].name.trim()) || [])[1] || 0);
+    return Score.baseName(meta.tracks[same[0]].name) + " " + (Math.max(same.length, ...numbers) + 1);
+  }
+
+  async function run(work, done) {
+    if (working) return;
+    working = true; draw();
+    const wrong = await work();
+    working = false;
+    problem = !!wrong; said = wrong || done();
+    draw();
+  }
+
+  function add(wanted) {
+    const like = sources(wanted)[0] ?? null, quiet = like === null || silentTrack(like), from = like === null ? "" : nameOf(like), name = /\d\)?$/.test(wanted) ? wanted : nextName(wanted);
+    return run(() => Editor.addTrack(name, like), () => {
+      steps++; added = name;
+      if (quiet) mute.push(name);
+      return `Added ${name}` + (quiet ? "." : `, with the sound of ${from}.`);
+    });
+  }
+
+  function remove(i) {
+    const name = nameOf(i), count = tracks[i].length;
+    return run(() => Editor.removeTrack(i), () => {
+      steps++; added = null;
+      return `Removed ${name}` + (count ? ` and its ${count} ${count === 1 ? "note" : "notes"}.` : ".");
+    });
+  }
+
+  function back() {
+    const count = meta.tracks.length; // hosts add tracks at the end, so that is where one comes back
+    return run(() => Editor.undo(), () => {
+      steps--; added = meta.tracks.length > count ? meta.tracks[meta.tracks.length - 1].name : null;
+      return added ? `${added} is back, as the last track.` : "Undone.";
+    });
+  }
+
+  const button = (text, look, run, off = false) => Object.assign(make("button", text, look), { type: "button", disabled: off || working, onclick: run });
+
+  function draw() {
+    if (!box.open) return;
+    const scrolled = [...box.querySelectorAll("section")].map(s => s.scrollTop), typed = box.querySelector("input")?.value || "";
+    const title = make("h2", "Instruments"), panes = make("div", "", "panes"), left = make("section"), right = make("section");
+    title.id = "instrumentstitle";
+
+    left.append(make("h3", "Add"));
+    for (const family in FAMILIES) {
+      const row = make("div", "", "choices");
+      for (const name of FAMILIES[family]) {
+        const b = button("+ " + name, "", () => add(name)), ready = sources(name).filter(i => !silentTrack(i));
+        b.setAttribute("aria-label", "Add " + name);
+        if (ready.length) b.insertAdjacentHTML("beforeend", SOUND);
+        b.title = ready.length ? "Gets the sound of " + nameOf(ready[0]) : "You choose its sound in Instrument X";
+        row.append(b);
+      }
+      left.append(make("h4", family), row);
+    }
+    const form = make("form"), other = make("input");
+    Object.assign(other, { placeholder: "Name", value: typed, maxLength: 60 }); other.setAttribute("aria-label", "Name of another instrument");
+    form.append(other, Object.assign(button("Add", "outlined"), { type: "submit" }));
+    form.onsubmit = e => { e.preventDefault(); const name = other.value.trim(); if (name && !working) { other.value = ""; add(name); } };
+    const hint = make("p", "", "hint");
+    hint.innerHTML = SOUND;
+    hint.append(" plays at once, with the sound of the one you have. For the others, choose the sound in Instrument X.");
+    left.append(make("h4", "Another instrument"), form, hint);
+
+    const list = make("ul"), all = order();
+    for (const i of all) {
+      const row = make("li"), notes = tracks[i], name = nameOf(i);
+      const b = button("Remove", "", () => remove(i), !notes || all.length < 2);
+      b.setAttribute("aria-label", "Remove " + name);
+      b.title = all.length < 2 ? "Add another instrument before you remove this one" : notes ? "" : "Still loading";
+      if (added === meta.tracks[i].name) row.className = "new";
+      row.append(Object.assign(make("b", name), { title: name }), make("span", !notes ? "Loading…" : notes.length ? notes.length + (notes.length === 1 ? " note" : " notes") : "No notes"), b);
+      list.append(row);
+    }
+    right.append(make("h3", "In this score"), list);
+    panes.append(left, right);
+
+    const foot = make("footer"), silent = mute.filter(name => meta.tracks.some(t => t.name === name));
+    const ask = silent.length ? ` In Instrument X, choose the sound of ${new Intl.ListFormat("en").format(silent)}.` : "";
+    const status = make("p", working ? "Working…" : said + (problem ? "" : ask), problem && !working ? "problem" : "");
+    status.setAttribute("role", "status");
+    foot.append(status, button("Undo", "outlined", back, !steps), Object.assign(button("Done", "main", () => box.close()), { disabled: false }));
+    box.replaceChildren(title, panes, foot);
+    [left, right].forEach((s, k) => s.scrollTop = scrolled[k] || 0);
+    const fresh = list.querySelector(".new");
+    if (fresh && !working) fresh.scrollIntoView({ block: "nearest" });
+    if (!working) foot.lastChild.focus({ preventScroll: true });
+  }
+
+  function open() {
+    if (box.open) return;
+    Editor.message("");
+    if (!Editor.attached()) return Editor.message("A pasted score is view-only, so its instruments can't be changed.");
+    if (!meta || connection === "closed" || connection === "opening") return Editor.message("Open a project in Instrument X first.");
+    if (Editor.outdated() || !meta.arrange) return Editor.message(Editor.RESCAN);
+    if (Editor.blocked()) return Editor.message("Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X.");
+    steps = 0; mute = []; said = ""; problem = false; added = null;
+    box.showModal();
+    draw();
+  }
+
+  // Keeps up with what changes in the host. The project may even be another one.
+  function update(another) {
+    if (another) { steps = 0; mute = []; said = ""; added = null; }
+    if (!working && !box.contains(document.activeElement?.closest("input"))) draw();
+  }
+
+  return { open, update };
+})();

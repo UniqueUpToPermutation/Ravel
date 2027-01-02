@@ -43,7 +43,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   `numerals.js` (the harmony bar), `reduction.js` (chords and dissonances for the harmony staves, pure, also loads in
   Node), `staves.js` (draws those staves), `index.html` (ribbon, layout, playhead,
   navigation).
-  `claude.js` answers Claude. There is no web server; files are compiled in, so rebuild after changing them.
+  `instruments.js` is the window that adds and removes tracks. `claude.js` answers Claude. There is no web server; files are compiled in, so rebuild after changing them.
 
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
@@ -74,6 +74,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   on each track, so it is saved with the project. A host that can't keep it would need
   files named by the piece's id, which don't exist yet and must hold no notes. Zoom and
   layout stay on the Mac.
+- Adding and removing tracks: `Editor.arrange` sends one such op at a time and holds back the host's `meta` until it is
+  answered, because track numbers shift. Then it renumbers the steps to undo; those of a removed track wait under its
+  `key`. The panel keeps a copy of each removed track until it is rescanned. A track comes back last, not where it was.
 - Another project: `leaves` in `index.html` notices that one was opened or tracks went away, and
   `Editor.opened` drops the selection and undo. The page keeps `tracks`, as the panel sends only
   what changed. `showEmpty` is the page without notes.
@@ -135,6 +138,8 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - In: `@@IXE{"id","ops","reply"}IXE@@`; `reply` is `print` or `clipboard`. Ops: `set {i,from,to}`,
   `del {i,from}`, `add {i,to}`, `play {at?}`, `stop`, `read`,
   `settings {was,piece,tracks:[{i,was,settings}]}`; `was` is the id it replaces, or null.
+  `track-new {name,like?,likeName?}`, `track-del {i,key,name,notes}` and `track-back {key}` are sent alone; the ack's `at` is the
+  track's number. `like` is a track to copy without its notes. `meta.arrange` says whether the host can do this.
 - `meta.protocol` is 2. The page sends nothing to an older panel and asks for a Rescan.
 - Articulations have our own names (`pizzicato`, `sul-tasto`); `ARTICULATIONS` in the
   panel translates them. Never use a host's names in `web/`, except on the buttons.
@@ -150,6 +155,8 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - Bundle id `com.dreamtonics.instx.pro`. After changing the script, choose Rescan.
 - The panel script doesn't run until the scripts tab has been shown (seen by the user). The
   docs give no autostart, so the app asks for it.
+- Scripts can add, copy, name and remove tracks, but the docs show no way to choose a track's instrument, nor its place in
+  the list. Copies keep the voice in Synthesizer V, so `track-new` copies a track of the same instrument if there is one.
 - Notes can't be added to a track's main group; they go in library groups with an
   offset. Linked copies of a group all change together.
 - Dynamics reported by the app: ppp .075, pp .2, p .3, mp .4, mf .5, f .625, ff .775,
@@ -193,12 +200,13 @@ Not yet confirmed in the real Instrument X:
 - a real note edit, Play, articulations, dynamics and swells
 - whether settings, chosen voices and accidentals survive saving and reopening a project
 
+- adding and removing tracks: whether a copy keeps its instrument, what a new track plays, and whether a removed one comes back whole
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 
 Also untested: printing, dark mode, Intel Macs, macOS's paste permission prompt.
 
 Known limits: at most four voices per wind track and two per other track, only the first tempo is shown, hairpins across notes
-are a level per note, no lyric entry or copy and paste, no adding tracks or changing
+are a level per note, no lyric entry or copy and paste, no reordering tracks or changing
 meter or tempo.
 
 ## Next

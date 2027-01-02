@@ -82,6 +82,12 @@ const Editor = (() => {
   // Goes out together with any edit made in the same breath, as one step.
   function save(ops) { queue.push(...ops); Promise.resolve().then(flush); }
 
+  const refusal = (result, stopped) => result.reason ? result.reason : result.lost ? "Ravel lost its connection, so the change was not saved."
+    : outdated() ? RESCAN : stopped ? "Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X."
+    : !link ? RESCAN
+    : link.clipboard === "empty" ? windows ? "Instrument X couldn't read the clipboard, which edits travel through. Close other programs that use the clipboard, then try again." : "macOS isn't letting Instrument X read the clipboard, which edits travel through. Allow it in System Settings > Privacy & Security > Paste from Other Apps."
+    : "Instrument X didn't answer, so the change was not saved. (" + link.clipboard + ")";
+
   async function flush() {
     if (busy || !queue.length) return;
     busy = true;
@@ -96,15 +102,57 @@ const Editor = (() => {
     result.tracks.forEach(t => server[t.i] = t.notes);
     if (!result.ok) {
       queue = []; undo = []; redo = [];
-      message(result.reason ? result.reason : result.lost ? "Ravel lost its connection, so the change was not saved."
-        : outdated() ? RESCAN : stopped ? "Editing is switched off. Tick “Allow editing from page” in the Ravel panel in Instrument X."
-        : !link ? RESCAN
-        : link.clipboard === "empty" ? windows ? "Instrument X couldn't read the clipboard, which edits travel through. Close other programs that use the clipboard, then try again." : "macOS isn't letting Instrument X read the clipboard, which edits travel through. Allow it in System Settings > Privacy & Security > Paste from Other Apps."
-        : "Instrument X didn't answer, so the change was not saved. (" + link.clipboard + ")");
+      message(refusal(result, stopped));
     } else message(result.errors.length ? "Instrument X refused a change: " + result.errors[0] : "");
     if (queue.length) return flush();
     Object.keys(server).forEach(i => tracks[i] = server[i]);
     render();
+  }
+
+  // ---- Adding and removing tracks ----
+
+  // The host numbers tracks by their place, so the numbers shift when one comes or
+  // goes. Until the host has answered, news of its tracks is held back, so that
+  // notes never show under another track's name.
+  let arranging = false, held = null;
+  const holdsBack = msg => { if (arranging) held = msg; return arranging; };
+  const makeKey = () => "gone" + crypto.getRandomValues(new Uint32Array(2)).join("-");
+
+  const addTrack = (name, like) => arrange({ k: "track-new", name, ...(like === null ? {} : { like, likeName: meta.tracks[like].name }) });
+  const removeTrack = i => arrange({ k: "track-del", i, key: makeKey(), name: meta.tracks[i].name, notes: tracks[i].length });
+
+  // Resolves to what went wrong, or "". Each one is a step to undo; "to" is the
+  // list it goes on, if it is itself undoing or redoing.
+  async function arrange(op, to = null) {
+    if (arranging) return "Ravel is still busy with the last change.";
+    arranging = true; held = null;
+    while (busy || queue.length) await new Promise(done => setTimeout(done, 30));
+    busy = true;
+    const stopped = blocked();
+    let result = { ok: false, errors: [] };
+    if (!stopped) try { result = await Transport.edit([op]); } catch (e) { result = { ok: false, lost: true, errors: [] }; }
+    busy = arranging = false;
+    const now = held; held = null;
+    if (!result.ok || result.errors.length || !now) {
+      if (!result.ok || to) { undo = []; redo = []; }
+      if (now) receive(now);
+      if (queue.length) flush();
+      Object.keys(server).forEach(i => tracks[i] = server[i]);
+      render();
+      return result.ok && result.errors.length ? "Instrument X refused the change: " + result.errors[0].replace(/^track-\w+: /, "") + "." : refusal(result, stopped);
+    }
+    // Steps to undo on a track that went are kept under its key until it is back.
+    const at = result.at, went = op.k === "track-del";
+    const place = i => went ? i === at ? op.key : i > at ? i - 1 : i : i === op.key ? at : i >= at ? i + 1 : i;
+    for (const list of [undo, redo]) list.forEach((ops, k) => list[k] = ops.map(o => ({ ...o, i: place(o.i) })));
+    if (!to) { redo = []; to = undo; }
+    to.push([{ ...op, i: at }]);
+    for (const i in server) if (i >= now.tracks.length) delete server[i];
+    tracks = { ...server };
+    reset();
+    rearranged(now, place);
+    if (queue.length) flush();
+    return "";
   }
 
   const send = ops => { queue.push(...ops); flush(); };
@@ -175,8 +223,14 @@ const Editor = (() => {
   }
 
   function history(from, to) {
+    if (arranging) return "";
     const ops = from.pop();
-    if (!ops) return;
+    if (!ops) return "";
+    if (ops[0].k.startsWith("track-")) {
+      const { k, i, key, name } = ops[0];
+      return arrange(k === "track-del" ? { k: "track-back", key, name } : { k: "track-del", i, key: makeKey(), name, notes: tracks[i].length }, to)
+        .then(problem => { message(problem); return problem; });
+    }
     const back = invert(ops);
     to.push(back);
     plain();
@@ -929,6 +983,7 @@ const Editor = (() => {
     playsel: icon('<path d="M4 3.500H2.500v13H4M16 3.500h1.500v13H16"/><path class="f" d="M7 5.500v9l7-4.500z"/>'),
     stop: icon('<path class="f" d="M5 5h10v10H5z"/>'),
     play: icon('<path class="f" d="M6 4.200v11.600l9.500-5.800z"/>'),
+    instruments: icon('<path d="M2.500 5h10M2.500 10h7M2.500 15h7M15 9.500v7M11.500 13h7"/>'),
     help: icon('<circle cx="10" cy="10" r="7.200"/><path d="M8 8a2 2 0 113 1.700c-.700.450-1 .800-1 1.600M10 13.800v.100"/>')
   };
 
@@ -1017,7 +1072,9 @@ const Editor = (() => {
     b.setAttribute("aria-label", name);
     b.innerHTML = (ICONS[id] || "") + label + (style === "only" ? "" : `<span>${name}</span>`);
     b.onclick = () => {
-      b.blur(); message("");
+      b.blur();
+      if (arranging) return;
+      message("");
       if (edits && !S.on) toggle();
       if (!edits || S.on) run();
     };
@@ -1051,6 +1108,7 @@ const Editor = (() => {
     group("home", "History", "", button("undo", "Undo", "Cmd+Z", () => history(undo, redo), look),
       button("redo", "Redo", "Shift+Cmd+Z", () => history(redo, undo), look));
     group("home", "Select", "", button("all", "Select all", "Cmd+A", selectAll, big), button("del", "Delete", "Delete", remove, big));
+    group("home", "Score", "", button("instruments", "Instruments", "I", () => Instruments.open(), look));
     group("home", "Output", "", button("print", "Print", "", printScore, look));
     group("home", "Help", "", button("help", "Shortcuts", "", () => el("help").togglePopover(), look));
 
@@ -1262,8 +1320,9 @@ const Editor = (() => {
   function detach() { attached = false; if (S.on) toggle(); server = {}; }
 
   function keys(e) {
-    if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName) || arranging || document.querySelector("dialog[open]")) return;
     const cmd = e.metaKey || e.ctrlKey, k = e.key;
+    if (/^[iI]$/.test(k) && !cmd && !e.altKey) { e.preventDefault(); return Instruments.open(); }
     if (!S.on && (cmd || e.altKey || !/^[ pP]$/.test(k))) return;
     const digit = /^Digit(\d)$/.exec(e.code) || /^Numpad(\d)$/.exec(e.code);
     let done = true;
@@ -1313,5 +1372,5 @@ const Editor = (() => {
     if (mark) reveal(mark);
   }
 
-  return { get on() { return S.on; }, keyName, draw, lines, select, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => busy || queue.length > 0 };
+  return { get on() { return S.on; }, keyName, draw, lines, select, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || queue.length > 0 };
 })();

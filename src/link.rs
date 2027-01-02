@@ -196,7 +196,7 @@ impl Link {
         touched.sort();
         touched.dedup();
         let tracks: Vec<_> = touched.iter().filter_map(|i| latest.get(&format!("track{i}"))).collect();
-        json!({ "ok": true, "errors": reply["errors"], "tracks": tracks })
+        json!({ "ok": true, "errors": reply["errors"], "at": reply["at"], "tracks": tracks })
     }
 }
 

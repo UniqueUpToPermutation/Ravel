@@ -1,0 +1,74 @@
+// Adding and removing tracks, and undoing it, with every note and step kept.
+addEventListener("load", async () => {
+  await until(() => view && tracks[0] && tracks[1] && pos);
+  await sleep(300);
+  const check = (name, ok) => log((ok ? "yes " : "NO  ") + name);
+  const names = () => meta.tracks.map(t => t.name).join(", "), box = $("instruments"), says = () => box.querySelector("footer p").textContent.trim();
+  const press = async label => {
+    const b = [...box.querySelectorAll("button")].find(b => (b.getAttribute("aria-label") || b.textContent) === label);
+    if (!b || b.disabled) return log("NO  button " + label);
+    b.click(); await settle(); await sleep(50);
+  };
+  const undo = async () => { $("b-undo").click(); await settle(); await sleep(50); }, redo = async () => { $("b-redo").click(); await settle(); await sleep(50); };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // An edit from before, to undo once its track has gone and come back.
+  const first = tracks[0];
+  $("b-edit").click(); await sleep(100); pick(0);
+  key("ArrowUp", { shiftKey: true }); await settle();
+  const violin = tracks[0];
+  check("an edit to undo later", !same(first, violin));
+
+  key("i"); check("opens", box.open);
+  await press("Add Violin"); log(names() + " | " + says());
+  check("starts empty and stays selected nowhere", tracks[2].length === 0 && !Editor.selection().notes.length);
+  check("shares the staff of the first", view.voices.some(v => same(v.tracks, [0, 2])));
+  await press("Add Oboe"); log(names() + " | " + says());
+  await press("Add Cello"); log(names() + " | " + says());
+  check("an empty cello has a bass clef", view.voices.find(v => v.tracks.includes(4)).clef === "bass");
+  box.querySelector("input").value = "Harp"; box.querySelector("form").requestSubmit(); await settle(); await sleep(50);
+  log(names() + " | " + says());
+  await press("Undo"); log(names() + " | " + says());
+
+  // Removing the first renumbers the others.
+  await press("Remove Violin"); log(names() + " | " + says());
+  check("its notes went with it", !tracks.hasOwnProperty(4) && Object.values(tracks).every(n => !n.length));
+  await press("Remove Flute"); await press("Remove Oboe"); await press("Remove Cello");
+  log(names() + " | " + says());
+  check("the last one stays", [...box.querySelectorAll("li button")].every(b => b.disabled));
+  key("ArrowUp"); check("no editing behind the window", !Editor._busy());
+  await press("Done"); check("closes", !box.open);
+
+  // Undoing in the window says where the track went.
+  key("i"); await press("Add Cello"); await press("Add Cello"); log(names() + " | " + says());
+  await press("Remove Cello 2"); await press("Undo"); log(names() + " | " + says());
+  await press("Undo"); await press("Undo"); await press("Done");
+
+  // Back again, one step at a time.
+  await undo(); await undo(); await undo(); log(names());
+  await undo(); log(names());
+  const home = () => meta.tracks.findIndex(t => t.name === "Violin");
+  check("the violin is back with every note", same(tracks[home()], violin));
+  await undo(); await undo(); await undo(); log(names());
+  await undo(); check("the edit from before is undone", same(tracks[home()], first) && $("b-undo").disabled);
+  await redo(); check("and made again", same(tracks[home()], violin));
+  await redo(); await redo(); await redo(); log(names());
+  await redo(); log(names());
+  check("the violin is gone again", home() < 0);
+  await undo(); check("and back", same(tracks[home()], violin));
+
+  // A track that changed in the meantime is left alone.
+  const real = tracks[home()], at = home();
+  tracks[at] = real.slice(1); key("i"); await press("Remove Violin");
+  log(names() + " | " + says());
+  check("still undoable", !$("b-undo").disabled);
+  check("its notes are right again", same(tracks[at], real));
+  await press("Done");
+
+  // Showing one track, then removing another before it.
+  $("part").value = String(at); $("part").dispatchEvent(new Event("change"));
+  key("i"); await press("Remove Flute"); await press("Done");
+  check("the same track is still shown", meta.tracks[+$("part").value].name === "Violin" && view.voices.length === 1);
+  Editor.linked({ t: "link", allow: false }); key("i"); log("read-only: " + box.open + " " + msg());
+  log("done"); post({ do: "quit" });
+});

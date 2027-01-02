@@ -610,11 +610,11 @@
     if (clef && clef !== "auto") return [{ clef, notes }];
     const ps = notes.map(n => n[2]).sort((a, b) => a - b);
     const at = f => ps[Math.floor((ps.length - 1) * f)];
-    if (!ps.length) return [{ clef: "treble", notes }];
     // Instruments that read one staff keep their usual clef, whatever their range.
     if (/viola(?! da)/i.test(name)) return [{ clef: "alto", notes }];
     if (/violin|flute|piccolo|oboe|clarinet|horn|trumpet|cornet|sax|soprano/i.test(name)) return [{ clef: "treble", notes }];
     if (/cello|bass|trombone|tuba/i.test(name)) return [{ clef: "bass", notes }];
+    if (!ps.length) return [{ clef: "treble", notes }];
     if (at(0.15) < 55 && at(0.85) > 65) return [
       { clef: "treble", notes: notes.filter(n => n[2] >= 60) },
       { clef: "bass", notes: notes.filter(n => n[2] < 60) }];
@@ -761,5 +761,5 @@
     });
   }
 
-  root.Score = { buildMeasures, quantize, setStems, group, groupName, instrument, isHorn, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
+  root.Score = { buildMeasures, quantize, setStems, group, groupName, baseName, instrument, isHorn, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
 })(typeof module === "object" ? module.exports : window);

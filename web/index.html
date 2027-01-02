@@ -72,6 +72,24 @@
   #menu { inset: auto; padding: 5px; border-radius: 9px; }
   #menu button { height: 28px; }
   #b-play { min-width: 64px; }
+  #instruments { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; color: var(--ink); background: var(--bar);
+    border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 70px #0006; overflow: hidden; }
+  #instruments[open] { display: flex; flex-direction: column; } #instruments::backdrop { background: #10131a59; }
+  #instruments h2 { margin: 0; padding: 16px 20px 13px; font-size: 16px; border-bottom: 1px solid var(--line); }
+  #instruments h3 { margin: 0 0 4px; font-size: 13px; } #instruments h4 { margin: 13px 0 6px; font-size: 11.5px; font-weight: 500; color: var(--soft); }
+  #instruments .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
+  #instruments .panes > section { padding: 15px 20px 18px; overflow: auto; } #instruments .panes > section + section { border-left: 1px solid var(--line); }
+  #instruments .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+  #instruments .choices button { height: 30px; border-color: var(--line); } #instruments .choices svg { width: 15px; height: 15px; margin-right: -3px; color: var(--accent); }
+  #instruments form { display: flex; gap: 6px; } #instruments form input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; }
+  #instruments form button { height: 30px; }
+  #instruments .hint { margin: 14px 0 0; color: var(--soft); font-size: 12px; } #instruments .hint svg { width: 14px; height: 14px; vertical-align: -3px; color: var(--accent); }
+  #instruments ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  #instruments li { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--line); } #instruments li:last-child { border: 0; }
+  #instruments li b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #instruments li span { color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #instruments li.new b { color: var(--accent); } #instruments li button { height: 28px; color: var(--soft); } #instruments li button:hover:enabled { color: light-dark(#c03434, #ff8d8d); }
+  #instruments footer { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 10px 14px 10px 20px; border-top: 1px solid var(--line); }
+  #instruments footer p { flex: 1; margin: 0; } #instruments footer p.problem { color: light-dark(#c03434, #ff8d8d); } #instruments .main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
   #help { width: 400px; max-height: calc(100vh - 165px); overflow: auto; }
   #help h2 { margin: 0 0 10px; font-size: 14px; }
   #help dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; }
@@ -250,6 +268,7 @@
     <dt>Cmd+Z</dt><dd>Undo; add Shift to redo</dd>
     <dt>Space</dt><dd>Play from the playhead, or stop</dd>
     <dt>P</dt><dd>Play from the selection</dd>
+    <dt>I</dt><dd>Add or remove instruments</dd>
     <dt>H</dt><dd>Show or hide the harmony staves</dd>
     <dt>Right-click</dt><dd>Play from that bar</dd>
     <dt>Right-drag</dt><dd>Move around the score</dd>
@@ -263,6 +282,7 @@
 <div id="dissonance" popover role="dialog" aria-label="Dissonance"></div>
 <div id="harmonytracks" popover role="dialog" aria-label="Tracks on the harmony staves"></div>
 <div id="reading" popover role="dialog" aria-label="Chord"></div>
+<dialog id="instruments" aria-labelledby="instrumentstitle"></dialog>
 <div id="desk">
 <main>
   <div id="silent" class="empty" hidden><h2></h2><p></p></div>
@@ -282,6 +302,7 @@
 <script src="reduction.js"></script>
 <script src="settings.js"></script>
 <script src="editor.js"></script>
+<script src="instruments.js"></script>
 <script src="numerals.js"></script>
 <script src="staves.js"></script>
 <script src="claude.js"></script>
@@ -296,18 +317,30 @@ for (let k = -7; k <= 7; k++) $("key").add(new Option(
 function receive(msg) {
   if (msg.t === "pos") { pos = msg; keepTime(msg); return showPosition(); }
   if (msg.t === "meta") {
+    if (Editor.holdsBack(msg)) return;
     const old = meta && Editor.outdated(), left = meta && leaves(meta, msg);
     meta = msg;
     if (left) { Editor.opened(); Numerals.opened(); }
     Settings.receive(msg); updateParts();
+    Instruments.update(left);
     if (Editor.outdated()) Editor.message(Editor.RESCAN); else if (old) Editor.message("");
     $("name").textContent = $("name").title = scoreTitle();
   }
   if (msg.t === "link") return Editor.linked(msg);
   if (msg.t === "diag") return console.log("Instrument X reports", msg);
   if (msg.t === "track" && !Editor.received(msg)) return;
+  if (msg.t === "track") Instruments.update(false);
   clearTimeout(timer);
   timer = setTimeout(render, 80);
+}
+
+// Ravel itself added or removed a track. "place" tells where each track is now.
+function rearranged(now, place) {
+  const shown = $("part").value, to = /^\d+$/.test(shown) ? place(+shown) : shown;
+  meta = now;
+  Numerals.opened(); Settings.receive(now); updateParts();
+  $("part").value = typeof to === "number" || to === "current" ? String(to) : "all";
+  clearTimeout(timer); render();
 }
 
 // Whether another project was opened, or tracks went away and the rest were renumbered.
@@ -392,7 +425,7 @@ function showEmpty(choice) {
   desk.scrollTo(0, 0);
   $("empty").hidden = known; $("silent").hidden = !known;
   $("silent").querySelector("h2").textContent = !meta.tracks.length ? "This project has no tracks yet" : several ? "This track has no notes yet" : "This project has no notes yet";
-  $("silent").querySelector("p").textContent = !meta.tracks.length ? "Add a track in Instrument X, and it will appear here."
+  $("silent").querySelector("p").textContent = !meta.tracks.length ? "Choose Instruments in the Home tab to add one, or add a track in Instrument X."
     : "Click Edit to write some here, or add them in Instrument X." + (several ? " To see the other tracks, choose All tracks." : "");
   $("harmony").hidden = $("staves").hidden = true;
   Editor.moved(); Editor.draw(); Numerals.update(); showPosition();
@@ -576,7 +609,7 @@ desk.addEventListener("scroll", () => {
 $("panorama").checked = localStorage.layout !== "pages";
 $("pages").checked = !$("panorama").checked;
 addEventListener("keydown", e => {
-  if (!/^[hH]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (!/^[hH]$/.test(e.key) || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   e.preventDefault(); $("staveson").click();
 });
 ["panorama", "pages"].forEach(id => $(id).addEventListener("change", () => {

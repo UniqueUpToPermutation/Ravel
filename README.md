@@ -90,6 +90,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 |---|---|
 | Space | Play from the playhead, or stop |
 | P | Play from the selection |
+| I | Add or remove instruments |
 | N | Turn note input on or off |
 | A–G | Write a note; add Shift to add it to the chord |
 | 2–7 | Note length, from a 32nd to a whole note |
@@ -103,6 +104,8 @@ The scroll wheel zooms, and dragging with the right button moves the score.
 
 - The key, clefs and other view settings are kept inside the Instrument X project, so save
   the project to keep them.
+- To add or remove an instrument, choose **Home > Instruments**. If the piece has no such instrument yet, choose
+  the new track's sound in Instrument X.
 - To change a clef, click a bar of that track first.
 - To give every track its own staff, turn off **View > Combine same instruments**.
 - Ravel never writes your music to disk. Edits travel through the clipboard, which is put back afterwards.
