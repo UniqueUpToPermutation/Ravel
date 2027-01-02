@@ -117,13 +117,14 @@ const Sketch = (() => {
     if (before) { clearInterval(before.timer); Sound.stop(); }
     if (!notes.some(n => n[1] > at)) at = 0;
     const mine = { at, began: performance.now() + 60 };
-    Sound.play(notes.filter(n => n[1] > at).map(n => [Math.max(0, n[0] - at), n[1] - at, ...n.slice(2)]), bpm, () => {
+    const { begun } = Sound.play(notes.filter(n => n[1] > at).map(n => [Math.max(0, n[0] - at), n[1] - at, ...n.slice(2)]), bpm, () => {
       if (playing !== mine) return;
       clearInterval(mine.timer); playing = null;
       if (!id) return;
       receive(still(Math.round(mine.at + Math.max(0, performance.now() - mine.began) * perMs()))); Ideas.place(pos.at);
     });
-    playing = mine; mine.timer = setInterval(() => tell(mine), 200); tell(mine);
+    playing = mine; tell(mine);
+    begun.then(() => { if (playing === mine) { mine.began = performance.now() + 60; mine.timer = setInterval(() => tell(mine), 200); tell(mine); } });
   }
   function stop() { if (playing || following) Sound.stop(); }
   // Its recording is at this place, which the score shows too. "on" while it plays.
