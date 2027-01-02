@@ -30,7 +30,7 @@ const Editor = (() => {
     bar: null,    // selected bars: { voice, last, from, to, anchor }, first and last staff and measure
     mark: null }; // id of a selected marking, such as a slur or "pizz."
   let server = {}, queue = [], busy = false, undo = [], redo = [], frozen = { clef: {}, key: null, spread: {}, groups: null }, attached = true;
-  let timeline = [], layout = [], marks = [], beams = [], pressed = null, link = null, drag = null, stale = true;
+  let timeline = [], layout = [], marks = [], beams = [], pressed = null, link = null, drag = null, stale = true, wide = 1;
 
   const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
   const length = () => S.base * (S.dot ? 1.5 : 1) * (S.trip ? 2 / 3 : 1);
@@ -808,6 +808,7 @@ const Editor = (() => {
     stale = false;
     layout = []; marks = []; timeline = []; beams = [];
     if (!view || !view.visual) return;
+    wide = paperWidth();
     const origin = el("stage").getBoundingClientRect();
     const staves = [...el("paper").querySelectorAll(".abcjs-staff")].map(s => s.getBoundingClientRect())
       .filter(r => r.width > 0).sort((a, b) => a.top - b.top)
@@ -2235,6 +2236,15 @@ const Editor = (() => {
   build();
   // For each line of music: its times, its edges and where its moments lie.
   const lines = () => { refresh(); return timeline; };
+  // The same while zooming, when measuring again would take too long: what was
+  // measured last, grown as much as the paper has since.
+  const paperWidth = () => el("paper").getBoundingClientRect().width || 1;
+  const growth = () => paperWidth() / wide;
+  function grownLines() {
+    const k = growth();
+    return timeline.map(s => ({ ...s, line: s.line.map(([t, x]) => [t, x * k]),
+      staff: { ...s.staff, left: s.staff.left * k, right: s.staff.right * k, bars: s.staff.bars.map(x => x * k) } }));
+  }
 
   // Selects notes, given as { track, raw }, on behalf of something beside the score.
   function select(list) {
@@ -2264,5 +2274,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { put, rest, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
+  return { put, rest, spotForTake, layDraft, shiftDraft, redraft, endDraft, drafted, draftSpots, pointAt, reveal, get drafting() { return !!draft; }, room: 0, propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, grownLines, growth, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, holdsPosition, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || target !== null || queue.length > 0 };
 })();

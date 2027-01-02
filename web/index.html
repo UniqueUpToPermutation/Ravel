@@ -135,7 +135,7 @@
   #doubt { position: fixed; inset: auto; margin: 0; padding: 12px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--bar); color: var(--ink); box-shadow: 0 12px 36px #0003; } #doubt h3 { margin: 0; font-size: 14px; } #doubt p { margin: 1px 0 9px; color: var(--soft); } #doubt div { display: flex; gap: 6px; } #doubt button { height: 30px; min-width: 56px; justify-content: center; border: 1px solid var(--line); }
   #desk { flex: 1; min-height: 0; overflow: hidden; }
   #desk.panning, #desk.panning * { cursor: grabbing !important; }
-  .zooming :is(#lanes, #overlay, #trace, #playhead, #names, .harmony, .staves), #harmony.zooming .harmony, #staves.zooming > * { visibility: hidden; }
+  .zooming :is(#lanes, #overlay, #trace, #playhead, #names) { visibility: hidden; }
 
   /* Keys and Roman numerals. Three colors say what a chord does in its key. */
   :root { --rest: light-dark(#cbe2fb, #1f3a57); --on-rest: light-dark(#1b4f86, #b5d8fb); --away: light-dark(#c6e9d3, #1b4231); --on-away: light-dark(#1c6a45, #a5e0bf);
@@ -179,7 +179,7 @@
 
   /* The harmony staves are on paper, like the score. Orange and red are for dissonances alone. */
   #staves { flex: none; position: relative; z-index: 1; overflow: hidden; background: #fff; border-bottom: 1px solid var(--line); }
-  .staves { position: absolute; left: 0; top: 0; overflow: visible; fill: #16181d; --odd: #d9480f; --open: #c81e3a; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .staves { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; fill: #16181d; --odd: #d9480f; --open: #c81e3a; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .staves .lines { stroke: #16181d; fill: none; }
   .staves .head { cursor: pointer; } .staves .touch { fill: transparent; }
   .staves .plain { fill: #9aa1ad; } .staves .odd { fill: var(--odd); } .staves .open { fill: var(--open); }
@@ -663,9 +663,10 @@ function zoomTo(value, x, y) {
   desk.scrollTop += b.top + fy * b.height - y;
   showZoom();
   Numerals.close(); Staves.close();
-  stage.classList.add("zooming"); $("harmony").classList.add("zooming"); $("staves").classList.add("zooming"); // markers are placed again once it settles
+  Numerals.zoom(); Staves.zoom();
+  stage.classList.add("zooming"); // markers are placed again once it settles
   clearTimeout(settling);
-  settling = setTimeout(() => { stage.classList.remove("zooming"); $("harmony").classList.remove("zooming"); $("staves").classList.remove("zooming"); Editor.draw(); Laid.draw(); Numerals.draw(); showPosition(); }, 100);
+  settling = setTimeout(() => { stage.classList.remove("zooming"); Editor.draw(); Laid.draw(); Numerals.draw(); showPosition(); }, 100);
 }
 const zoomBy = (factor, x, y) => zoomTo(String(Math.round(Math.max(0.2, Math.min(4, scale * factor)) * 1000) / 1000), x, y);
 

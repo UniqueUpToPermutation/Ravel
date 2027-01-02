@@ -49,7 +49,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
-  (`resizePaper`), and markers are measured again once it settles. A right-click that
+  (`resizePaper`), and markers are measured again once it settles. Measuring a big score
+  takes too long for each step, so until then most markers are hidden, and the numeral bar and harmony
+  staves (`zoom` in each) follow along on `Editor.grownLines`, the last measurements scaled. A right-click that
   doesn't drag opens `#menu` for that bar.
 - Voices: `buildStaff` in `score.js` puts a track's notes that overlap without matching in
   its second voice (a chosen voice is kept as script data). `view.voices` lists

@@ -5,6 +5,7 @@ yes each dissonance is drawn
 yes an arrow for each that resolves
 yes lined up
 yes lined up after moving
+yes steady while zooming
 yes arrows are clear of the notes
 yes selected in the score
 yes and in the staves
@@ -18,4 +19,5 @@ yes a track left out
 yes kept in the project
 yes one for each line
 yes between the numerals and the notes
+yes steady while zooming pages
 yes off again

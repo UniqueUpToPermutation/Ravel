@@ -93,6 +93,25 @@ const Staves = (() => {
     }
     follow(); mark();
   }
+
+  // While zooming: in pages what is drawn grows with the paper. In panorama the notes
+  // have their own size, so those in sight are written again. Once the zoom settles,
+  // everything is drawn again.
+  function zoom() {
+    if (!on() || !view) return;
+    if (!pinned()) {
+      const ratio = stage.clientWidth / (document.querySelector("#paper svg").viewBox.baseVal.width || stage.clientWidth), k = Editor.growth();
+      stage.querySelectorAll(".staves").forEach((svg, n) => { svg.style.top = Numerals.topOf(n) * ratio + "px"; svg.style.transform = `scale(${k})`; });
+      return;
+    }
+    const line = Editor.grownLines()[0], old = box.querySelector(".staves");
+    if (!line || !old) return;
+    const x = stage.getBoundingClientRect().left, near = 150, timeAt = (x, last) => (last ? line.line.findLast(p => p[1] <= x) : line.line.find(p => p[1] >= x) || [line.to])?.[0] ?? line.from;
+    const a = timeAt(-near - x, true), b = timeAt(innerWidth + near - x, false), bar = view.measures.find(m => a < m.end); // whole bars, as accidentals last that long
+    heads = [];
+    old.replaceWith(write({ ...line, from: bar ? Math.max(line.from, bar.start) : line.from, to: b }, sizeAt(scale) * GAP));
+    follow(); mark();
+  }
   function label() {
     const e = document.createElement("div");
     e.className = "label"; e.textContent = "Harmony";
@@ -242,7 +261,7 @@ const Staves = (() => {
     tag.style.left = Math.max(8, x) + "px"; tag.style.fontSize = Math.max(9, Math.min(14, gap * 1.8)) + "px";
     const line = box.querySelector(".playing");
     line.hidden = head === null;
-    if (head !== null) line.style.transform = `translateX(${x + head}px)`;
+    if (head !== null) line.style.transform = `translateX(${x + head * Editor.growth()}px)`;
   }
 
   // ---- Selecting ----
@@ -312,5 +331,5 @@ const Staves = (() => {
   });
 
   document.addEventListener("selection", mark);
-  return { on, draw, units, fit, resize, follow, play, close, get reduced() { return reduced; }, get heads() { return heads; } };
+  return { on, draw, zoom, units, fit, resize, follow, play, close, get reduced() { return reduced; }, get heads() { return heads; } };
 })();

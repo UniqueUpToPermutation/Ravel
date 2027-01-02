@@ -82,32 +82,51 @@ const Numerals = (() => {
 
   function draw() { drawBar(); Staves.draw(); }
 
+  // While zooming: what is drawn moves and grows with the paper. Everything is
+  // drawn again once the zoom settles.
+  function zoom() {
+    if (!strips.length) return;
+    place(Editor.grownLines());
+    const near = innerWidth / 2, boxes = strips.flatMap(s => s.blocks.filter(b => b.e.dataset.i).map(b => [b.e, b.e.getBoundingClientRect()]));
+    fitText(boxes.filter(([, r]) => r.right > -near && r.left < innerWidth + near && r.bottom > 0 && r.top < innerHeight).map(([e]) => e));
+    follow();
+  }
+
+  // Puts every key and chord where its time falls on these lines of music.
+  let strips = [];
+  function place(lines) {
+    const ratio = isPinned() ? 1 : stage.clientWidth / (document.querySelector("#paper svg").viewBox.baseVal.width || stage.clientWidth), size = Math.min(1, ratio), edge = 7 * size;
+    for (const { strip, n, blocks } of strips) {
+      const line = lines[n];
+      if (!line) continue;
+      if (!isPinned()) { strip.style.top = (tops[n] + 4) * ratio + "px"; strip.style.setProperty("--size", size); }
+      for (const { e, from, to } of blocks) {
+        const left = xOf(line, Math.max(from, line.from)) - edge, end = Math.min(to, line.to);
+        e.style.left = left + "px"; e.style.width = Math.max(2, (end < line.to ? xOf(line, end) : line.staff.right + 4) - edge - left - 3) + "px";
+      }
+    }
+  }
+  const isPinned = () => $("panorama").checked && !printing;
+
   function drawBar() {
     stage.querySelectorAll(".harmony").forEach(e => e.remove());
-    const pinned = view && $("panorama").checked && !printing;
-    bar.replaceChildren();
+    bar.replaceChildren(); strips = [];
     if (!shown()) return;
-    const ratio = pinned ? 1 : stage.clientWidth / (document.querySelector("#paper svg").viewBox.baseVal.width || stage.clientWidth), size = Math.min(1, ratio);
-    for (const [n, line] of Editor.lines().entries()) {
-      const strip = make("div", "harmony"), at = t => xOf(line, t), ends = t => t < line.to ? at(t) : line.staff.right + 4;
-      const edge = 7 * size;
-      const put = (e, from, to) => {
-        const left = at(Math.max(from, line.from)) - edge, width = ends(Math.min(to, line.to)) - edge - left - 3;
-        e.style.left = left + "px"; e.style.width = Math.max(2, width) + "px";
-        strip.append(e);
-        return width;
-      };
+    const lines = Editor.lines();
+    for (const [n, line] of lines.entries()) {
+      const strip = make("div", "harmony"), blocks = [];
+      const put = (e, from, to) => { blocks.push({ e, from, to }); strip.append(e); };
       for (const k of found.keys) if (k.to > line.from && k.from < line.to) {
         const e = make("div", "key");
         e.append(make("span", "", keyName(k)));
         put(e, k.from, k.to);
       }
       found.chords.forEach((c, i) => { if (c.to > line.from && c.from < line.to && !c.silent) block(c, i, put); });
-      if (pinned) { bar.append(strip); break; } // panorama is a single line
-      strip.style.top = (tops[n] + 4) * ratio + "px";
-      strip.style.setProperty("--size", size);
+      strips.push({ strip, n, blocks });
+      if (isPinned()) { bar.append(strip); break; } // panorama is a single line
       stage.append(strip);
     }
+    place(lines);
     fitText([...document.querySelectorAll(".harmony .chord")]);
     follow(); mark();
   }
@@ -248,5 +267,5 @@ const Numerals = (() => {
   const topOf = n => tops[n] + (on() ? ROOM : 0);
   const nameOf = i => { const c = found && found.chords[i]; return c && c.root !== null ? pitchName(c.root, found.keys[c.key].sharps) + " " + QUALITY[c.quality][1] + " (" + c.numeral.base + (c.numeral.of ? "/" + c.numeral.of : "") + ")" : ""; };
 
-  return { keyAt, options, keyName, chordName, xOf, topOf, nameOf, update, draw, makeRoom, opened, follow, play, close, get found() { return found; } };
+  return { keyAt, options, keyName, chordName, xOf, topOf, nameOf, update, draw, zoom, makeRoom, opened, follow, play, close, get found() { return found; } };
 })();
