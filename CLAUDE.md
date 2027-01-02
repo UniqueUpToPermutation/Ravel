@@ -70,6 +70,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Winds (`isWind`, by track name): one note per player, so `assignLines` gives each
   simultaneous note its own voice, up to four per track (`v.most`). Other instruments keep
   chords. The lower staff of horns is in bass clef unless it lies above middle C.
+- Double basses are written an octave above their sound (`Score.writtenUp`, by track name; `v.octave`), in any
+  clef. Only the drawing changes: notes, and steps in `editor.js`, are always as they sound. Turn a place on a
+  staff into a step with `lowest(v)`, never from the clef alone. The harmony staves show the pitch that sounds.
 - Spacing: abcjs puts articulations beside the notehead, so `setStems` adds an unused
   ornament ("wedge") to keep room outside divided voices, and `spreadMarks` in `index.html`
   swaps the real marks in and keeps accents off the staff lines. `tests/drivers/spacing.js`

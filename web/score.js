@@ -200,8 +200,8 @@
 
   const keyAlter = (letter, key) => Math.floor((key - 1 - LETTERS.indexOf(letter) + 7) / 7);
 
-  function abcPitch(pitch, key, acc, tiedIn, written) {
-    const { letter, alter, octave } = spell(pitch, key, written);
+  function abcPitch(pitch, key, acc, tiedIn, written, raised) {
+    const { letter, alter, octave: sounding } = spell(pitch, key, written), octave = sounding + raised;
     const id = letter + octave;
     const current = id in acc ? acc[id] : keyAlter(letter, key);
     let s = "";
@@ -479,7 +479,7 @@
   }
 
   // slots, if given, says which of the numbered voices this staff has, upper first.
-  function buildStaff(qs, ms, key, grid, dyn, wind, slots) {
+  function buildStaff(qs, ms, key, grid, dyn, wind, slots, raised) {
     const count = qs.length;
     if (!slots) numberVoices(qs, grid, ms, wind);
     const all = qs.flatMap(q => q.notes).sort((a, b) => a.on - b.on || a.p - b.p);
@@ -523,7 +523,7 @@
       const lower = slots.slice(0, place), heard = new Map(lower.map(j => [j, all.filter(n => n.layer === j)]));
       const silent = (a, b, m) => !sounds.get(k).has(m) ? place > 0 || slots.some(j => sounds.get(j).has(m))
         : lower.some(j => sounds.get(j).has(m) && !heard.get(j).some(n => n.on < b && n.off > a));
-      const out = staffMeasures({ notes, trip: qs[k % count].trip }, ms, key, pre, own.ends, silent);
+      const out = staffMeasures({ notes, trip: qs[k % count].trip }, ms, key, pre, own.ends, silent, raised);
       // Stems of voices that sound together point up and down in turn.
       out.forEach((o, m) => {
         const now = slots.filter(j => sounds.get(j).has(m));
@@ -536,7 +536,7 @@
   }
 
   // Returns per-measure ABC and lyric tokens for one voice.
-  function staffMeasures(q, ms, key, pre, ends, silent) {
+  function staffMeasures(q, ms, key, pre, ends, silent, raised) {
     const { notes, trip } = q;
     const cuts = new Set();
     for (const n of notes) { cuts.add(n.on); cuts.add(n.off); }
@@ -592,7 +592,7 @@
       }
       const heads = p.notes.slice().sort((x, y) => x.p - y.p)
         .filter((n, j, arr) => !j || arr[j - 1].p !== n.p)
-        .map(n => abcPitch(n.p, key, acc, n.on < p.a, n.raw[8]) + "\u0000" + (n.off > p.b ? "-" : ""));
+        .map(n => abcPitch(n.p, key, acc, n.on < p.a, n.raw[8], raised) + "\u0000" + (n.off > p.b ? "-" : ""));
       o.abc += heads.length === 1 ? heads[0].replace("\u0000", len)
         : "[" + heads.map(h => h.replace("\u0000", "")).join("") + "]" + len;
       o.abc += ")".repeat(p.notes.filter(n => ends.has(n) && n.off <= p.b).length);
@@ -606,17 +606,21 @@
   const isWind = name => /flute|piccolo|recorder|whistle|oboe|clarinet|bassoon|sax|\bhorns?\b|cor anglais|trumpet|cornet|fl[uü]gel|trombone|tuba|euphonium|wood ?wind|\bwinds\b|brass/i.test(name);
   const isHorn = name => /\bhorns?\b/i.test(name) && !/english|anglais|fl[uü]gel|basset/i.test(name);
 
+  // How many octaves above its sound an instrument is written. "Bass" alone is the string instrument.
+  const writtenUp = name => !isWind(name) && (/\b(?:double|string|upright)[ -]?bass(?:es)?\b|\b[ck]ontrab[aä]ss/i.test(name) || /^(?:solo )?bass(?:es)?$/i.test(baseName(name))) ? 1 : 0;
+
   function splitStaves(name, notes, clef) {
+    const middle = 60 - 12 * writtenUp(name);
     if (clef === "grand") return [
-      { clef: "treble", notes: notes.filter(n => n[2] >= 60) },
-      { clef: "bass", notes: notes.filter(n => n[2] < 60) }];
+      { clef: "treble", notes: notes.filter(n => n[2] >= middle) },
+      { clef: "bass", notes: notes.filter(n => n[2] < middle) }];
     if (clef && clef !== "auto") return [{ clef, notes }];
     const ps = notes.map(n => n[2]).sort((a, b) => a - b);
     const at = f => ps[Math.floor((ps.length - 1) * f)];
     // Instruments that read one staff keep their usual clef, whatever their range.
     if (/viola(?! da)/i.test(name)) return [{ clef: "alto", notes }];
     if (/violin|flute|piccolo|oboe|clarinet|horn|trumpet|cornet|sax|soprano/i.test(name)) return [{ clef: "treble", notes }];
-    if (/cello|bass|trombone|tuba/i.test(name)) return [{ clef: "bass", notes }];
+    if (/cello|bass|trombone|tuba/i.test(name) || writtenUp(name)) return [{ clef: "bass", notes }];
     if (!ps.length) return [{ clef: "treble", notes }];
     if (at(0.15) < 55 && at(0.85) > 65) return [
       { clef: "treble", notes: notes.filter(n => n[2] >= 60) },
@@ -722,7 +726,7 @@
     const voices = [], layout = [];
     parts.forEach((part, pi) => {
       const fine = opts.triplets !== false, dyn = opts.dynamics ? { levels: opts.levels } : null;
-      const wind = isWind(part.name);
+      const wind = isWind(part.name), octave = writtenUp(part.name);
       let staves, spread = null, played = null;
       if (wind || part.tracks.length > 1) {
         played = part.tracks.map(t => quantize(t.notes, ms, grid, fine));
@@ -743,8 +747,8 @@
         const here = new Set(s.notes);
         const qs = s.slots ? played.map(q => ({ trip: q.trip, notes: q.notes.filter(n => s.slots.includes(n.layer)) }))
           : part.tracks.map(t => quantize(t.notes.filter(n => here.has(n)), ms, grid, fine));
-        const data = buildStaff(qs, ms, key, grid, dyn, wind, s.slots);
-        voices.push({ id, part: pi, staff: si, staves: staves.length, clef: s.clef, name: si ? "" : part.name,
+        const data = buildStaff(qs, ms, key, grid, dyn, wind, s.slots, octave);
+        voices.push({ id, part: pi, staff: si, staves: staves.length, clef: s.clef, octave, name: si ? "" : part.name,
           tracks: part.tracks.map(t => t.id), spread, most: wind ? LINES : 2, notes: data.notes, data, ids: data.slots.map((_, k) => k ? id + "L" + k : id) });
         return data.layers.length > 1 ? "(" + voices[voices.length - 1].ids.join(" ") + ")" : id;
       });
@@ -828,5 +832,5 @@
     });
   }
 
-  root.Score = { buildMeasures, quantize, setStems, group, groupName, scoreOrder, parseName, baseName, instrument, isHorn, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
+  root.Score = { buildMeasures, quantize, setStems, group, groupName, scoreOrder, parseName, baseName, instrument, isHorn, writtenUp, LEVELS, levelOf, toABC, detectKey, splitStaves, spell, cleanLyric, keyAlter, KEYS, _test: { quantize, buildMeasures, spell, keyAlter } };
 })(typeof module === "object" ? module.exports : window);

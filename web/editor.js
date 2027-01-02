@@ -11,6 +11,8 @@ const Editor = (() => {
   const keyName = text => windows ? text.replace("Cmd", "Ctrl").replace("Option", "Alt") : text;
   const LETTERS = "CDEFGAB", NATURAL = [0, 2, 4, 5, 7, 9, 11];
   const BOTTOM = { treble: 30, bass: 18, alto: 24, tenor: 22 }; // bottom line, diatonic steps from C0
+  // Steps are always of the pitch that sounds. Some instruments are written octaves above it (v.octave).
+  const lowest = v => BOTTOM[v.clef] - 7 * v.octave;
   const LENGTHS = [["Whole", 3840, "7"], ["Half", 1920, "6"], ["Quarter", 960, "5"], ["8th", 480, "4"], ["16th", 240, "3"], ["32nd", 120, "2"]];
   const COMMON = ["staccato", "tenuto", "accent", "slur", "trill-major", "tremolo"];
   const EFFECTS = ["portamento", "harmonic", "breath", "scoop", "doit", "fall", "stopped", "open", "trill-minor"];
@@ -284,7 +286,7 @@ const Editor = (() => {
     const v = voice() || view.voices[0], t = S.caret ? Math.round(S.caret.t) : 0, i = trackOf(v, S.layer), own = v.notes.filter(n => n.layer === S.layer);
     const pitches = own.map(n => n.p).sort((a, b) => a - b);
     return { voice: view.voices.indexOf(v), v, i, layer: S.layer, t, name: meta.tracks[i].name || "Track " + (i + 1),
-      middle: pitches.length ? pitches[pitches.length >> 1] : pitchAt(BOTTOM[v.clef] + 4, 0) };
+      middle: pitches.length ? pitches[pitches.length >> 1] : pitchAt(lowest(v) + 4, 0) };
   }
 
   // Shows notes, as { on, off, pitch }, as a draft in a place from spotForTake.
@@ -450,11 +452,11 @@ const Editor = (() => {
     return notes.filter(n => !gone.has(n)).map(n => cut.has(n) ? [n[0], cut.get(n), ...n.slice(2)] : n);
   }
 
-  // The staff a pitch belongs on (grand staves split at middle C; staves
+  // The staff a pitch belongs on (grand staves split at middle C as written; staves
   // that divide voices keep their own).
   function staffFor(v, pitch) {
     if (v.staves < 2 || v.spread) return v;
-    return view.voices.find(x => x.part === v.part && x.staff === (pitch >= 60 ? 0 : 1));
+    return view.voices.find(x => x.part === v.part && x.staff === (pitch + 12 * v.octave >= 60 ? 0 : 1));
   }
 
   function insert(pitch, chord, written = null) {
@@ -790,7 +792,7 @@ const Editor = (() => {
 
   function letterPitch(letter, above) {
     const last = S.sel[S.sel.length - 1];
-    const near = last ? stepOf(last[2], last[8]) : BOTTOM[voice().clef] + 4;
+    const near = last ? stepOf(last[2], last[8]) : lowest(voice()) + 4;
     let step = LETTERS.indexOf(letter) + 7 * Math.round((near - LETTERS.indexOf(letter)) / 7);
     if (above) while (step <= near) step += 7;
     return pitchAt(step, S.acc);
@@ -948,7 +950,7 @@ const Editor = (() => {
     return Math.min(Math.max(...row), first + staff.bars.filter(b => b < x).length);
   }
 
-  const yOf = (e, step) => e.staff.bottom - (step - BOTTOM[view.voices[e.voice].clef]) * (e.staff.bottom - e.staff.top) / 8;
+  const yOf = (e, step) => e.staff.bottom - (step - lowest(view.voices[e.voice])) * (e.staff.bottom - e.staff.top) / 8;
 
   function locate(event) {
     const origin = el("stage").getBoundingClientRect();
@@ -964,7 +966,7 @@ const Editor = (() => {
     while (k + 1 < row.length && row[k + 1].left - 4 <= x) k++;
     let e = row[k];
     const space = (staff.bottom - staff.top) / 8;
-    const step = BOTTOM[view.voices[e.voice].clef] + Math.round((staff.bottom - y) / space);
+    const step = lowest(view.voices[e.voice]) + Math.round((staff.bottom - y) / space);
     const over = e => e.notes.length && x >= e.left - 5 && x <= e.right + 5;
     const near = [];
     for (const c of row) if (over(c)) for (const n of c.notes) {
@@ -1104,7 +1106,7 @@ const Editor = (() => {
         while (stem && !flag && ticks < 960) ticks *= 2; // it hangs from a beam
         const d = document.createElement("div");
         d.className = "ghost moved" + COLORS[Math.min(e.layer, 3)];
-        drawNote(d, shapeOfNote(step, v.clef, ticks, null, stem), (e.left + e.right) / 2, (e.staff.top + e.staff.bottom) / 2, gap, false);
+        drawNote(d, shapeOfNote(step + 7 * v.octave, v.clef, ticks, null, stem), (e.left + e.right) / 2, (e.staff.top + e.staff.bottom) / 2, gap, false);
         el("overlay").append(d);
       }
     }
@@ -1381,7 +1383,7 @@ const Editor = (() => {
       const stem = to.under ? to.under.svg.querySelector(".abcjs-stem") && stemOf(to.under) : busy ? (place < 0 ? slots.length : place) % 2 ? "down" : "up" : "";
       let x = to.under ? (to.under.left + to.under.right) / 2 : spotOf(at.t, at.e.staff, at.e.measure);
       const own = to.under && lengthOf(to.under.b - to.under.a);
-      let shape = shapeOfNote(at.step, v.clef, own ? own.ticks : ticks, signBefore(v, to.layer, at.step, at.t, to.written), stem || "");
+      let shape = shapeOfNote(at.step + 7 * v.octave, v.clef, own ? own.ticks : ticks, signBefore(v, to.layer, at.step, at.t, to.written), stem || "");
       // A second shares the stem, with one head on each side of it.
       const side = stem === "down" ? -1 : 1;
       if (to.under && v === to.v && to.under.notes.some(n => at.step - stepOf(n.p, n.raw[8]) === side)) {
@@ -1440,7 +1442,7 @@ const Editor = (() => {
     if (!near || best > (near.staff.bottom - near.staff.top) * 1.5) return null;
     const { staff, voice } = near, bar = barOn(staff, x), m = view.measures[bar], [a, b] = rollEdges(staff, bar);
     const t = m.start + Math.max(0, Math.min(1, (x - a) / (b - a))) * (m.end - m.start);
-    return { x, y, staff, voice, bar, m, t, step: BOTTOM[view.voices[voice].clef] + Math.round((staff.bottom - y) / ((staff.bottom - staff.top) / 8)) };
+    return { x, y, staff, voice, bar, m, t, step: lowest(view.voices[voice]) + Math.round((staff.bottom - y) / ((staff.bottom - staff.top) / 8)) };
   }
 
   // The bars open now. While dragging, a note may run on into the next ones.
@@ -1526,7 +1528,7 @@ const Editor = (() => {
       const step = s.octave * 7 + LETTERS.indexOf(s.letter), gap = (staff.bottom - staff.top) / 4;
       const pieces = bars.map(b => [b, view.measures[b]]).filter(([, m]) => raw[0] < m.end && raw[1] > m.start)
         .map(([b, m]) => ({ x0: rollX(staff, b, Math.max(raw[0], m.start)), x1: rollX(staff, b, Math.min(raw[1], m.end)) }));
-      out.push({ raw, source, track, layer, v, staff, gap, step, pieces, y: staff.bottom - (step - BOTTOM[v.clef]) * gap / 2, h: gap * 0.94,
+      out.push({ raw, source, track, layer, v, staff, gap, step, pieces, y: staff.bottom - (step - lowest(v)) * gap / 2, h: gap * 0.94,
         sign: s.alter === Score.keyAlter(s.letter, view.key) ? "" : { "-2": "𝄫", "-1": "♭", 0: "♮", 1: "♯", 2: "𝄪" }[s.alter],
         begins: raw[0] >= first, ends: raw[1] <= end });
     };
@@ -1680,8 +1682,8 @@ const Editor = (() => {
         lines(beat, "beat");
       }
       for (const n of own) for (const p of n.pieces)
-        for (let s = n.step < BOTTOM[n.v.clef] ? BOTTOM[n.v.clef] - 2 : BOTTOM[n.v.clef] + 10; n.step < BOTTOM[n.v.clef] ? s >= n.step : s <= n.step; s += n.step < BOTTOM[n.v.clef] ? -2 : 2) {
-          const y = staff.bottom - (s - BOTTOM[n.v.clef]) * gap / 2;
+        for (let s = n.step < lowest(n.v) ? lowest(n.v) - 2 : lowest(n.v) + 10; n.step < lowest(n.v) ? s >= n.step : s <= n.step; s += n.step < lowest(n.v) ? -2 : 2) {
+          const y = staff.bottom - (s - lowest(n.v)) * gap / 2;
           make("line", { class: "ledger", x1: p.x0 - gap * 0.3, x2: p.x1 + gap * 0.3, y1: y, y2: y });
         }
     }
