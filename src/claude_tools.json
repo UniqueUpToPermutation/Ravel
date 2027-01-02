@@ -561,6 +561,10 @@
           "type": "boolean",
           "description": "Sound notes as the user writes them"
         },
+        "sound_output": {
+          "type": "string",
+          "description": "The device for the sounds that Ravel itself makes, such as the click, ideas and written notes, by its name, or \"computer\" for the computer's own choice. The host plays the score on an output of its own. Only the user can choose the microphone."
+        },
         "editing": {
           "type": "boolean",
           "description": "Turn the user's Edit mode on or off. You don't need it for your own changes."

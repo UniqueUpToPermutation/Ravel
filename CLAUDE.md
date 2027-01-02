@@ -115,6 +115,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   takes short slides and sags for a part of the note beside them (`slides`, odds fitted to 40 songs; needs `dip` from `pitch.js`), takes the key from what was sung and lets that of the piece
   only tip the scales (`tuning`), follows a voice that drifts, and wants a reason for 16ths and triplets (`FINER`, `THIRDS`). With a microphone that is new, `fresh`, it looks for lateness further off.
   AirPods take a held note for noise and cut it by 25 dB, which `warn` in `listen.js` tells the user.
+- Settings (`devices.js`, Cmd+, or the sliders at the top right): the microphone and the sound output, kept by name in `localStorage`. All sound that Ravel makes goes to `Devices.out(context)` or through
+  `Devices.player(url)`, **never straight to `context.destination`**. WebKit can only switch a player (`setSinkId`, Safari 18.4), so there a context plays through one. It tells the names of devices only
+  after the microphone was used, each time the app opens; **Test** does that. The host plays the score on its own output. Delays are kept for each microphone and output (`way` in `listen.js`).
 - `Rhythm.write` finds how late and how uneven the take was from the take itself, and moves what was sung by octaves to where the part lies.
   It only finds lateness close to the usual one, which **Fix delay** measures by clapping along. `localStorage.lates` keeps that for each microphone and then follows the takes. `tests/listen.js` tests hearing and rhythm with made-up singing.
 - Export (`musicxml.js`, pure, also loads in Node) writes MusicXML 4.0 from what `Score.toABC` lays out, with a part for each track, also those that
@@ -328,6 +331,7 @@ Not yet confirmed in the real Instrument X:
 - adding and removing tracks: whether a copy keeps its instrument, and whether a removed one comes back whole
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
+- choosing the sound output and the microphone in Settings, and its item in the Mac's menu: tried only in Chromium with made-up devices
 - recording a piano with a real microphone, tapping the beats, and Fix delay, all tried only in Chromium with made-up takes. The user has reported a delay after recording on the Mac, so the microphone itself seems to work, in
   `Ravel.app`. Debug builds carry `assets/source-Info.plist` inside, so that `cargo run` has a microphone too; that is untried on a Mac
 - the window of Export that asks where to save (compiled for both systems, never opened)

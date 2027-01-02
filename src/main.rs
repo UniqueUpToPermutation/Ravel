@@ -71,6 +71,7 @@ fn page(path: &str) -> Response<Cow<'static, [u8]>> {
         "/ideas.js" => ("text/javascript", include_bytes!("../web/ideas.js")),
         "/laid.js" => ("text/javascript", include_bytes!("../web/laid.js")),
         "/piano.mp3" => ("audio/mpeg", include_bytes!("../web/piano.mp3")),
+        "/devices.js" => ("text/javascript", include_bytes!("../web/devices.js")),
         "/sound.js" => ("text/javascript", include_bytes!("../web/sound.js")),
         "/transport.js" => ("text/javascript", include_bytes!("../web/transport.js")),
         "/abcjs-basic-min.js" => ("text/javascript", include_bytes!("../web/abcjs-basic-min.js")),
@@ -156,13 +157,19 @@ fn picture(_: &wry::WebView, _: String) {
 
 /// The menu must be kept, as its items stop working once it is dropped.
 #[cfg(target_os = "macos")]
-fn add_menu() -> muda::Menu {
-    use muda::{AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu};
+fn add_menu(proxy: tao::event_loop::EventLoopProxy<Task>) -> muda::Menu {
+    use muda::{accelerator::{Accelerator, Code, Modifiers}, AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem as Item, Submenu};
     let about = AboutMetadata { version: Some(env!("CARGO_PKG_VERSION").into()), ..Default::default() };
+    let settings = MenuItem::with_id("settings", "Settings…", true, Some(Accelerator::new(Modifiers::META, Code::Comma)));
+    MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
+        if e.id == "settings" {
+            let _ = proxy.send_event(Task::Tell(json!({ "t": "settings" })));
+        }
+    })));
     // No Undo or Select All here: the page handles those keys itself.
     let menu = Menu::with_items(&[
         &Submenu::with_items("Ravel", true, &[
-            &Item::about(None, Some(about)), &Item::separator(), &Item::hide(None), &Item::hide_others(None),
+            &Item::about(None, Some(about)), &Item::separator(), &settings, &Item::separator(), &Item::hide(None), &Item::hide_others(None),
             &Item::separator(), &Item::quit(None),
         ]).unwrap(),
         &Submenu::with_items("Edit", true, &[&Item::copy(None), &Item::paste(None)]).unwrap(),
@@ -198,7 +205,7 @@ fn main() {
         events.set_activation_policy(ActivationPolicy::Prohibited);
     }
     #[cfg(target_os = "macos")]
-    let _menu = add_menu();
+    let _menu = add_menu(events.create_proxy());
 
     let test = cfg!(debug_assertions).then(|| std::env::var("RAVEL_TEST").ok()).flatten();
     let window = WindowBuilder::new()

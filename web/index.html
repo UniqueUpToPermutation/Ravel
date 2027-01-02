@@ -92,6 +92,13 @@
   #instruments li.new b { color: var(--accent); } #instruments li button { height: 28px; color: var(--soft); } #instruments li button:hover:enabled { color: light-dark(#c03434, #ff8d8d); }
   #instruments footer { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 10px 14px 10px 20px; border-top: 1px solid var(--line); }
   #instruments footer p { flex: 1; margin: 0; } #instruments footer p.problem { color: light-dark(#c03434, #ff8d8d); } #instruments .main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+  #preferences { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; color: var(--ink); background: var(--bar); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 50px #10131a40; } #preferences::backdrop { background: #10131a59; }
+  #preferences h2 { margin: 0; padding: 16px 20px 13px; font-size: 16px; border-bottom: 1px solid var(--line); }
+  #preferences .rows { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 18px; padding: 18px 20px 14px; }
+  #preferences .rows > div { display: flex; gap: 8px; } #preferences select { flex: 1; min-width: 0; height: 30px; } #preferences .rows button { height: 30px; min-width: 96px; }
+  #preferences .rows .note { grid-column: 2; display: block; min-height: 30px; margin-bottom: 8px; } #preferences p { margin: 0; color: var(--soft); font-size: 12px; line-height: 1.45; } #preferences p.problem { color: light-dark(#c03434, #ff8d8d); }
+  #preferences .level { height: 6px; margin: 4px 0 8px; border-radius: 3px; background: var(--line); overflow: hidden; } #preferences .level i { display: block; width: 0; height: 100%; background: var(--draft, #12808a); transition: width 60ms linear; }
+  #preferences footer { display: flex; justify-content: flex-end; padding: 10px 14px; border-top: 1px solid var(--line); } #preferences .main { height: 30px; background: var(--accent); color: var(--on-accent); font-weight: 500; }
   #help { width: 400px; max-height: calc(100vh - 165px); overflow: auto; }
   #help h2 { margin: 0 0 10px; font-size: 14px; }
   #help dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; }
@@ -128,7 +135,7 @@
   #take { flex-wrap: wrap; justify-content: flex-end; position: absolute; z-index: 2; left: 0; right: 0; bottom: 26px; margin: auto; width: fit-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--bar); box-shadow: 0 10px 30px #0000002e; }
   .choices { display: grid; grid-template-rows: repeat(2, 29px); gap: 2px; align-items: center; } .choices label { justify-content: flex-start; }
   #take:not([hidden]) ~ #strip { display: none; } #take button { flex: none; height: 32px; font-weight: 500; } #take .main, #doubt .main { background: var(--accent); color: var(--on-accent); } #take button:disabled { opacity: .45; }
-  .choices.ear { display: grid; grid-template-columns: auto auto auto; gap: 4px 12px; align-content: center; } .choices.ear > button { height: 26px; } .choices.ear label { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .choices.ear select { flex: 1; min-width: 0; } .choices.ear .from { grid-column: span 2; } #ear { width: 78px; } #microphone { width: 0; } #take .beats span.on { min-width: 24px; text-align: center; font-weight: 600; }
+  .choices.ear { display: grid; grid-template-columns: auto auto; gap: 4px 12px; align-content: center; } .choices.ear > button { height: 26px; } .choices.ear label { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .choices.ear select { flex: 1; } #take .beats span.on { min-width: 24px; text-align: center; font-weight: 600; }
   #take .sign { flex: none; width: 13px; height: 13px; border-radius: 4px; border: 1.5px dashed var(--draft); background: color-mix(in srgb, var(--draft) 20%, transparent); } #take:is([data-mode=recording], [data-mode=timing]) .sign { border: 0; border-radius: 50%; background: #d14343; }
   #take .what { flex: 1 1 auto; min-width: 90px; max-width: calc(100% - 30px); padding-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #take .soft { color: var(--soft); } #take .pair { display: flex; gap: 2px; } #take .pair button { padding: 0 10px; }
   #take[data-mode=finishing] { padding-left: 18px; } #take .beats { display: flex; gap: 6px; } #take .beats i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); font: 600 12px/22px system-ui; text-align: center; color: var(--soft); } #take .beats i.on { background: var(--draft); color: #fff; }
@@ -326,6 +333,7 @@
     </div>
     <button type="button" id="b-ask" class="push" aria-label="Ask Claude" aria-pressed="false" aria-controls="ask" title="Open the conversation with Claude"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 4.500h13v9h-7L6 16.500v-3H3.500z"/></svg><span>Ask Claude</span></button>
     <button type="button" id="claude" role="switch" aria-checked="false">Claude</button>
+    <button type="button" id="b-settings" aria-label="Settings" title="Settings: microphone and sound output"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h6M13.500 6H17M3 14h3.500M11 14h6"/><circle cx="11.250" cy="6" r="2.250"/><circle cx="8.750" cy="14" r="2.250"/></svg></button>
     <span id="status" role="status">Connecting…</span>
     <span id="actions"></span>
   </div>
@@ -395,6 +403,7 @@
     <dt>Cmd+← →</dt><dd>Move the playhead a bar back or forward</dd>
     <dt>Home</dt><dd>Move the playhead to the start; also Cmd+Shift+←</dd>
     <dt>I</dt><dd>Add or remove instruments</dd>
+    <dt>Cmd+,</dt><dd>Settings: choose the microphone and the sound output</dd>
     <dt>H</dt><dd>Show or hide the harmony staves</dd>
     <dt>Right-click</dt><dd>Play from that bar, ask Claude about it, keep it as an idea, or lay an idea there</dd>
     <dt>Right-drag</dt><dd>Move around the score</dd>
@@ -418,6 +427,7 @@
 <div id="doubt" popover role="dialog" aria-label="Check this note"></div>
 <div id="reading" popover role="dialog" aria-label="Chord"></div>
 <dialog id="instruments" aria-labelledby="instrumentstitle"></dialog>
+<dialog id="preferences" aria-labelledby="preferencestitle"></dialog>
 <div id="desk">
 <div id="table">
 <main>
@@ -457,6 +467,7 @@
 <script src="reduction.js"></script>
 <script src="settings.js"></script>
 <script src="editor.js"></script>
+<script src="devices.js"></script>
 <script src="sound.js"></script>
 <script src="ideas.js"></script>
 <script src="sketch.js"></script>
@@ -1025,6 +1036,7 @@ function showMode(mode) {
 }
 Transport.start(msg => {
   if (msg.t === "status") return showMode(msg.mode);
+  if (msg.t === "settings") return Devices.open();
   if (msg.t === "claude") return Claude.answer(msg);
   if (msg.t === "chat") return Chat.receive(msg);
   if (msg.t === "piano") return Listen.heard(msg);

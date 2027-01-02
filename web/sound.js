@@ -9,7 +9,7 @@ const Sound = (() => {
     context.resume();
     const out = context.createGain(), ticks = 60 / (bpm || 90) / 960, start = context.currentTime + 0.06;
     out.gain.value = 0.22 / Math.sqrt(Math.max(1, most(notes)));
-    out.connect(context.destination);
+    out.connect(Devices.out(context));
     const list = [...notes].sort((a, b) => a[0] - b[0]), last = start + 0.25 + Math.max(0, ...list.map(n => n[1])) * ticks;
     // A few seconds at a time, as thousands of tones at once would stutter.
     let next = 0;
@@ -35,7 +35,7 @@ const Sound = (() => {
   // Plays a recording, given as a Blob. The browser reads it on the way, as half an hour would fill the memory at once.
   async function playFile(blob, ended = () => {}) {
     stop();
-    const url = URL.createObjectURL(blob), player = new Audio(url), done = () => { URL.revokeObjectURL(url); ended(); };
+    const url = URL.createObjectURL(blob), player = Devices.player(url), done = () => { URL.revokeObjectURL(url); ended(); };
     begin(() => player.pause(), null, done);
     const mine = playing;
     player.onended = () => { if (playing === mine) stop(); };
@@ -64,7 +64,7 @@ const Sound = (() => {
     const now = context.currentTime, out = context.createGain();
     if (last) last.gain.setTargetAtTime(0, now, 0.025);
     last = out; out.gain.value = 0.6 / Math.sqrt(pitches.length);
-    out.connect(context.destination);
+    out.connect(Devices.out(context));
     for (const p of pitches) {
       const k = Math.max(0, Math.min(29, Math.round((p - 21) / 3))), tone = context.createBufferSource();
       tone.buffer = notes.sound; tone.playbackRate.value = 2 ** ((p - 21 - 3 * k) / 12);

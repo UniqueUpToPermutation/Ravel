@@ -26,7 +26,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
   const boxes = { triplets: "triplets", combine_players: "combine", dynamics: "dynamics", lyrics: "lyrics", roman_numerals: "harmonybar", harmony_staves: "staveson",
     every_note: "everynote", dissonances: "dissonances", resolutions: "resolutions" };
   const WORDS = { triplets: "recognizing triplets", combine_players: "combining players", dynamics: "dynamics", lyrics: "lyrics", roman_numerals: "Roman numerals", harmony_staves: "harmony staves",
-    every_note: "every note on the harmony staves", dissonances: "dissonances", resolutions: "resolutions", follow_playback: "following playback", hear_notes: "hearing notes" };
+    every_note: "every note on the harmony staves", dissonances: "dissonances", resolutions: "resolutions", follow_playback: "following playback", hear_notes: "hearing notes", sound_output: "sound output" };
   const CLEFS = ["auto", "treble", "bass", "alto", "tenor", "grand"];
   const read = id => $(id)[Settings.field(id)];
   const choose = (v, id) => { Editor.reset(); Settings.change(id, v); render(); };
@@ -38,7 +38,7 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     const key = $("key").value, on = i => Settings.clef(i), pitched = meta.tracks.map((t, i) => i).filter(i => Harmony.pitched(meta.tracks[i])), yes = v => v ? "on" : "off";
     return ["Settings now:", "key: " + (key === "auto" ? "auto" : `${Score.KEYS[key]} major or its relative minor`), `shortest_note: ${3840 / $("grid").value}`,
       ...Object.keys(boxes).map(k => `${k}: ${yes(read(boxes[k]))}`), `layout: ${layout()}`, `zoom: ${zoomSetting() === "fit" ? "fit" : Math.round(zoomSetting() * 100)}`,
-      `follow_playback: ${yes($("follow").checked)}`, `hear_notes: ${yes(hears())}`, `editing: ${yes(Editor.on)}`,
+      `follow_playback: ${yes($("follow").checked)}`, `hear_notes: ${yes(hears())}`, `sound_output: ${Devices.output() || "computer"}`, `editing: ${yes(Editor.on)}`,
       "clefs: " + (meta.tracks.map((t, i) => i).filter(i => on(i) !== "auto").map(i => `${nameOf(i)}: ${on(i)}`).join("; ") || "all auto"),
       "harmony_tracks: " + (pitched.every(i => !Settings.apart(i)) ? "all" : pitched.filter(i => !Settings.apart(i)).map(i => i + 1).join(", "))].join("\n");
   }
@@ -81,6 +81,12 @@ const Conducting = ({ Problem, piece, old, number, range, listed, plural, trackA
     }
     if (args.follow_playback !== undefined) job(`turned ${args.follow_playback ? "on" : "off"} ${WORDS.follow_playback}`, () => $("follow").checked, v => { $("follow").checked = v; }, flag("follow_playback", args.follow_playback));
     if (args.hear_notes !== undefined) job(`turned ${args.hear_notes ? "on" : "off"} ${WORDS.hear_notes}`, hears, hear, flag("hear_notes", args.hear_notes));
+    if (args.sound_output !== undefined) {
+      const name = args.sound_output === "computer" ? "" : args.sound_output;
+      if (name && !Devices.outputs) throw new Problem("Ravel doesn't know the names of the outputs yet. Ask the user to open Settings in Ravel and press Test beside the microphone once.");
+      if (name && !Devices.outputs.includes(name)) throw new Problem(Devices.outputs.length ? `There is no such output. sound_output can be computer, ${Devices.outputs.join(", ")}.` : "This computer doesn't let Ravel choose the output.");
+      job(name ? `set the sound output to ${name}` : "set the sound output to the computer's own", () => localStorage.output || "", v => { Devices.chooseOutput(v); }, name);
+    }
     if (args.editing !== undefined && flag("editing", args.editing) !== Editor.on) { if (Ideas.shown) Ideas.open(false); $("b-edit").click(); if (!jobs.length) return settings(); }
     if (!jobs.length) return "Nothing changed: it is set like that already.\n" + settings();
     const backs = jobs.map(({ get, put, now, i }) => { const was = get(i); put(now, i); return i === undefined ? swap(get, put, was, now) : { i, run: swap(get, put, was, now) }; }).reverse();

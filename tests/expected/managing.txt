@@ -16,6 +16,7 @@ layout: panorama
 zoom: fit
 follow_playback: on
 hear_notes: on
+sound_output: computer
 editing: off
 clefs: all auto
 harmony_tracks: all
@@ -38,6 +39,7 @@ layout: pages
 zoom: 80
 follow_playback: off
 hear_notes: on
+sound_output: computer
 editing: off
 clefs: 2. Line: bass
 harmony_tracks: 1
