@@ -11,11 +11,11 @@ addEventListener("load", async () => {
   check("no scroll bars", bars());
   const drag = async (dx, dy) => { mouse("mousedown", 800, 400, 2, 2); mouse("mousemove", 800 + dx, 400 + dy, 2, 2); await sleep(30); mouse("mouseup", 800 + dx, 400 + dy, 2, 0); };
   await drag(-300, 0);
-  check("right-drag pans", near(desk.scrollLeft, 300));
+  check("right-drag pans", near(desk.scrollLeft - around.x, 300));
   mouse("mousemove", 100, 400, 0, 0);
-  check("letting go stops", near(desk.scrollLeft, 300));
+  check("letting go stops", near(desk.scrollLeft - around.x, 300));
   check("right-drag selects nothing", !Editor.on && !Editor._state.sel.length);
-  await drag(-2000, 0);
+  desk.scrollLeft = around.x + 2000;
   const under = () => { const r = stage.getBoundingClientRect(); return (cx - r.left) / r.width; };
   let at = under(), was = scale;
   wheel(-100); await sleep(250);
@@ -26,12 +26,31 @@ addEventListener("load", async () => {
   check("wheel zooms out", scale < was * 0.6);
   for (let i = 0; i < 40; i++) { wheel(-120); await sleep(15); } await sleep(200);
   check("zoom has a limit", scale === 4);
-  const room = desk.scrollHeight - desk.clientHeight; desk.scrollTop = 0; await drag(0, -50);
-  check("pans up and down", room > 20 && near(desk.scrollTop, Math.min(50, room)));
+  desk.scrollTop = around.y; await drag(0, -50);
+  check("pans up and down", near(desk.scrollTop - around.y, 50));
   $("zoom").value = "1"; $("zoom").dispatchEvent(new Event("change")); await sleep(200);
-  desk.scrollLeft = 0; $("b-edit").click(); await sleep(150); wheel(-60); await sleep(250); await until(() => !stage.classList.contains("zooming")); desk.scrollLeft = 0;
+  // Past the paper's edges by hand, but never out of sight, and only by hand.
+  const paper = () => document.querySelector("main").getBoundingClientRect(), box = () => desk.getBoundingClientRect(), home = () => { desk.scrollLeft = around.x; desk.scrollTop = around.y; };
+  home(); const left = paper().left, top = paper().top;
+  await drag(150, 60); check("pans past the start and the top", near(paper().left - left, 150) && near(paper().top - top, 60));
+  movePlayhead({ ...pos, at: 3840 }); await sleep(50); check("moving the playhead leaves that alone", near(paper().left - left, 150));
+  await drag(3000, 3000); check("keeps the score in sight", paper().left > 200 && paper().left < desk.clientWidth / 2 && paper().top < box().top + box().height / 2);
+  await drag(-50000, -50000); check("and at the other end", paper().right > desk.clientWidth / 2 && paper().right < desk.clientWidth - 200 && paper().bottom > box().top + 20);
+  tracks[0] = N.slice(0, 200); render(); await sleep(100); check("a shorter score stays in sight", paper().right > desk.clientWidth / 2); tracks[0] = N; render();
+  movePlayhead({ ...pos, at: 0 }); await sleep(50); check("the playhead brings back the start, not more", near(paper().left, left));
+  await drag(200, 100); $("zoom").value = "fit"; $("zoom").dispatchEvent(new Event("change")); await sleep(200); check("Fit lines it up again", near(paper().left, left) && near(paper().top, top));
+  $("zoom").value = "1"; $("zoom").dispatchEvent(new Event("change")); await sleep(200);
+  desk.scrollLeft = around.x; $("b-edit").click(); await sleep(150); wheel(-60); await sleep(250); await until(() => !stage.classList.contains("zooming")); desk.scrollLeft = around.x;
   pick(1920);
   check("clicking a note works when zoomed", JSON.stringify(Editor._state.sel.map(n => n[0])) === "[1920]");
+  {
+    const row = Editor._layout().find(e => e.measure === 1), r = stage.getBoundingClientRect(), at = { clientX: r.left + row.staff.bars[1] - 4, clientY: r.top + row.staff.top + 1, bubbles: true };
+    stage.dispatchEvent(new MouseEvent("click", at)); await sleep(100);
+    desk.scrollLeft += 200; pos = { ...pos, t: "pos", at: 5000, playing: false }; showPosition(); await sleep(100);
+    check("a selected bar stays in sight while zooming", await steady("1.5", "#overlay .bar") && await steady("0.7", "#overlay .bar"));
+    check("so do the names and the playhead", await steady("1.2", "#names div, #playhead") && await steady("0.9", "#names div, #playhead"));
+    zoomTo("1", 0, 0); await sleep(200);
+  }
   $("pages").click(); await sleep(200); was = $("stage").offsetWidth; wheel(-100); await sleep(250); await until(() => !stage.classList.contains("zooming"));
   check("pages zoom too", $("stage").offsetWidth > was * 1.1);
   check("pages have no scroll bars", bars());

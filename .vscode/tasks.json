@@ -12,13 +12,26 @@
       }
     },
     {
-      "label": "Build app",
+      "label": "Get latest development",
+      "type": "shell",
+      "command": "git checkout development && git pull --ff-only",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build and open Ravel",
       "type": "process",
-      "command": "${workspaceFolder}/scripts/bundle.sh",
+      "command": "${workspaceFolder}/scripts/build-and-open.sh",
       "group": {
         "kind": "build",
         "isDefault": true
       },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build app",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/bundle.sh",
+      "group": "build",
       "problemMatcher": []
     },
     {

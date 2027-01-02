@@ -1,6 +1,6 @@
 different instruments: 2 staves
-same instrument: Violin 1, 2 tracks 0,1 [V:P0S0] (!p!G2 A2 B2) .!accent!!ff!c2 | "^pizz."dc B2 "^arco"!tenuto!G4 |]
-switched off: Violin 1,Violin 2
+voices of one part: Violin 1 tracks 0,1 [V:P0S0] (!p!G2 A2 B2) .!accent!!ff!c2 | "^pizz."dc B2 "^arco"!tenuto!G4 |]
+switched off: Violin 1,Violin 1.2
 written in voice 2: 0/67(slur)@0.3 960/69(slur)@0.33 1920/71@0.28 2880/72(staccato+accent)@0.9 3840/74(pizzicato) 4320/72(pizzicato) 4800/71(pizzicato) 5760/67(tenuto) || 0/72v1 960/74v1 1920/76v1 2880/78v1 msg=
   %%score (P0S0 P0S0L1)  [V:P0S0] (!p!G2 A2 B2) .!accent!!ff!c2 | "^pizz."dc B2 "^arco"!tenuto!G4 | z8  [V:P0S0L1] c2 d2 e2 f2 | x8 | x8
 voice 4: 0/67(slur)@0.3 960/69(slur)@0.33 1920/71@0.28 2880/72(staccato+accent)@0.9 3840/74(pizzicato) 4320/72(pizzicato) 4800/71(pizzicato) 5760/67(tenuto) || 0/72v1 960/74v1 1920/76v1 2880/78v1 3840/76v2 5760/79v2 msg=

@@ -1,0 +1,130 @@
+
+> remove_instruments {"tracks":[1]}
+error: Use look_at_piece first: the user opened another project, or its tracks changed, since you last looked.
+
+> add_instruments {"names":["Flute","Violin","Cello"]}
+Added Flute, Violin II, and Cello. Violin is now Violin I. Violin II has the sound of Violin I.
+
+Tracks:
+3. Flute: no notes, no sound chosen yet
+1. Violin I: 8 notes, G4 to D5, throughout
+4. Violin II: no notes
+5. Cello: no notes, no sound chosen yet
+2. Line: no notes
+Track numbers may differ from before, and bars must be read again before you write over notes.
+Flute and Cello can't be heard until the user chooses the sound in Instrument X, as Ravel has no way to do that. choose_sound opens the track there.
+  [Violin I, Line, Flute, Violin II, Cello] strip: Claude added Flute, Violin II, and Cello, play button hidden, steps {"undo":3,"redo":0}
+  [Violin I, Line, Flute, Violin II, Cello] strip: Claude wrote a flute note, and 1 more, play button there, steps {"undo":4,"redo":0}
+
+> take_back {}
+Took back: wrote a flute note. Read those bars again before you write in them.
+  [Violin I, Line, Flute, Violin II, Cello] strip: Claude added Flute, Violin II, and Cello, play button hidden, steps {"undo":3,"redo":1}
+
+> take_back {}
+Took back: added Flute, Violin II, and Cello. Look at the piece again before you change more.
+  [Violin, Line] strip: hidden, play button hidden, steps {"undo":0,"redo":4}
+the violin is as it was true
+  [Violin I, Line, Flute, Violin II, Cello] strip: Claude added Flute, Violin II, and Cello, play button hidden, steps {"undo":3,"redo":1}
+  [Violin, Line] strip: hidden, play button hidden, steps {"undo":0,"redo":4}
+
+> rename_instrument {"track":2,"name":"Oboe"}
+Renamed Line to Oboe. Its sound stays as it was.
+
+Tracks:
+2. Oboe: no notes
+1. Violin: 8 notes, G4 to D5, throughout
+Track numbers may differ from before, and bars must be read again before you write over notes.
+  [Violin, Oboe] strip: Claude renamed Line to Oboe, play button hidden, steps {"undo":1,"redo":0}
+  [Violin, Line] strip: hidden, play button hidden, steps {"undo":0,"redo":1}
+  [Violin, Oboe] strip: Claude renamed Line to Oboe, play button hidden, steps {"undo":1,"redo":0}
+
+> remove_instruments {"tracks":[1]}
+Removed Violin, with all notes. Undo brings them back.
+
+Tracks:
+1. Oboe: no notes
+Track numbers may differ from before, and bars must be read again before you write over notes.
+  [Oboe] strip: Claude removed Violin, and 1 more, play button hidden, steps {"undo":2,"redo":0}
+  [Oboe, Violin] strip: Claude renamed Line to Oboe, play button hidden, steps {"undo":1,"redo":1}
+its notes are back true
+
+> remove_instruments {"tracks":[1,2]}
+error: A project needs at least one track, so one has to stay.
+
+> add_instruments {"names":[]}
+error: Give the names of the instruments to add, such as Flute.
+
+> rename_instrument {"track":9,"name":"Oboe"}
+error: There is no track 9. Use the numbers from look_at_piece.
+
+> keep_changes {}
+Kept: renamed Line to Oboe. They are no longer marked, and Undo in the Home tab still takes them back.
+  [Oboe, Violin] strip: hidden, play button hidden, steps {"undo":1,"redo":1}
+
+> keep_changes {}
+error: There is nothing to keep: your changes are kept or undone already.
+
+> add_instruments {"names":["Flute"]}
+Added Flute.
+
+Tracks:
+3. Flute: no notes, no sound chosen yet
+1. Oboe: no notes
+2. Violin: 8 notes, G4 to D5, throughout
+Track numbers may differ from before, and bars must be read again before you write over notes.
+Flute can't be heard until the user chooses the sound in Instrument X, as Ravel has no way to do that. choose_sound opens the track there.
+
+> take_back {}
+Took back: added Flute. Look at the piece again before you change more.
+  [Oboe, Violin] strip: hidden, play button hidden, steps {"undo":4,"redo":0}
+the user's edit stays true
+  [Oboe, Violin, Flute] strip: hidden, play button hidden, steps {"undo":2,"redo":2}
+
+> play {"bar":2,"quarter":3}
+Playing from bar 2. You can't hear it; the user can.
+plays from bar 2 true
+
+> play {"action":"stop"}
+Stopped.
+
+> play {"action":"move","bar":1}
+The playhead is at bar 1.
+at 0
+
+> play {"bar":1,"quarter":7}
+error: quarter must lie in the bar, which is 4 quarters long.
+
+> show_music {"from_bar":2,"tracks":[1]}
+The user sees bar 2 of 1. Oboe, selected.
+selected {"from":1,"to":1,"tracks":[0]}
+
+> show_music {"chord":{"bar":1}}
+error: The user sees chords only while Roman numerals are on, in change_settings.
+
+> show_music {"chord":{"bar":2,"quarter":2}}
+The user sees the music of bar 2, beat 2 in the color of its chord, G/B.
+colored 1
+
+> show_music {"chord":{"bar":2,"quarter":9}}
+error: Bar 2 has no quarter 9.
+
+> show_music {"only":"1"}
+Done.
+shown 0
+
+> show_music {"only":"all"}
+Done.
+shown 2,0,1
+
+> undo {"steps":2}
+Undid 2 steps. Look at the piece and read the bars again before you change more.
+
+> undo {"steps":2,"redo":true}
+Redid 2 steps. Look at the piece and read the bars again before you change more.
+  [Oboe, Violin, Flute] strip: hidden, play button hidden, steps {"undo":2,"redo":2}
+
+> choose_sound {"track":1}
+Opened 1. Oboe in Instrument X and brought that window to the front. The user now chooses the instrument there, as Ravel can't.
+
+from an older one: This connection is from another version of Ravel, so some tools may be missing. Tell the user to click Ask Claude in Ravel, then Add Ravel to the Claude app, to install it again, and then to start a new chat.
+done

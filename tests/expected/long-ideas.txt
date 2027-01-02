@@ -1,0 +1,23 @@
+yes the recording arrives whole, in pieces
+yes its card is small and shows only the beginning
+card: 894 bars · 30 min · 4/4 · today
+yes opened, all of it is there, in panorama
+yes it plays from any bar
+yes so does the recording
+laid: 0/16/894 over ticks 3840 to 65280, 192 notes
+strip: Half an hour from bar 2 · bars 1–16 of 894 · moved down 5 semitones
+yes the score doesn't grow to its length
+later: 16/32/894 over ticks 3840 to 53760, 156 notes
+from 600: 599/615/894 over ticks 3840 to 49920, 144 notes
+to 603: 599/603/894 over ticks 3840 to 15360, 36 notes
+yes its notes are those of these bars
+direction in the idea: 1744320,1755840
+yes it shows over these bars
+yes and not over others
+kept in the piece: [{"at":…,"part":[595,4],"shift":-5,"speed":1}]
+These are the user's own sketches. They lie over the score but aren't part of it: no instrument plays them.
+
+Idea "Half an hour", over bars 2 to 4, moved down 5 semitones from how it was made. These are bars 596 to 599 of its 894, which the user chose to show:
+Bar 3: 1 G2 1; 1 F4 0.5; 1.5 F#4 0.5; 2 G2 1; 2 G3 0.5; 2.5 G#3 0.5; 3 G2 1; 3 A3 0.5; 3.5 Bb3 0.5; 4 G#2 1; 4 E4 0.5; 4.5 F4 0.5
+The user wrote no directions for it.
+yes nothing went wrong

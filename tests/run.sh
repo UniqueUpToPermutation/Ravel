@@ -45,6 +45,8 @@ app() { # NAME [DRIVER]: the app, pointed at the simulator
   local dir=$out/$1
   export RAVEL_APP=$dir/Fake.app RAVEL_BINARY=$dir/Fake.app/Contents/MacOS/Fake${windows:+.exe}
   export RAVEL_SCRIPTS=$dir/scripts RAVEL_CLIPBOARD=local.ravel.$1
+  export RAVEL_IDEAS=$dir/ideas
+  if [ "$1" = export ]; then export RAVEL_EXPORT=$dir/saved.musicxml; else unset RAVEL_EXPORT; fi
   export RAVEL_SOCKET=${tmp}sm-$1.sock
   if [ "$1" = open ] || [ -n "${SHOW:-}$windows" ]; then unset RAVEL_HIDDEN; else export RAVEL_HIDDEN=1; fi
   if [ $# -gt 1 ]; then export RAVEL_TEST=$dir/$2.js; else unset RAVEL_TEST; fi
@@ -66,6 +68,7 @@ close_fake() { # NAME
 drive() { # NAME DRIVER: one run of the app with a test script inside its page
   local dir=$out/$1 pid i
   {
+    echo 'localStorage.hear = "off";' # the piano would be heard in the room
     cat <<'JS'
 window.__t=s=>{const p=m=>window.ipc.postMessage(JSON.stringify(m));if(s.startsWith("shot:"))return setTimeout(()=>window.__go&&window.__go(),60);p({do:"log",text:s});if(s.startsWith("done"))p({do:"quit"})};
 JS
@@ -77,7 +80,11 @@ JS
   } > "$dir/$2.js"
   (app "$1" "$2") > "$dir/$2.out" 2>&1 & pid=$!
   for i in $(seq "${wait_for:-70}"); do sleep 0.5; kill -0 $pid 2>/dev/null || break; done
-  kill $pid 2>/dev/null && echo "TIMEOUT" >> "$dir/$2.out"
+  if kill $pid 2>/dev/null; then
+    # On CI, tell a slow machine from a check that is stuck.
+    [ -z "${CI:-}" ] || [ -n "$windows" ] || { sw_vers -productVersion; uptime; ps -Aro %cpu,etime,comm | sed -n 1,6p; } >> "$dir/$2.out"
+    echo "TIMEOUT" >> "$dir/$2.out"
+  fi
   wait $pid 2>/dev/null
 }
 
@@ -105,8 +112,23 @@ scenario() { # NAME
   if [ "$1" = live ]; then # an old panel goes, other scripts stay
     echo "// Sheet Music side panel: old" > "$out/live/scripts/SheetMusicPanel.js"; echo "// mine" > "$out/live/scripts/Mine.js"
   fi
+  if [ "$1" = claude ]; then # a stand-in for Claude talks to the page through the helper
+    export RAVEL_CLAUDE_SOCKET=${tmp}sm-claude-door.sock
+    "$node" tests/claude.js "$root/target/debug/ravel" modern > "$out/claude/client-modern.out" 2>&1
+    "$node" tests/claude.js "$root/target/debug/ravel" old > "$out/claude/client-old.out" 2>&1 &
+  fi
+  if [ "$1" = chat ]; then # a stand-in for the user's Claude Code
+    export RAVEL_CLAUDE_CODE=$root/tests/claude_code.js RAVEL_CLAUDE_SOCKET=${tmp}sm-chat-door.sock
+  fi
   drive "$1" "$1"; check "$1" "$1" || bad=1
+  if [ "$1" = claude ]; then
+    for v in old modern; do
+      for i in $(seq 100); do grep -qE "^left with|TIMEOUT" "$out/claude/client-$v.out" && break; sleep 0.1; done
+      check claude "client-$v" || bad=1
+    done
+  fi
   if [ "$1" = settings ]; then drive settings reopened; check settings reopened || bad=1; fi
+  if [ "$1" = export ] && ! grep -q "^</score-partwise>" "$out/export/saved.musicxml"; then echo "FAIL export: the file wasn't saved"; bad=1; fi
   if [ "$1" = live ] && [ "$(ls "$out/live/scripts" | xargs)" != "Mine.js RavelPanel.js" ]; then echo "FAIL live: wrong scripts left behind"; bad=1; fi
   if [ "$1" = live ]; then drive live reconnect; check live reconnect || bad=1; fi
   [ "$(board "$1")" = "kept $1" ] || { echo "FAIL $1: the clipboard was not restored"; bad=1; }
@@ -137,9 +159,9 @@ fi
 
 failed=0
 if [ $# -eq 0 ]; then
-  cargo test --quiet > "$out/cargo.out" 2>&1 && echo "ok   cargo test" || { echo "FAIL cargo test (see $out/cargo.out)"; failed=1; }
-  for f in fuzz marks-fuzz; do node "tests/$f.js" > "$out/$f.out" 2>&1 && echo "ok   $f" || { echo "FAIL $f (see $out/$f.out)"; failed=1; }; done
-  set -- live clipboard entry markings dynamics hairpins accidentals panorama playback navigate menu select voices settings combine spacing
+  cargo test --quiet --workspace > "$out/cargo.out" 2>&1 && echo "ok   cargo test" || { echo "FAIL cargo test (see $out/cargo.out)"; failed=1; }
+  for f in fuzz marks-fuzz courtesy musicxml harmony reduction order listen; do node "tests/$f.js" > "$out/$f.out" 2>&1 && echo "ok   $f" || { echo "FAIL $f (see $out/$f.out)"; failed=1; }; done
+  set -- live clipboard entry delete markings dynamics hairpins accidentals panorama playback playhead navigate menu select voices settings combine spacing switch harmony staves instruments claude reading chat writing conducting managing preview drag tie roll listen ideas directions long-ideas free-ideas folders sketch hear ribbon bass export
 fi
 # Three at a time: macOS slows hidden windows down when many run together. On
 # Windows one at a time, as they share the clipboard.

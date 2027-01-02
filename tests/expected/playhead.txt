@@ -1,0 +1,20 @@
+yes starts at the start, not editing
+yes shows at once
+yes a bar forward
+yes three quick presses
+yes a bar back
+yes stops at the last bar
+yes scrolled there
+yes Home
+yes scrolled back
+yes nothing before the start
+yes still stopped, still not editing
+yes while editing
+yes Cmd+Shift+Left
+yes the selection stays
+yes a plain arrow still steps between notes
+yes plays on from there
+yes back while playing
+yes late in a bar, back goes to its start
+yes stopped inside a bar, back goes to its start
+yes an older panel: The Ravel panel in Instrument X is out of date. Choose Rescan in the script menu there, then try again.

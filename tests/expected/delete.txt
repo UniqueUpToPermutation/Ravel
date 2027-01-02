@@ -1,0 +1,16 @@
+editing=false
+first click: 0/67 960/69 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67 sel=960 caret=960 msg=
+editing=true
+deleted: 0/67 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67 sel= caret=960 msg=
+nothing selected: 0/67 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67 sel= caret=960 msg=Click a note to select it first, then press Delete.
+undone: 0/67 960/69 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67 sel=960 caret=960 msg=
+a note hidden in the other half: 0/67 960/69 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67 sel=4800 caret=4800 msg=
+deleted: 0/67 960/69 1920/71 2880/72 3840/74 4320/72 5760/67 sel= caret=4800 msg=
+undone: 0/67 960/69 1920/71 2880/72 3840/74 4320/72 4800/71 5760/67 sel=4800 caret=4800 msg=
+from a checkbox: 0/67 960/69 2880/72 3840/74 4320/72 4800/71 5760/67 sel= caret=1920 msg=
+writing, the selected note: 0/67 960/69 1920/71 3840/74 4320/72 4800/71 5760/67 sel= caret=2880 msg=
+and the one before: 0/67 960/69 3840/74 4320/72 4800/71 5760/67 sel= caret=1920 msg=
+typed in its place: 0/67 960/69 1920/72 3840/74 4320/72 4800/71 5760/67 sel=1920 caret=2880 msg=
+taken back: 0/67 960/69 3840/74 4320/72 4800/71 5760/67 sel= caret=1920 msg=
+back to the start: 3840/74 4320/72 4800/71 5760/67 sel= caret=0 msg=
+nothing left before: 3840/74 4320/72 4800/71 5760/67 sel= caret=0 msg=There is no note before the caret to delete.

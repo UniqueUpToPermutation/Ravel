@@ -10,9 +10,9 @@ nothing selected: treble,treble shows auto msg=Click a bar first, then choose th
 violin: treble,bass,treble selected 1
 track {"id":"…","staves":["treble","bass"]}
 violin: alto,treble [{"id":"…","staves":["alto"]},{"id":"…"}] msg=
-flute alone: tenor
-flute auto: treble {"id":"…"}
-tracks swapped: treble,alto
+second alone: tenor
+second auto: treble {"id":"…"}
+tracks swapped: alto,treble
 yes the copy gets an id
 yes and keeps its clef
 no storage: key 4 sent 0 msg=Instrument X can't keep this setting, so it lasts until you close the window.

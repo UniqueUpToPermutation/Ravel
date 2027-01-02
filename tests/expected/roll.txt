@@ -1,0 +1,52 @@
+start: 0/960/67 960/1920/69 1920/2880/71 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+yes nothing until it is turned on
+yes the bar opens
+yes its button is on, and note input's isn't
+yes notes are as long as they sound
+yes another bar opens instead
+yes the other staff
+yes the score stays where it is
+yes a click is shown first
+click: 7680/8640/71
+yes undone
+yes nothing is written yet
+yes the length is shown as notes
+yes drawn to the end of the step
+drag: 8640/10320/71 selected=1
+yes over a barline
+over a barline: 9600/13440/71
+yes and its rest in the next bar
+yes Esc drops it
+yes and nothing is written
+triplets: 8000/8320/71
+yes a sharp has its sign
+longer, over the next note: 0/960/67 960/1920/69 1920/3360/71 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+yes still selected
+yes undone in one step
+shorter: 0/960/67 960/1920/69 1920/2400/71 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+later start: 0/960/67 960/1920/69 2400/2880/71 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+moved: 0/960/67 960/1920/69 2400/3360/74 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+up and earlier: 0/960/67 960/1920/69 1920/2880/71 2880/3360/72 3360/5280/72 3840/4320/74 4800/5760/71
+not before the beginning: 0/960/67 960/1920/69 1920/2880/71 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+straight down: 0/960/67 960/1920/69 1920/2880/66 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+never shorter than a step: 0/960/67 960/1920/69 1920/2160/71 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+onto the same pitch: 0/960/67 960/1920/69 1920/2880/71 2880/3840/72 3840/4320/74 4320/4800/72 5760/7680/67
+B into the later B: 0/960/67 960/1920/69 2880/3840/72 3840/4320/74 4320/4800/72 4560/5520/71 5760/7680/67
+yes all as it was
+yes Shift adds to the selection
+both shorter: 0/720/67 960/1680/69 1920/2880/71 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+deleted: 960/1920/69 1920/2880/71 2880/3840/72 3840/4320/74 4320/4800/72 4800/5760/71 5760/7680/67
+yes Esc leaves
+yes N is ordinary input
+yes and R goes back
+yes or off
+yes both staves of a grand staff
+yes a high note goes to the upper one
+grand staff: 0/960/48 0/960/72 960/1920/76 7680/8640/64
+yes shown in the color of the second voice
+across two notes: 0/1920/67 v2, 0/960/72 v1, 960/1920/74 v1
+with one: 0/1920/67 v2, 0/960/72 v1, 960/1920/71 v1, 960/1920/74 v1
+yes a step beside a note is free
+horns: 0/1920/65 v1, 0/960/67 v2
+yes on a page
+yes zoomed in

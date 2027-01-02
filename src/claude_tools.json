@@ -1,0 +1,1098 @@
+[
+  {
+    "name": "look_at_piece",
+    "title": "Look at the piece",
+    "description": "Describes the piece that is open in Ravel: title, tempo, meter, key, length, the tracks with their numbers, ranges and the bars they play in, and what the user has selected, with its notes if it isn't long. Use it first, and again when the user may have selected something else or opened another project. It is often enough to tell which few bars and tracks a request needs.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "read_music",
+    "title": "Read music",
+    "description": "Reads the notes in some bars, bar by bar, for all tracks or some. Each note is written as: where it starts in the bar, its pitch, its length. Both are in quarter notes whatever the meter, and the bar starts at 1, so \"2.5 F#4 0.5\" is an eighth note on the second half of beat 2 in 4/4. C4 is middle C, and pitches are as they sound; the user sees a double bass written an octave higher. Notes joined with + sound together. Articulations, dynamics, swells and chosen voices follow in brackets, and lyrics if Ravel shows them. \"As in bar 5\" means that the track repeats that bar. The user waits while you read, so read only the bars and tracks that the request needs, and with \"since\" only what changed. For questions about chords or keys alone, read_harmony is much shorter. Long passages are cut short with a note on where to read on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "First bar to read"
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar to read, included"
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Track numbers from look_at_piece. Leave out for all tracks, which only makes sense if the request is about the whole texture."
+        },
+        "since": {
+          "type": "integer",
+          "description": "The number of your latest reading in this conversation, which read_music gave at its end. Bars you have read since then or before and that haven't changed are then only named. Give it also when you read other bars. Leave it out if you can no longer see what you read."
+        }
+      },
+      "required": [
+        "from_bar",
+        "to_bar"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "read_harmony",
+    "title": "Read harmony",
+    "description": "Gives the keys and chords Ravel finds in some bars, with Roman numerals, across all pitched tracks. It is the same analysis the user sees in Ravel's harmony bar, including the user's own corrections. Chords marked unsure come with other readings; check those against the notes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "First bar"
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar, included"
+        }
+      },
+      "required": [
+        "from_bar",
+        "to_bar"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "read_idea",
+    "title": "Read an idea",
+    "description": "Reads the musical ideas that the user laid over the score, such as something they sang or played on the piano, with the user's directions for what to do with them, by bar. Notes are written as in read_music, where they lie over the score and in its key. With \"idea\" it reads one from the board instead, whether or not it lies over the score, in bars of its own. An idea is a sketch that no instrument plays. To orchestrate one, read the music around it, give its lines to instruments that are in the score, within their ranges and in keeping with the directions, and write all parts in one call of write_music, or a few bars for each call if the idea is long or the orchestra large, as one change holds at most 500 notes. Reading an idea isn't reading the score: bars that already have notes must be read with read_music before you write in them. Don't move or change the idea's harmony unless the directions ask for it. If a direction asks for an instrument that is missing, add it with add_instruments, which the user may have to give a sound first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "description": "An idea from the board, by its name from look_at_ideas. Leave out for those that lie over the score."
+        },
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "First bar to read: of the score, or with \"idea\", of the idea itself. Leave out to begin at the start."
+        },
+        "from_second": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where to begin in an idea that has no beats yet, and so no bars"
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar to read, included. Leave out to read to the end."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "write_music",
+    "title": "Write music",
+    "description": "Writes notes into the score. Give the whole new content of each bar you change, for one track at a time, in the same words read_music uses: where each note starts, pitch, length, and markings in brackets, with semicolons between notes, such as \"1 D4+F#4 2 [mf, slur]; 3 A4 1; 4.5 B4 0.5\". Rests are left out, and \"silent\" empties the bar. What you leave out of a bar is removed from it, so read bars that have notes first and repeat what should stay. A note belongs to the bar where it starts and may last past its end. A dynamic lasts until the next one, and without any the notes stay as loud as the music around them. A slur joins a note to the next one. \"crescendo\", \"diminuendo\" or \"swell\" shape a single note. Notes of a track that overlap are drawn as a second voice. Put everything that belongs together into one call, as it is one step for the user to undo. You get the bars back as they are now. Bars past the end of the piece can be written too.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What the change does, in a few words that continue \"Claude …\", such as \"added a viola part in bars 5 to 8\". The user sees it."
+        },
+        "bars": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "track": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Track number from look_at_piece"
+              },
+              "bar": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "notes": {
+                "type": "string",
+                "description": "The whole new content of this bar in this track"
+              }
+            },
+            "required": [
+              "track",
+              "bar",
+              "notes"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "title",
+        "bars"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "mark_music",
+    "title": "Add markings",
+    "description": "Adds or removes markings on notes that are already there, and leaves pitches and lengths alone. Use it for dynamics, gradual changes of loudness and ways of playing over a passage. It applies to every note that starts in the range, in the tracks you name. With dynamic alone, all of them get that level; with dynamic_to as well, they change gradually from one to the other, drawn as a hairpin. Articulations: staccato, tenuto, accent, slur, trill-major, trill-minor, tremolo, portamento, harmonic, breath, scoop, doit, fall, stopped, open, pizzicato, arco, col-legno, sul-ponticello, sul-tasto, ordinario, con-sordino, senza-sordino, cup-mute, stem-mute, straight-mute. Not every instrument has them all.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What the change does, in a few words that continue \"Claude …\", such as \"added a viola part in bars 5 to 8\". The user sees it."
+        },
+        "tracks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Track numbers from look_at_piece"
+        },
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar, included"
+        },
+        "from_quarter": {
+          "type": "number",
+          "minimum": 1,
+          "description": "Where to begin in the first bar, in quarter notes from 1. Leave out for its start."
+        },
+        "to_quarter": {
+          "type": "number",
+          "minimum": 1,
+          "description": "The last place in the last bar where a note may start, in quarter notes from 1. Leave out for its end."
+        },
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Articulations to add"
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Articulations to remove"
+        },
+        "dynamic": {
+          "type": "string",
+          "enum": [
+            "ppp",
+            "pp",
+            "p",
+            "mp",
+            "mf",
+            "f",
+            "ff",
+            "fff"
+          ]
+        },
+        "dynamic_to": {
+          "type": "string",
+          "enum": [
+            "ppp",
+            "pp",
+            "p",
+            "mp",
+            "mf",
+            "f",
+            "ff",
+            "fff"
+          ],
+          "description": "The level to reach at the last note"
+        }
+      },
+      "required": [
+        "title",
+        "tracks",
+        "from_bar",
+        "to_bar"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "take_back",
+    "title": "Take back a change",
+    "description": "Undoes your own latest change that the user hasn't kept or undone yet. It never undoes what the user did, and leaves notes alone that the user has changed since.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "add_instruments",
+    "title": "Add instruments",
+    "description": "Adds empty tracks to the project, one for each name, such as [\"Flute\", \"Violin\", \"Violin\"]. Use plain English names. Ravel numbers several of a kind itself, so a second Violin becomes \"Violin II\" and the first \"Violin I\", and it puts the staves in score order. A new track takes the sound of a track of the same instrument if there is one. Otherwise it stays silent until the user chooses its sound in Instrument X, which Ravel can't do; you can still write its part. Add everything that belongs together in one call. You get the tracks back with their numbers.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "One name for each track to add"
+        }
+      },
+      "required": [
+        "names"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "remove_instruments",
+    "title": "Remove instruments",
+    "description": "Removes tracks from the project, with all their notes. The user can undo it. One track has to stay.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Track numbers from look_at_piece"
+        }
+      },
+      "required": [
+        "tracks"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "rename_instrument",
+    "title": "Rename an instrument",
+    "description": "Gives a track another name. Its notes and its sound stay. Ravel takes the instrument from the name, so the name also decides the clef, the place in the score and which tracks share a staff.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Track number from look_at_piece"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "track",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "choose_sound",
+    "title": "Open a track to choose its sound",
+    "description": "Opens a track in Instrument X and brings that window to the front, where the user chooses the instrument that plays it. Neither you nor Ravel can choose it. Use it when the user wants to do that now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Track number from look_at_piece"
+        }
+      },
+      "required": [
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "play",
+    "title": "Play or stop",
+    "description": "Plays the piece for the user, stops it, or moves the playhead. You can't hear it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "play",
+            "stop",
+            "move"
+          ],
+          "description": "move puts the playhead somewhere without starting or stopping. play is usual."
+        },
+        "bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Where to play from or move to. Leave out to play from the playhead."
+        },
+        "quarter": {
+          "type": "number",
+          "minimum": 1,
+          "description": "Where in that bar, in quarter notes from 1"
+        },
+        "idea": {
+          "type": "string",
+          "description": "Play this idea from the board by itself instead, by its name"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "show_music",
+    "title": "Show music",
+    "description": "Scrolls Ravel to some bars and selects them, so that the user sees what you mean. It can also color the music of one chord, or show one track alone, or all again, or go back to the score from an idea or the board.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": "boolean",
+          "description": "true to leave the board or the idea that is open and go back to the score first"
+        },
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar, included. Leave out for one bar."
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Select only these tracks. Leave out for all."
+        },
+        "chord": {
+          "type": "object",
+          "properties": {
+            "bar": {"type": "integer", "minimum": 1},
+            "quarter": {"type": "number", "minimum": 1, "description": "Where in the bar, as in read_harmony. Leave out for its start."}
+          },
+          "required": ["bar"],
+          "additionalProperties": false,
+          "description": "Colors the music of the chord that sounds there, as when the user clicks it in the harmony bar. Needs Roman numerals to be on."
+        },
+        "only": {
+          "type": "string",
+          "description": "Which tracks Ravel shows: \"all\", \"open\" for the one open in Instrument X, or a track number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "undo",
+    "title": "Undo or redo",
+    "description": "Undoes the latest steps in Ravel, whether yours or the user's, like the Undo button, or redoes them. Use it only when the user asks for that. To undo just your own latest change, use take_back.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "How many. Leave out for one."
+        },
+        "redo": {
+          "type": "boolean",
+          "description": "Redo instead"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "keep_changes",
+    "title": "Keep changes",
+    "description": "Accepts your changes that are still marked in yellow, like the Keep button. Use it only when the user says they want to keep them.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "change_settings",
+    "title": "Change settings",
+    "description": "Changes what Ravel shows and how: key, rhythm, clefs, staves, harmony, layout and zoom. Give only what should change. Without anything it tells how everything is set now. None of this changes how the piece sounds. The user can undo it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The key signature for the whole piece, such as \"D major\", \"F# minor\" or \"A dorian\", or \"auto\". For the key of a passage, use correct_harmony."
+        },
+        "clefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "track": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Track number from look_at_piece"
+              },
+              "clef": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "treble",
+                  "bass",
+                  "alto",
+                  "tenor",
+                  "grand"
+                ]
+              }
+            },
+            "required": [
+              "track",
+              "clef"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "shortest_note": {
+          "type": "integer",
+          "enum": [
+            8,
+            16,
+            32
+          ],
+          "description": "The shortest note Ravel writes, such as 16 for 16ths"
+        },
+        "triplets": {
+          "type": "boolean",
+          "description": "Recognize triplets"
+        },
+        "combine_players": {
+          "type": "boolean",
+          "description": "Put players such as Horn 1 and Horn 2 on one staff"
+        },
+        "dynamics": {
+          "type": "boolean",
+          "description": "Show dynamics"
+        },
+        "lyrics": {
+          "type": "boolean",
+          "description": "Show lyrics"
+        },
+        "roman_numerals": {
+          "type": "boolean",
+          "description": "Show keys and Roman numerals above the score"
+        },
+        "harmony_staves": {
+          "type": "boolean",
+          "description": "Show all tracks together on two staves above the score"
+        },
+        "every_note": {
+          "type": "boolean",
+          "description": "On those, show chord notes each time they are played"
+        },
+        "dissonances": {
+          "type": "boolean",
+          "description": "On those, show dissonances"
+        },
+        "resolutions": {
+          "type": "boolean",
+          "description": "On those, show arrows to where dissonances resolve"
+        },
+        "harmony_tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "The tracks the harmony staves combine; all others are left out"
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "panorama",
+            "pages"
+          ]
+        },
+        "zoom": {
+          "type": "string",
+          "description": "\"fit\", or a percentage such as \"80\""
+        },
+        "follow_playback": {
+          "type": "boolean",
+          "description": "Scroll along while the piece plays"
+        },
+        "hear_notes": {
+          "type": "boolean",
+          "description": "Sound notes as the user writes them"
+        },
+        "sound_output": {
+          "type": "string",
+          "description": "The device for the sounds that Ravel itself makes, such as the click, ideas and written notes, by its name, or \"computer\" for the computer's own choice. The host plays the score on an output of its own. Only the user can choose the microphone."
+        },
+        "editing": {
+          "type": "boolean",
+          "description": "Turn the user's Edit mode on or off. You don't need it for your own changes."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "correct_harmony",
+    "title": "Correct chords and keys",
+    "description": "Sets how Ravel reads the harmony of a passage, as the user can in the harmony bar: the chord, the key, or both. It changes no notes. Use it when the user asks, or agrees that a reading is wrong. It is saved with the piece and can be undone. You get the harmony back as it is now.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "corrections": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "from_bar": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "from_quarter": {
+                "type": "number",
+                "minimum": 1,
+                "description": "Where it begins in that bar, in quarter notes from 1. Leave out for the start."
+              },
+              "to_bar": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Last bar, included. Leave out for the same bar."
+              },
+              "to_quarter": {
+                "type": "number",
+                "minimum": 1,
+                "description": "Where it ends in the last bar; 3 means just before the third quarter. Leave out for the end."
+              },
+              "chord": {
+                "type": "string",
+                "description": "Such as G, Gm, Gdim, Gaug, G7, Gmaj7, Gm7, Gm7b5, Gdim7 or G9, \"none\" for no clear chord, or \"auto\" to let Ravel decide"
+              },
+              "key": {
+                "type": "string",
+                "description": "Such as \"D minor\" or \"A dorian\", or \"auto\" to let Ravel decide. Besides major and minor, Ravel knows dorian, phrygian, lydian and mixolydian."
+              }
+            },
+            "required": [
+              "from_bar"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "corrections"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "look_at_ideas",
+    "title": "Look at the board of ideas",
+    "description": "Lists the user's musical ideas: names, lengths, keys, how they were made and where they are used, with the folders they are in and the headings and notes that lie between them. All pieces share the board. Read an idea's notes with read_idea.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "set_idea_beats",
+    "title": "Set the beats of an idea",
+    "description": "Gives an idea that the user played or sang freely its beats, so that Ravel can write it down in bars. Leave out seconds and Ravel finds the tempo and beats by itself; that is right about half the time, and sometimes at half or twice the tempo, which speed corrects. Check the result with read_idea. Or give the beats in seconds yourself, after reading the notes, which are in seconds until then. The user can tap along instead, which is surer, as you can't hear the recording; say so.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idea": { "type": "string", "description": "Its name on the board, or its id where several have the same name" },
+        "seconds": { "type": "array", "items": { "type": "number" }, "minItems": 2, "description": "When every beat falls, in seconds as in read_idea, from the first beat of a bar to the end. The tempo may change freely. Leave out to let Ravel find them." },
+        "speed": { "type": "number", "enum": [0.5, 2], "description": "For an idea with beats: writes it again with half or twice as many" },
+        "meter": { "type": "string", "description": "Such as 3/4. A beat of 6/8, 9/8 or 12/8 is a dotted quarter. Leave out for 4/4, or with speed for the one it has." }
+      },
+      "required": ["idea"],
+      "additionalProperties": false
+    },
+    "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "keep_idea",
+    "title": "Keep bars as an idea",
+    "description": "Copies some bars of the score to the user's board of ideas, as a card to use again in any piece. The score stays as it is.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from_bar": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar, included"
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Leave out for all tracks"
+        },
+        "name": {
+          "type": "string",
+          "description": "Leave out to name it after its bars"
+        }
+      },
+      "required": [
+        "from_bar",
+        "to_bar"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "change_idea",
+    "title": "Rename or delete an idea",
+    "description": "Gives an idea on the board another name, or deletes it. A deleted one can be brought back with undo until Ravel is closed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "description": "Its name on the board, or its id where several have the same name"
+        },
+        "name": {
+          "type": "string",
+          "description": "The new name"
+        },
+        "delete": {
+          "type": "boolean",
+          "description": "Delete it instead"
+        }
+      },
+      "required": [
+        "idea"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "lay_idea",
+    "title": "Lay an idea over the score",
+    "description": "Shows an idea above the score from a bar on, or changes one that lies there already: moves it, transposes it, changes its speed or which of its bars show, or takes it off. It is only shown, and no instrument plays it. Ravel moves it to the score's key unless you give semitones. Ideas can't overlap.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "description": "Its name on the board, or its id where several have the same name"
+        },
+        "bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The bar of the score where it begins"
+        },
+        "beat": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The beat of that bar, by the meter. Leave out for the first."
+        },
+        "semitones": {
+          "type": "integer",
+          "minimum": -24,
+          "maximum": 24,
+          "description": "How far from how it was made; 0 leaves it as it was made"
+        },
+        "speed": {
+          "type": "number",
+          "enum": [
+            0.5,
+            1,
+            2
+          ],
+          "description": "2 is twice as fast"
+        },
+        "idea_from_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "First bar of the idea to show. Of a long idea, the first 16 bars show unless you choose others."
+        },
+        "idea_to_bar": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Last bar of the idea to show, included"
+        },
+        "off": {
+          "type": "boolean",
+          "description": "Take it off the score; it stays on the board"
+        }
+      },
+      "required": [
+        "idea"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "direct_idea",
+    "title": "Write directions for an idea",
+    "description": "Sets the directions that go with an idea that lies over the score, by bars of the score. Give the whole new list, as it takes the place of the directions that are there; an empty list removes them. They are the user's notes on what to do with the idea, so change them only when asked.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "description": "Its name on the board, or its id where several have the same name"
+        },
+        "directions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from_bar": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "to_bar": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Last bar, included. Leave out for one bar."
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from_bar",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "idea",
+        "directions"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "copy_idea",
+    "title": "Copy an idea to an instrument",
+    "description": "Writes the notes of an idea that lies over the score into a track, exactly as they lie there, in place of what the track has in that stretch. Like all your changes to notes it is marked in yellow, and the user can play, keep or undo it. To arrange an idea more freely, use read_idea and write_music.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "description": "Its name on the board, or its id where several have the same name"
+        },
+        "track": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Track number from look_at_piece"
+        },
+        "line": {
+          "type": "string",
+          "enum": [
+            "all",
+            "top",
+            "bottom"
+          ],
+          "description": "All notes, or only the highest or lowest line"
+        }
+      },
+      "required": [
+        "idea",
+        "track"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "arrange_board",
+    "title": "Arrange the board of ideas",
+    "description": "Adds, changes or removes headings and notes on the board of ideas, and moves cards, folders and texts. Places are in pixels from the top left; a card is about 300 to 450 wide and 150 high. look_at_ideas gives the places and the numbers of headings and notes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "heading",
+                  "note"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string",
+                "description": "The folder to put it in; leave out for the top of the board"
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "change": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "number",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Numbers of headings and notes"
+        },
+        "move": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "idea": {
+                "type": "string",
+                "description": "Its name on the board, or its id where several have the same name"
+              },
+              "folder": {
+                "type": "string",
+                "description": "Or a folder"
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Or the number of a heading or note"
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "arrange_folders",
+    "title": "Arrange the folders of ideas",
+    "description": "Adds, renames and removes folders on the board of ideas, and moves ideas, headings, notes and folders into them, in that order except that removing comes last. Folders can lie in folders. Removing one keeps what is in it, which moves to the folder around it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "in": {
+                "type": "string",
+                "description": "The folder around it; leave out for the top of the board"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "rename": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "folder": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "folder",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "move": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "idea": {
+                "type": "string",
+                "description": "Its name on the board, or its id where several have the same name"
+              },
+              "folder": {
+                "type": "string",
+                "description": "Or a folder"
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Or the number of a heading or note"
+              },
+              "to": {
+                "type": "string",
+                "description": "The folder to put it in, or \"top\" for the top of the board. Where several have the same name, \"Songs › Slow ones\" or the id"
+              }
+            },
+            "required": [
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Names of folders"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "show_ideas",
+    "title": "Show the board of ideas",
+    "description": "Opens the board of ideas in Ravel for the user, or one idea or folder on it. An idea with beats opens like a score of its own, with one track: look_at_piece, read_music, write_music, mark_music, change_settings, play, print_score and take_back then are about the idea, and its bars count from its start. That is how to change the notes of an idea. show_music with score goes back to the score.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "description": "Or a folder, by its name"
+        },
+        "idea": {
+          "type": "string",
+          "description": "Its name on the board, or its id where several have the same name"
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  },
+  {
+    "name": "print_score",
+    "title": "Print",
+    "description": "Opens the print window for the score, where the user can also save a PDF.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "export_score",
+    "title": "Export to MusicXML",
+    "description": "Saves the whole score as a MusicXML file, which MuseScore, Sibelius, Dorico and most other notation programs open. Ravel asks the user where to save it. Each track becomes a part, with the notes, markings, key and clefs as Ravel shows them. You don't get the file or its contents.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false}
+  },
+  {
+    "name": "refresh",
+    "title": "Refresh the score",
+    "description": "Gets the score from Instrument X again. Only needed when Ravel isn't live, which reading the music tells you.",
+    "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+    "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+  }
+]

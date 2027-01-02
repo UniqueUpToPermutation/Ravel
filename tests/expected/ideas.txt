@@ -1,0 +1,45 @@
+yes the board is empty at first
+yes the score's keys do nothing here
+yes Escape goes back to the score
+yes nothing selected: says what to do
+kept: Violin, bar 2 | 3840 | 1 | 0,4,4 | 0-480/74 480-960/72 960-1920/71 1920-3840/67
+yes the score is as it was
+yes its notes are on the disk, and no track
+yes the menu keeps the bar it is on
+cards: Violin, bar 1, Violin, bar 2
+yes they don't overlap
+yes dragging a card moves it, and it stays
+yes the heading is where the click was
+yes a heading stays, an empty note doesn't
+found: Violin, bar 1
+yes an idea opens and takes a new name
+yes Delete puts it away
+yes and Undo brings it back
+yes it asks for the bar
+yes and shows where it would lie
+laid: 3840/0/1
+yes it is drawn
+yes the score's own notes are all found as before
+yes a bar is still found under the pointer
+yes its project keeps only where it lies
+yes the board knows where it is
+yes the project saved that
+yes it lies above the staves
+yes all of it is teal
+an octave up: 3840/12/1 86,84,83,79
+twice as fast: 3840-4080,4080-4320,4320-4800,4800-5760
+offers: Violin: replaces 4 notes | Line: empty there
+copied: 3840-4320/74 4320-4800/72 4800-5760/71 5760-7680/67 
+yes and undone
+dragged to bar 1: 0/0/1
+yes two can't lie on each other
+yes but side by side
+yes pages show only the score
+yes and panorama shows them again
+yes Delete takes one off, not its notes
+yes nothing is left over the score
+sung: Sung idea 1 | voice | 60 | 0,4,4 | 0-960/71 960-1920/72 1920-2880/74 | {"type":"audio/wav","seconds":0.1}
+yes the score is as it was before the take
+yes its recording is kept beside it
+yes and can be deleted alone
+yes nothing went wrong

@@ -1,14 +1,26 @@
 [package]
 name = "ravel"
-version = "0.1.0"
+version = "0.9.2"
 edition = "2024"
 autotests = false # tests/ holds scripts, run by tests/run.sh
 description = "Live, editable sheet music for Dreamtonics Instrument X"
 
 [dependencies]
+ravel-piano = { path = "piano" }
+rfd = { version = "0.18", default-features = false }
+rmcp = { version = "3.12", default-features = false, features = ["server", "transport-io"] }
 serde_json = "1"
 tao = "0.38"
+tokio = { version = "1", default-features = false, features = ["rt", "time"] }
 wry = "0.58"
+
+[workspace] # with piano/, so that its tests run too
+
+# Without this, tests would wait minutes for a few notes.
+[profile.dev.package.ravel-piano]
+opt-level = 3
+[profile.dev.package.matrixmultiply]
+opt-level = 3
 
 [profile.release]
 strip = true
@@ -20,7 +32,7 @@ muda = { version = "0.22", default-features = false }
 block2 = "0.6"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", features = ["NSBitmapImageRep", "NSImage", "NSImageRep", "NSPasteboard", "NSPasteboardItem", "NSRunningApplication"] }
-objc2-foundation = { version = "0.3", features = ["NSArray", "NSData", "NSDictionary", "NSError", "NSString", "NSValue"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSData", "NSDictionary", "NSError", "NSProcessInfo", "NSString", "NSValue"] }
 objc2-web-kit = { version = "0.3", features = ["WKPreferences", "WKSnapshotConfiguration", "WKWebView", "WKWebViewConfiguration", "block2", "objc2-app-kit"] }
 
 [target.'cfg(windows)'.dependencies]

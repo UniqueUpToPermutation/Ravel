@@ -9,5 +9,5 @@ const at=t=>Editor._layout().find(e=>e.a===t);const Y=(e,st)=>e.staff.bottom-st*
  let e; // enter: triplets, chord, rest, dotted
  key("Escape");e=at(7680);clickAt((e.left+e.right)/2,Y(e,4));key("n");key("4");key("t");key("g");key("a");key("b");key("t");key("5");key("c");key("E",{shiftKey:true});key("0");key(".");key("d");key(".");key("4");key("+");key("f");await settle();show("typed");
  await shot("ed1");
- e=at(15360);clickAt((e.left+e.right)/2,Y(e,0));await settle();show("clicked low E at 15360");key(" ");await settle();await sleep(400);say("playing "+JSON.stringify(pos));key(" ");await settle();
+ e=at(15360);clickAt(Editor.place(15360).x,Y(e,0));await settle();show("clicked low E at 15360");key(" ");await settle();await sleep(400);say("playing "+JSON.stringify(pos));key(" ");await settle();
  const p=document.getElementById("part");p.value="1";p.dispatchEvent(new Event("change"));await sleep(100);key("n");key("5");for(const k of "cdefg")key(k);await settle();show("empty track",1);await shot("ed2");say("done")})()})()

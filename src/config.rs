@@ -79,6 +79,21 @@ pub fn scripts_folder() -> PathBuf {
     if !usual.is_dir() && other.is_dir() { other } else { usual }
 }
 
+/// The user's musical ideas, the only music that Ravel saves.
+pub fn ideas_folder() -> PathBuf {
+    let base = if cfg!(windows) {
+        PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default())
+    } else {
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Library/Application Support")
+    };
+    PathBuf::from(setting("RAVEL_IDEAS", &base.join("Ravel").join("Ideas").to_string_lossy()))
+}
+
+/// Where an exported score goes without asking, for tests (debug builds only).
+pub fn export_file() -> Option<PathBuf> {
+    Some(setting("RAVEL_EXPORT", "")).filter(|f| !f.is_empty()).map(PathBuf::from)
+}
+
 /// Run without showing a window or taking focus (debug builds only).
 pub fn hidden() -> bool {
     !setting("RAVEL_HIDDEN", "").is_empty()
@@ -95,6 +110,30 @@ pub fn clipboard_name() -> String {
 pub fn socket_path() -> PathBuf {
     let default = std::env::temp_dir().join("ravel.sock");
     PathBuf::from(setting("RAVEL_SOCKET", &default.to_string_lossy()))
+}
+
+/// Where Claude's helper meets the open window. The helper is started by another app,
+/// perhaps without TMPDIR, so this asks the system for the same private folder.
+pub fn claude_socket_path() -> PathBuf {
+    PathBuf::from(setting("RAVEL_CLAUDE_SOCKET", &private_folder().join("ravel-claude.sock").to_string_lossy()))
+}
+
+/// The user's Claude Code. Empty means look for it.
+pub fn claude_code() -> String {
+    setting("RAVEL_CLAUDE_CODE", "")
+}
+
+/// A folder only this user can open.
+#[cfg(target_os = "macos")]
+pub fn private_folder() -> PathBuf {
+    let mut text = [0u8; 1024];
+    let n = unsafe { libc::confstr(libc::_CS_DARWIN_USER_TEMP_DIR, text.as_mut_ptr().cast(), text.len()) };
+    if n > 1 && n <= text.len() { PathBuf::from(String::from_utf8_lossy(&text[..n - 1]).as_ref()) } else { std::env::temp_dir() }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn private_folder() -> PathBuf {
+    std::env::temp_dir()
 }
 
 #[cfg(test)]

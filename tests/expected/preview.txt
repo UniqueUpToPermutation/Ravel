@@ -1,0 +1,44 @@
+yes nothing outside note input
+yes mouse pointer as usual outside note input
+yes shown as note input starts
+yes mouse pointer hidden behind it
+yes start of an empty bar: drawn where it was shown
+  7680/8640/72 voice 1
+yes gone over the note just written
+yes mouse pointer back there
+yes second beat of an empty bar: drawn where it was shown
+  8640/9600/74 voice 1
+yes last beat of an empty bar: drawn where it was shown
+  10560/11520/62 voice 1
+yes first bar of the other staff: drawn where it was shown
+  0/960/81 voice 1
+yes added to a chord: drawn where it was shown
+  960/1920/76 voice 1
+yes a second above: drawn where it was shown
+  960/1920/71 voice 1
+  chord 69,71
+yes a second below: drawn where it was shown
+  960/1920/67 voice 1
+  chord 69,67
+yes in the color of the voice
+yes second voice: drawn where it was shown
+  4800/5760/66 voice 2
+quarter 2+0, 8th 3+0, dotted 4+0, sharp 5+0, triplet 4+1, whole 1+0
+yes no sharp where the key has it
+yes a sharp where it doesn't
+yes sharp: drawn where it was shown
+  7680/8640/68 voice 1
+yes no sharp again in that bar
+yes a natural after it
+yes typing: a tag on the caret instead
+yes mouse pointer back while typing
+yes the tag sits on the caret
+yes back once the pointer moves
+yes the tag once it leaves
+yes gone after Escape
+yes mouse pointer back after it
+yes mouse pointer back after editing
+yes on a page: drawn where it was shown
+  7680/8640/69 voice 1
+staves treble,treble,bass
+yes a high note over the lower staff shows on the upper one

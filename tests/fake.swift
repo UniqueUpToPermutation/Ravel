@@ -29,6 +29,8 @@ class Delegate: NSObject, NSApplicationDelegate {
   }
   func applicationWillTerminate(_ n: Notification) { node.terminate() }
 }
+// Without a window, macOS would slow this app and its timers down.
+let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Running a check")
 let delegate = Delegate()
 NSApplication.shared.setActivationPolicy(.accessory)
 NSApp.delegate = delegate

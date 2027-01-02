@@ -1,0 +1,14 @@
+yes panorama: says that the project is empty
+yes panorama: clears the last project
+yes panorama: shows the next one
+yes pages: says that the project is empty
+yes pages: clears the last project
+yes pages: shows the next one
+yes says that there are no tracks
+yes copes when the track shown is gone
+yes tells an empty track from an empty project
+yes has an edit to undo
+yes lets go of what was selected
+yes can't undo the last project's edits
+yes keeps empty bars to write in
+done

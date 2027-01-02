@@ -1,0 +1,93 @@
+ideas: Answer, Opening
+yes a new folder asks for its name
+with folders: Answer, Opening, Quartet, Songs
+yes dragging over a folder lights it up
+after: Answer, Quartet, Songs | Moved “Opening” to “Quartet”.Undo
+yes it is saved
+yes Undo takes it out
+menu: Top of the board (here), Quartet, Songs, New folder…
+2 ideas · Opening, Answer
+top: Quartet
+inside: Answer, Opening, Songs | All ideas › Quartet
+yes a note stays in its folder
+deeper: All ideas › Quartet › Songs | This folder is empty
+yes what is kept here stays here
+yes Escape goes up
+yes dragging onto the way back
+inside: Answer, Songs, Try mutes
+top: Opening, Quartet
+found everywhere: Answer, Opening, Songs, Violin, bar 1
+yes with their folders
+yes searching moves nothing
+yes an open idea goes back to its folder
+folder deleted: Answer, Opening, Songs, Try mutes | Deleted the folder “Quartet”. Its ideas are still here.Undo
+yes no idea is lost
+back: Opening, Quartet
+
+> look_at_ideas {}
+The board of ideas, newest first. It belongs to the user and is shared by all pieces.
+"Violin, bar 1": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score, in the folder "Quartet › Songs"
+"Answer": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score, in the folder "Quartet"
+"Opening": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score
+
+Folders. Each has a board of its own, and places count from its top left:
+"Quartet": 1 idea
+"Quartet › Songs": 1 idea
+
+Headings and notes between them:
+1. note: Try mutes, in the folder "Quartet"
+
+> arrange_folders {"add":[{"name":"Finale","in":"Quartet"}],"rename":[{"folder":"Songs","name":"Lieder"}],"move":[{"idea":"Opening","to":"Quartet › Finale"},{"folder":"Lieder","to":"top"},{"number":1,"to":"top"}]}
+Done. The user can keep or undo it.
+The board of ideas, newest first. It belongs to the user and is shared by all pieces.
+"Violin, bar 1": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score, in the folder "Lieder"
+"Answer": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score, in the folder "Quartet"
+"Opening": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score, in the folder "Quartet › Finale"
+
+Folders. Each has a board of its own, and places count from its top left:
+"Quartet": 1 idea
+"Lieder": 1 idea
+"Quartet › Finale": 1 idea
+
+Headings and notes between them:
+1. note: Try mutes
+
+> show_ideas {"folder":"Finale"}
+The user sees the folder "Finale".
+yes the user sees it
+
+> show_ideas {}
+The user sees the board of ideas.
+yes the whole board
+
+> take_back {}
+Took back: arranged the folders of ideas. Look at the piece again before you change more.
+undone: Quartet, Songs
+
+> arrange_folders {}
+error: Say what to add, rename, move or remove.
+
+> arrange_folders {"move":[{"folder":"Quartet","to":"Songs"}]}
+error: A folder can't go into itself.
+
+> arrange_folders {"add":[{"name":"X"}],"remove":["Nowhere"]}
+error: There is no folder called "Nowhere". Use look_at_ideas for the names, or "top" for the board itself.
+
+> arrange_folders {"rename":[{"folder":"top","name":"X"}]}
+error: The top of the board isn't a folder.
+yes a refused change leaves nothing behind
+
+> arrange_folders {"remove":["Quartet"]}
+Done. The user can keep or undo it.
+The board of ideas, newest first. It belongs to the user and is shared by all pieces.
+"Violin, bar 1": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score, in the folder "Songs"
+"Answer": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score
+"Opening": 1 bar of 4/4, 60 quarters a minute, G major or its relative minor, kept from a score
+
+Folders. Each has a board of its own, and places count from its top left:
+"Songs": 1 idea
+
+Headings and notes between them:
+1. note: Try mutes
+yes nothing went wrong
+done

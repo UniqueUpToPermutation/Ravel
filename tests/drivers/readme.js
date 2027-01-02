@@ -41,7 +41,7 @@ addEventListener("load", async () => {
   receive({ t: "pos", at: 2 * 3840 + 1900, playing: true, bpm: 60 });
   await shot("score");
   receive({ t: "pos", at: 0, playing: false, bpm: 60 });
-  $("desk").scrollLeft = 0;
+  desk.scrollLeft = around.x;
 
   const bar = staff(1), x = o().left + bar.bars[1] + 60, y = o().top + bar.bottom - 20;
   $("desk").dispatchEvent(new MouseEvent("mousedown", { button: 2, buttons: 2, clientX: x, clientY: y, bubbles: true }));
@@ -51,8 +51,13 @@ addEventListener("load", async () => {
   $("pages").click(); await shot("pages"); $("panorama").click(); await sleep(200);
 
   $("tab-notate").click(); clickBar(2, 2); clickBar(3, 3, { shiftKey: true });
-  $("desk").scrollLeft = 0; await shot("select");
+  desk.scrollLeft = around.x; await shot("select");
   key("Escape"); $("b-edit").click(); await sleep(200);
+
+  $("tab-input").click(); $("b-edit").click(); await sleep(200); key("r");
+  const last = staff(3);
+  $("stage").dispatchEvent(new MouseEvent("mousemove", { clientX: o().left + last.bars[2] + 24, clientY: o().top + last.bottom, bubbles: true }));
+  await shot("roll"); key("r"); $("b-edit").click(); await sleep(200);
 
   // Four horns, on a staff of their own each pair.
   SCORE[2].push("-:4 | F#3:4 | G3:3( A3:1 | A3:4 | A3:2 A3:2 | B3:2( G3:2 | A3:4 | A3:4", "-:4 | B2:2 F#2:2 | G2:4 | A2:4 | D3:2 D3:2 | G2:4 | A2:4 | D3:4");

@@ -44,7 +44,7 @@ addEventListener("load", async () => {
   // Bars across staves are edited together and undone together.
   const both = l => log("  " + l + ": " + [0, 1].map(i => tracks[i].map(n => n[0] + "/" + n[2] + "@" + n[6] + "(" + n[4].join("+") + ")").join(" ")).join(" || ") + " msg=" + msg());
   const block = l => log(l + ": bar=" + [S.bar.voice, S.bar.last, S.bar.from, S.bar.to] + " notes=" + [S.sel, ...S.others.map(p => p.sel)].map(x => x.length) + " heads=" + document.querySelectorAll("#paper .abcjs-notehead.chosen").length + " boxes=" + document.querySelectorAll("#overlay .box").length);
-  clickBar(1, 0); key("n"); key("5"); for (const k of "cdef") key(k); await settle(); key("Escape"); both("flute notes added");
+  clickBar(1, 0); key("n"); key("5"); for (const k of "cdef") key(k); await settle(); key("Escape"); both("lower notes added");
   clickBar(0, 0); clickBar(1, 1, { shiftKey: true }); block("two staves, two bars");
   clickBar(1, 0, { shiftKey: true }); block("back to one bar");
   key("ArrowUp", { metaKey: true }); await settle(); both("octave up"); block("still selected");
@@ -58,7 +58,7 @@ addEventListener("load", async () => {
   const real = tracks[0], names = [["staccato"], ["slur"], ["slur", "pizzicato"], ["slur"], ["slur", "tremolo"], ["slur", "scoop"], ["con-sordino"]];
   tracks[0] = []; for (let i = 0; i < 120; i++) tracks[0].push([i * 960, i * 960 + 960, 62 + i % 9, "", names[i % 7], 1, [.3, .3, .9, .9, .5][i % 5], null, null]);
   $("pages").click(); render(); await sleep(300);
-  const all = Editor._marks(), missed = new Set();
+  const all = Editor._marks().filter(m => m.sign.kind !== "fixed"), missed = new Set();
   for (const m of all) {
     // Crowded marks may cover each other, so a slur is tried at several points.
     const found = (m.sign.kind === "slur" ? [1, 2, 3, 4, 5, 6, 7] : [4]).some(k => { clickMark(m.sign.kind, "", m, k / 16);

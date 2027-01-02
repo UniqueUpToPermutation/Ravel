@@ -10,7 +10,7 @@ function getClientInfo() {
     "name": SCRIPT_TITLE,
     "category": "Utilities",
     "author": "Local",
-    "versionNumber": 5,
+    "versionNumber": 9,
     "minEditorVersion": 65537,
     "type": "SidePanelSection"
   };
@@ -240,11 +240,15 @@ function readMeta() {
   var meters = [];
   for(var j = 0; j < marks.length; j ++)
     meters.push([marks[j].position, marks[j].numerator, marks[j].denominator]);
-  var current = SV.getMainEditor().getCurrentTrack();
+  var current = null;
+  try { current = SV.getMainEditor().getCurrentTrack(); } catch(e) { } // it may just have been removed
   return {
     "t": "meta",
     "protocol": 2, // 2: our own articulation names, and settings
     "storage": typeof project.setScriptData == "function",
+    "explore": true,
+    "seek": true,
+    "arrange": typeof project.addTrack == "function" && typeof project.removeTrack == "function" ? 3 : 0, // 2: can rename in the same step, 3: also by itself
     "settings": readSettings(project),
     "file": String(project.getFileName() || "").split(/[\/\\]/).pop(),
     "tracks": tracks,
@@ -349,7 +353,9 @@ function findNote(track, n) {
     var group = ref.getTarget();
     var offset = ref.getTimeOffset();
     for(var i = 0; i < group.getNumNotes(); i ++) {
-      var note = group.getNote(i);
+      var note = group.getNote(i), on = note.getOnset() + offset;
+      // Splitting or trimming a group leaves hidden notes outside its range.
+      if(!ref.isMain() && (on < ref.getOnset() || on >= ref.getEnd())) continue;
       if(toTicks(note.getOnset() + offset) == n[0] &&
          toTicks(note.getEnd() + offset) == n[1] &&
          Math.round(note.getPitch() + ref.getPitchOffset()) == n[2])
@@ -404,9 +410,136 @@ function groupFor(track, on, off) {
   return created;
 }
 
+// ---- Adding and removing tracks ----
+
+// Scripts can't choose the instrument a track plays. A copy of a track keeps it, so
+// "like" names a track to copy without its notes. Otherwise the user has to choose it.
+var removed = {}; // copies of removed tracks by key, so undo restores every detail
+
+function sameTrack(index, name, notes) {
+  var track = SV.getProject().getTrack(index);
+  if(!track || track.getName() != name || (notes !== undefined && readTrack(index).notes.length != notes))
+    throw new Error("the track changed in the meantime, so try again");
+  return track;
+}
+
+function emptyCopy(track) {
+  var copy = track.clone();
+  for(var g = copy.getNumGroups() - 1; g >= 0; g --) {
+    var ref = copy.getGroupReference(g);
+    if(!ref.isMain()) copy.removeGroupReference(g);
+    else if(ref.getTarget().getNumNotes())
+      throw new Error("the notes of " + track.getName() + " can't be left out of a copy, so add this track in Instrument X");
+  }
+  if(typeof copy.getScriptData == "function" && copy.getScriptData(SETTINGS) !== undefined)
+    copy.removeScriptData(SETTINGS);
+  return copy;
+}
+
+// A second violin makes the first "Violin I", and undoing that changes it back, unless
+// the user has given it another name since.
+function rename(change) {
+  var track = change && SV.getProject().getTrack(change.i);
+  if(track && track.getName() == change.was) track.setName(change.to);
+}
+
+// Returns the index of the track that came or went.
+function arrange(op) {
+  var project = SV.getProject(), track, at;
+  if(op.k == "track-name") {
+    sameTrack(op.i, op.was).setName(op.to);
+    return op.i;
+  }
+  if(op.k == "track-del") {
+    if(project.getNumTracks() < 2) throw new Error("a project needs at least one track");
+    track = sameTrack(op.i, op.name, op.notes);
+    removed[op.key] = { "track": track.clone(), "notes": op.notes };
+    rename(op.rename);
+    project.removeTrack(op.i);
+    return op.i;
+  }
+  if(op.k == "track-back") {
+    var saved = removed[op.key];
+    if(!saved) throw new Error("Ravel no longer has a copy of that track, so choose Undo in Instrument X");
+    at = project.addTrack(saved.track.clone());
+  } else {
+    if(op.rename) sameTrack(op.rename.i, op.rename.was);
+    track = typeof op.like == "number" ? emptyCopy(sameTrack(op.like, op.likeName)) : SV.create("Track");
+    track.setName(op.name);
+    at = project.addTrack(track);
+  }
+  if(typeof at != "number") at = project.getNumTracks() - 1;
+  if(saved && readTrack(at).notes.length != saved.notes) {
+    project.removeTrack(at);
+    throw new Error("the track didn't come back whole, so choose Undo in Instrument X");
+  }
+  rename(op.rename);
+  return at;
+}
+
+// ---- What scripts can do here ----
+
+// Instrument X has functions that its documentation leaves out. This lists what is
+// there, to find a way to choose a track's instrument. It changes nothing, and leaves
+// out notes, lyrics and the names of tracks and files.
+function namesIn(thing) {
+  var names = [], seen = {}, owner = thing;
+  function note(name) { if(!seen.hasOwnProperty(name)) { seen[name] = true; names.push(name); } }
+  try { for(var key in thing) note(key); } catch(e) { }
+  for(var depth = 0; owner && owner !== Object.prototype && owner !== Function.prototype && depth < 8; depth ++) {
+    try { Object.getOwnPropertyNames(owner).forEach(note); } catch(e) { }
+    try { owner = Object.getPrototypeOf(owner); } catch(e) { owner = null; }
+  }
+  return names.sort();
+}
+
+function describe(get) {
+  try {
+    var text = JSON.stringify(get());
+    return text === undefined ? "nothing" : text.slice(0, 1500);
+  } catch(e) {
+    return "error: " + e;
+  }
+}
+
+function explore() {
+  var project = SV.getProject(), editor = SV.getMainEditor(), things = { "SV": SV, "project": project, "editor": editor }, values = {};
+  function look(name, get) { try { things[name] = get(); } catch(e) { values[name] = "error: " + e; } }
+  look("arrangement", function() { return SV.getArrangement(); });
+  look("arrangementSelection", function() { return SV.getArrangement().getSelection(); });
+  look("track", function() { return project.getTrack(0); });
+  look("reference", function() { return project.getTrack(0).getGroupReference(0); });
+  look("group", function() { return project.getTrack(0).getGroupReference(0).getTarget(); });
+  look("mixer", function() { return project.getTrack(0).getMixer(); });
+  var functions = {};
+  for(var name in things) functions[name] = namesIn(things[name]);
+  // Reads what has to do with instruments, for the first tracks: some have one and some don't.
+  function read(label, thing) {
+    namesIn(thing).forEach(function(name) {
+      if(/^(get|is|has).*(voice|instrument|database|singer|sound|timbre|library|vendor|product)/i.test(name) && typeof thing[name] == "function" && !thing[name].length)
+        values[label + "." + name] = describe(function() { return thing[name](); });
+    });
+  }
+  read("SV", SV); read("project", project); read("editor", editor);
+  for(var i = 0; i < Math.min(8, project.getNumTracks()); i ++) {
+    read("track" + i, project.getTrack(i));
+    read("track" + i + ".reference", project.getTrack(i).getGroupReference(0));
+  }
+  return { "t": "found", "host": SV.getHostInfo(), "functions": functions, "values": values };
+}
+
 function applyOp(op) {
-  if(op.k == "read") return;
+  if(op.k == "read" || op.k == "explore") return;
   if(op.k == "settings") return writeSettings(op);
+  if(op.k == "open") { // shows a track; not in the docs
+    var opened = sameTrack(op.i, op.name), editor = SV.getMainEditor();
+    if(typeof editor.setCurrentTrack == "function") editor.setCurrentTrack(opened);
+    return;
+  }
+  if(op.k == "seek") { // playback carries on from there, if it was on
+    SV.getPlayback().seek(SV.getProject().getTimeAxis().getSecondsFromBlick(toBlicks(op.at)));
+    return;
+  }
   if(op.k == "play") {
     if(typeof op.at == "number") {
       var axis = SV.getProject().getTimeAxis();
@@ -469,7 +602,8 @@ function answer(touched, ops) {
   var meta = readMeta(), out = frame(meta);
   out += frame({ "t": "link", "allow": allowEditing, "clipboard": "readable" });
   for(var j = 0; j < ops.length; j ++)
-    if(ops[j].k == "read")
+    if(ops[j].k == "explore") out += frame(explore());
+    else if(ops[j].k == "read")
       for(var i = 0; i < meta.tracks.length; i ++) touched[i] = true;
   for(var t in touched) out += frame(readTrack(Number(t)));
   return out;
@@ -487,14 +621,23 @@ function checkForEdits() {
       var batch = match ? JSON.parse(match[1]) : null;
       if(batch && batch.id !== lastEdit) {
         lastEdit = batch.id;
-        var errors = [], touched = {}, undo = false, settings = false;
+        var errors = [], touched = {}, undo = false, settings = false, at = null;
         for(var i = 0; i < batch.ops.length; i ++) {
           var op = batch.ops[i];
           try {
             if(op.k == "settings") settings = true;
-            if(op.i !== undefined || op.k == "settings") {
+            var arranges = /^track-/.test(op.k);
+            if((op.i !== undefined && op.k != "open") || op.k == "settings" || arranges) {
               if(!undo) SV.getProject().newUndoRecord();
               undo = true;
+            }
+            if(arranges) { // later tracks have other numbers now
+              at = arrange(op);
+              touched = {};
+              for(var key in sent) if(/^track/.test(key) && Number(key.slice(5)) >= at) delete sent[key];
+              for(var n = at; n < SV.getProject().getNumTracks(); n ++) touched[n] = true;
+              delete sent.meta;
+              continue;
             }
             if(op.i !== undefined) touched[op.i] = true;
             applyOp(op);
@@ -502,13 +645,14 @@ function checkForEdits() {
             errors.push(op.k + ": " + (e && e.message || e));
           }
         }
-        var ack = frame({ "t": "ack", "id": batch.id, "errors": errors });
+        var ack = frame({ "t": "ack", "id": batch.id, "errors": errors, "at": at });
         if(batch.reply == "clipboard") {
           // Nothing is listening to our output, so the answer goes back the same way.
           SV.setHostClipboard(answer(touched, batch.ops) + ack);
         } else {
-          if(settings) sendIfChanged("meta", readMeta());
+          if(settings || at !== null) sendIfChanged("meta", readMeta());
           for(var t in touched) sendIfChanged("track" + t, readTrack(Number(t)));
+          for(var p = 0; p < batch.ops.length; p ++) if(batch.ops[p].k == "explore") SV.print(frame(explore()));
           SV.print(ack);
         }
       }

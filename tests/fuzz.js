@@ -15,5 +15,5 @@ for(let k=0;k<N;k++){const meters=[[0,...[[4,4],[3,4],[6,8],[2,4],[5,8],[7,8],[2
  for(const l of o.lines)if(l.staff)l.staff.forEach((s,si)=>s.voices.forEach((v,vi)=>{const key=si+"-"+vi;count[key]=count[key]||0;let d=0,tm=1;for(const e of v){if(e.el_type==="note"){if(e.startTriplet)tm=e.tripletMultiplier;d+=e.duration*tm;if(e.endTriplet)tm=1}else if(e.el_type==="bar"){const m=ms[count[key]++];if(!isNaN(d)&&Math.abs(d-m.num/m.den)>1e-3){if(bad++<4)console.log("BAD",k,key,count[key],d,m.num+"/"+m.den,r.abc.slice(0,500))}d=0}}}));
 }
 console.log("bad measures",bad,"warnings",warn);
-const {detectKey}=Score;for(const [n,s,x] of [["G",[67,69,71,72,74,76,78,79,74,71,67],1],["Eb",[63,65,67,68,70,72,74,75,70,67,63],-3],["Am",[57,59,60,62,64,65,68,69,64,60,57],0]])console.log(n,detectKey(s.map((p,i)=>[i*960,i*960+960,p])),"want",x);
+const {detectKey}=Score;for(const [n,s,x] of [["G",[67,69,71,72,74,76,78,79,74,71,67],1],["Eb",[63,65,67,68,70,72,74,75,70,67,63],-3],["Am",[57,59,60,62,64,65,68,69,64,60,57],0],["A dorian",[57,62,66,69,67,64,60,57,62,66,57],1],["D dorian",[62,67,71,65,69,62,60,64,67,62],0],["G mixolydian",[67,65,69,72,60,64,67,71,62,67],0]])console.log(n,detectKey(s.map((p,i)=>[i*960,i*960+960,p])),"want",x);
 process.exit(bad||Object.keys(warn).length?1:0);

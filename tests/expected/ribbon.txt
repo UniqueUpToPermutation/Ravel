@@ -1,0 +1,13 @@
+Home: 8 groups, 12 controls, all apart
+Note Input: 7 groups, 24 controls, all apart
+Notations: 6 groups, 37 controls, all apart
+Play: 2 groups, 4 controls, all apart
+View: 5 groups, 17 controls, all apart
+Home, narrow: 8 groups, 12 controls, all apart
+Note Input, narrow: 7 groups, 24 controls, all apart
+Notations, narrow: 6 groups, 37 controls, all apart
+Play, narrow: 2 groups, 4 controls, all apart
+View, narrow: 5 groups, 17 controls, all apart
+recording settings: closed, then open below, recordmic ear click clickspeed delay recordmore
+Microphone: Record your voice, freely, without a click (M), speed off
+closed again

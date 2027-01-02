@@ -28,12 +28,12 @@ dynamic ff: bar=- mark=0,dynamic,2880,ff notes= caret=2880 boxes=1 picked=1
   staccato switched off: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(accent) 74@null(pizzicato) 72@null(pizzicato) 71@null(pizzicato) 67@null(tenuto) msg=
   hairpins: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.429(pizzicato) 71@0.5(pizzicato) 67@0.643(tenuto) msg=
 its dynamic: bar=- mark=0,dynamic,3840,p notes= caret=3840 boxes=1 picked=1
-  kept: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.429(pizzicato) 71@0.5(pizzicato) 67@0.643(tenuto) msg=This dynamic starts or ends a hairpin. Delete the hairpin first, or choose another dynamic.
+  kept: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.429(pizzicato) 71@0.5(pizzicato) 67@0.643(tenuto) msg=The hairpin needs this dynamic, as it starts or ends there. Delete the hairpin first, or choose another dynamic.
 hairpin: bar=- mark=0,hairpin,3840,< notes= caret=3840 boxes=0 picked=1
   deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9~(staccato+accent) 74@0.357(pizzicato) 72@0.357(pizzicato) 71@0.357(pizzicato) 67@0.643(tenuto) msg=
 one note's hairpin: bar=- mark=0,shape,2880, notes= caret=2880 boxes=0 picked=1
   deleted: 67@0.3(slur) 69@0.33(slur) 71@0.28() 72@0.9(staccato+accent) 74@0.357(pizzicato) 72@0.357(pizzicato) 71@0.357(pizzicato) 67@0.643(tenuto) msg=
-  flute notes added: 0/67@0.3(slur) 960/69@0.33(slur) 1920/71@0.28() 2880/72@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/72@null() 960/74@null() 1920/76@null() 2880/78@null() msg=
+  lower notes added: 0/67@0.3(slur) 960/69@0.33(slur) 1920/71@0.28() 2880/72@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/72@null() 960/74@null() 1920/76@null() 2880/78@null() msg=
 two staves, two bars: bar=0,1,0,1 notes=8,4 heads=12 boxes=1
 back to one bar: bar=0,1,0,0 notes=4,4 heads=8 boxes=1
   octave up: 0/79@0.3(slur) 960/81@0.33(slur) 1920/83@0.28() 2880/84@0.9(staccato+accent) 3840/74@0.357(pizzicato) 4320/72@0.357(pizzicato) 4800/71@0.357(pizzicato) 5760/67@0.643(tenuto) || 0/84@null() 960/86@null() 1920/88@null() 2880/90@null() msg=
