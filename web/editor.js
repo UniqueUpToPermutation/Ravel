@@ -2016,13 +2016,12 @@ const Editor = (() => {
     group("input", "Input", "", button("input", "Note input", "N", () => toggleInput(), big),
       button("roll", "Piano roll", "R", toggleRoll, big),
       button("listen", "Record", "M", () => Listen.toggle(), big));
-    group("input", "Note length", "", ...LENGTHS.map(([name, ticks, key]) => button("len" + ticks, name, key, () => setLength(ticks), big)));
+    group("input", "Note length", "grid icons", ...LENGTHS.map(([name, ticks, key]) => button("len" + ticks, name + " note", key, () => setLength(ticks))));
     group("input", "Rhythm", "", button("dot", "Dotted", ".", () => { S.dot = !S.dot; S.trip = false; resize(); draw(); }, big),
       button("trip", "Triplet", "T", () => { S.trip = !S.trip; S.dot = false; resize(); draw(); }, big),
       button("rest", "Rest", "0", () => S.input ? insert(null) : remove(), big));
-    group("input", "Voice", "", button("voice1", "Voice 1", "Option+1", () => setVoice(0), { style: "big", label: '<span class="sign" aria-hidden="true">1</span>' }),
-      ...[[2, "second"], [3, "third"], [4, "fourth"]].map(([k, color]) => button("voice" + k, "Voice " + k, "Option+" + k, () => setVoice(k - 1),
-        { style: "big", label: `<span class="sign ${color}" aria-hidden="true">${k}</span>` })));
+    group("input", "Voice", "grid icons pairs", ...["first", "second", "third", "fourth"].map((color, k) => button("voice" + (k + 1), "Voice " + (k + 1), "Option+" + (k + 1), () => setVoice(k),
+      { label: `<span class="sign ${color}" aria-hidden="true">${k + 1}</span>` })));
     group("input", "Accidentals", "", button("flat", "Flat", "-", () => accidental(-1), sign("♭")),
       button("natural", "Natural", "=", () => accidental(0), sign("♮")),
       button("sharp", "Sharp", "+", () => accidental(1), sign("♯")));
