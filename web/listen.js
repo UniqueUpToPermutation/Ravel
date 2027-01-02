@@ -43,9 +43,25 @@ const Listen = (() => {
     if (Listen.source) return Listen.source(context); // tests sing through this
     if (!navigator.mediaDevices) throw { name: "missing" };
     // What makes speech clearer on a call spoils singing.
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const plain = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, own = (await microphones()).find(d => d.label === localStorage.microphone);
+    stream = await navigator.mediaDevices.getUserMedia({ audio: own ? { ...plain, deviceId: { exact: own.deviceId } } : plain });
     microphone = stream.getAudioTracks()[0].label;
+    listMicrophones(); // their names are only known from now on
     return context.createMediaStreamSource(stream);
+  }
+  const microphones = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.label && d.deviceId !== "default"); } catch (e) { return []; } };
+  async function listMicrophones() {
+    const box = el("microphone"), names = [...new Set((await microphones()).map(d => d.label))], option = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; return o; };
+    box.replaceChildren(option("", "Computer's choice"), ...names.map(n => option(n, n)));
+    box.value = names.includes(localStorage.microphone) ? localStorage.microphone : "";
+  }
+  // Wireless headphones send their microphone in the quality of a phone call, and take a held note for noise.
+  const poor = mic => /airpods|bluetooth|\bbuds|beats|hands-?free/i.test(mic.name) || mic.settings.sampleRate < 32000;
+  let warned = "";
+  function warn(mic) {
+    if (!mic || !poor(mic) || warned === mic.name) return;
+    warned = mic.name;
+    Editor.message(`${mic.name || "This microphone"} can swallow held notes, as wireless headphones are made for speech. Choose your computer's own microphone beside From. You can still listen with the headphones. Then press Fix delay once.`);
   }
   async function capture(source, heard) {
     try {
@@ -193,7 +209,7 @@ const Listen = (() => {
     const about = { format: 1, made: mic.made.toISOString(), system: navigator.userAgent, source: r.source, time: mic.time, speed: mic.speed, perSecond: r.perSecond, firstBeat: second(-offset), meters: meta && r.spot ? meta.meters : null, startsAt: r.spot ? r.spot.t : null,
       microphone: { name: mic.name, rate: mic.rate, settings: mic.settings, latency: mic.latency, measured: +lates()[mic.name] || 0, peak: +mic.peak.toFixed(4), gaps: mic.gaps }, late: r.late || 0, octaves: r.octaves || 0, trouble: r.trouble || null,
       beats: r.beats && r.beats.ticks ? { ticks: r.beats.ticks, seconds: r.beats.seconds.map(s => second(s - offset)) } : null,
-      heard: (r.heard || []).map(n => [second(n.start - offset), second(n.end - offset), +n.pitch.toFixed(2), n.sure === undefined ? null : +n.sure.toFixed(2)]), written: written.map(n => [n[0], n[1], n[2]]) };
+      heard: (r.heard || []).map(n => [second(n.start - offset), second(n.end - offset), +n.pitch.toFixed(2), n.sure === undefined ? null : +n.sure.toFixed(2), ...(n.dip === undefined ? [] : [+n.dip.toFixed(1)])]), written: written.map(n => [n[0], n[1], n[2]]) };
     const text = new TextEncoder().encode(JSON.stringify(about)), odd = text.length % 2, size = mic.count * 2, head = new DataView(new ArrayBuffer(44)), tail = new DataView(new ArrayBuffer(8));
     const words = (v, at, s) => [...s].forEach((c, k) => v.setUint8(at + k, c.charCodeAt(0)));
     words(head, 0, "RIFF"); head.setUint32(4, 36 + size + 8 + text.length + odd, true); words(head, 8, "WAVEfmt "); head.setUint32(16, 16, true); head.setUint16(20, 1, true); head.setUint16(22, 1, true);
@@ -223,7 +239,7 @@ const Listen = (() => {
   const keepLate = late => { localStorage.lates = JSON.stringify({ ...lates(), [microphone]: +Math.max(-0.3, Math.min(0.6, late)).toFixed(3) }); };
   const delay = () => known() + (+lates()[microphone] || 0);
   const options = (r, notes = []) => ({ bpm: r.perSecond / 16, beats: r.beats && r.beats.ticks ? r.beats : null, from: r.spot ? r.spot.t : 0, shortest: Math.max(120, Math.min(480, +el("grid").value)), triplets: el("triplets").checked, key: view ? view.key : null,
-    middle: r.spot ? r.spot.middle : null, late: r.late || 0, hands: by(r.source, 0, r.spot ? Editor.handsFor(r.spot, notes.map(n => n.pitch)) : 2) });
+    middle: r.spot ? r.spot.middle : null, late: r.late || 0, fresh: !!r.mic && !(r.mic.name in lates()), hands: by(r.source, 0, r.spot ? Editor.handsFor(r.spot, notes.map(n => n.pitch)) : 2) });
   const inTake = (list, r) => list.map(n => ({ ...n, start: n.start + r.offset, end: n.end + r.offset }));
 
   function heard(msg) {
@@ -236,7 +252,7 @@ const Listen = (() => {
     now.count = msg.notes.length;
     if (now.free) return;
     // Of a long take only the end is drawn, so only that is written down yet.
-    const all = inTake(msg.notes, now), last = all.length ? all[all.length - 1].start : 0, recent = last > 60 ? all.filter(n => n.start > last - 40) : all, found = Rhythm.write(recent, options(now, recent));
+    const all = inTake(msg.notes, now), last = all.length ? all[all.length - 1].start : 0, recent = last > 60 ? all.filter(n => n.start > last - 40) : all, found = Rhythm.write(recent, { ...options(now, recent), quick: true });
     now.notes = found.notes; now.octaves = found.octaves;
   }
 
@@ -280,12 +296,13 @@ const Listen = (() => {
     // The notes keep their seconds, and the sound its rate, for as long as the take is there.
     take = { spot: r.spot, source: r.source || "voice", free: !!r.free, bpm: r.bpm || null, beats: loose ? null : r.beats && r.beats.ticks ? r.beats : null, raw: laid || loose ? null : written.notes.map(n => [n.on, n.off, n.pitch, "", [], -1, null, null, null, null]), notes: list, heard: r.heard || list, mic: r.mic || null, sound, rate, offset: r.offset, perSecond: r.perSecond, late: written.late, octaves: written.octaves,
       doubts: new Map(written.notes.filter(n => n.other !== null).map(n => [n.on + "|" + n.pitch, n])) };
-    if (!laid) { if (Editor.drafting) Editor.endDraft(false); render(); show(); return true; }
+    if (!laid) { if (Editor.drafting) Editor.endDraft(false); render(); show(); warn(take.mic); return true; }
     Editor.layDraft(take.spot, written.notes);
     // A steady difference from what was expected belongs to this computer, so the next take starts from it.
-    if (sound && !r.free && written.notes.length >= 6) keepLate((+lates()[microphone] || 0) + (written.late - r.late) / 2);
+    if (sound && !r.free && written.notes.length >= 6) keepLate((+lates()[microphone] || 0) + (written.late - r.late) / (microphone in lates() ? 2 : 1));
     show();
     Editor.reveal(el("overlay").querySelector(".draft") || el("take"));
+    warn(take.mic);
     return true;
   }
 
@@ -646,6 +663,7 @@ const Listen = (() => {
   group.innerHTML = `<div class="items"><div class="choices ear"><label title="What you record">For <select id="ear"><option value="voice">Voice</option><option value="piano">Piano</option></select></label>
     <label title="Whether Ravel gives the beat. Without one, you tap the beats afterwards.">Time <select id="click"><option value="on">With a click</option><option value="count">Count-in only</option><option value="free">Free</option></select></label>
     <label title="How fast the click is, compared with the score">Speed <select id="clickspeed"><option value="1">As written</option><option value="0.75">Three quarters</option><option value="0.5">Half</option></select></label>
+    <label class="from" title="Which microphone Ravel listens to">From <select id="microphone"></select></label>
     <button type="button" id="delay" class="outlined" title="If your notes come out late, clap along with a click once, and Ravel corrects for the delay">Fix delay…</button></div></div><div class="title">Microphone</div>`;
   const input = el("b-listen").closest(".group");
   input.after(group); group.querySelector(".items").prepend(el("b-listen"));
@@ -656,6 +674,9 @@ const Listen = (() => {
   }
   function fits() { el("clickspeed").disabled = el("click").value === "free"; }
   fits();
+  el("microphone").addEventListener("change", () => { localStorage.microphone = el("microphone").value; });
+  listMicrophones();
+  if (navigator.mediaDevices) navigator.mediaDevices.addEventListener("devicechange", listMicrophones);
   el("delay").onclick = () => { el("delay").blur(); measure(); };
 
   return { toggle, start, stop, check, tapBeats, onBeats, learnBeats, otherSpeed, heard: msg => hears && hears(msg), source: null, get mode() { return mode; }, get take() { return take; } };

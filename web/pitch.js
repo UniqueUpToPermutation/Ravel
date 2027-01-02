@@ -198,8 +198,12 @@ const Pitch = (() => {
     }
     const out = [];
     for (let b = n; b > 0; b = back[b]) if (kind[b] >= 0) {
-      const own = frames.slice(back[b], b);
-      out.push({ start: back[b] * FRAME, end: b * FRAME, pitch: mu[kind[b]], sure: own.reduce((s, f) => s + f.sure, 0) / own.length });
+      const own = frames.slice(back[b], b), a = back[b];
+      // How far the voice sinks where the note begins, in decibels: a new syllable does that, a slide doesn't.
+      let before = -200, after = -200, dip = 200;
+      for (let j = 1; j <= 8; j++) { before = Math.max(before, level(a - 1 - j)); after = Math.max(after, level(a + j)); }
+      for (let j = -4; j <= 5; j++) dip = Math.min(dip, level(a + j));
+      out.push({ dip: Math.max(0, Math.min(before, after) - dip), start: back[b] * FRAME, end: b * FRAME, pitch: mu[kind[b]], sure: own.reduce((s, f) => s + f.sure, 0) / own.length });
     }
     return out.reverse().filter(o => o.end - o.start > 0.06);
   }

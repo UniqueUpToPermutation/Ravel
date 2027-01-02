@@ -111,6 +111,10 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - `Listen.check` takes notes as `{ start, end, pitch, sure }` from anywhere, so MIDI can come in there. Next: step by step, then MIDI.
 - A take is a draft, in teal, by the user's choice: `tracks` shows it, but the host hears nothing until "Add to score", which is one step to undo. While it is open,
   `draft` in `editor.js` has its own undo steps, `send` keeps changes to its notes and refuses others, and Claude and the Instruments window have to wait.
+- Real singing (two takes by the user, 2027-01-02, which must stay out of the repository): `pitch.js` followed the voice well, and what went wrong came after it. So `Rhythm.write`
+  takes short slides and sags for a part of the note beside them (`slides`, odds fitted to 40 songs; needs `dip` from `pitch.js`), takes the key from what was sung and lets that of the piece
+  only tip the scales (`tuning`), follows a voice that drifts, and wants a reason for 16ths and triplets (`FINER`, `THIRDS`). With a microphone that is new, `fresh`, it looks for lateness further off.
+  AirPods take a held note for noise and cut it by 25 dB, which `warn` in `listen.js` tells the user.
 - `Rhythm.write` finds how late and how uneven the take was from the take itself, and moves what was sung by octaves to where the part lies.
   It only finds lateness close to the usual one, which **Fix delay** measures by clapping along. `localStorage.lates` keeps that for each microphone and then follows the takes. `tests/listen.js` tests hearing and rhythm with made-up singing.
 - Export (`musicxml.js`, pure, also loads in Node) writes MusicXML 4.0 from what `Score.toABC` lays out, with a part for each track, also those that

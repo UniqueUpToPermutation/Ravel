@@ -3,7 +3,7 @@
 // { notes: [{ on, off, pitch, other, heard }], late, octaves } in ticks. Pure, so it can be
 // done again with other choices, and it also loads in Node.
 const Rhythm = (() => {
-  const QUARTER = 960, SHARP = [0, 2, 4, 5, 7, 9, 11];
+  const QUARTER = 960, SHARP = [0, 2, 4, 5, 7, 9, 11], foreign = step => SHARP.includes(step) ? 0 : step === 8 ? 0.5 : 1;
 
   // Seconds of a take to ticks, from the time of each beat. A steady click is "steady";
   // beats that come and go are { ticks: [...], seconds: [...] }.
@@ -28,11 +28,14 @@ const Rhythm = (() => {
     return [...out.values()];
   }
 
-  function onsets(list, time, options) {
+  // joins, if given, says for each note how likely it only goes on with the one before, as from "slides". Such a note gets "joined"
+  // in place of a tick where that explains the take better than one more beginning does.
+  function onsets(list, time, options, joins = null) {
     let before = null;
     const rows = [];
-    for (const n of list) {
-      const row = places(time.tick(n.start), time.perSecond(n.start), options);
+    list.forEach((n, k) => {
+      const row = places(time.tick(n.start), time.perSecond(n.start), options), sure = joins ? joins[k] : Infinity;
+      if (sure < Infinity) for (const p of row) p.cost += Math.log(1 + Math.exp(-sure));
       for (const p of row) {
         p.back = null;
         if (!before) { p.total = p.cost; continue; }
@@ -46,24 +49,47 @@ const Rhythm = (() => {
           if (total < p.total) { p.total = total; p.back = q; }
         }
       }
+      if (before && sure < Infinity) {
+        const least = before.reduce((m, q) => Math.min(m, q.total), Infinity) + 6; // what costs more than that never comes back
+        for (const q of before) if (q.total < least) row.push({ t: q.t, plain: q.plain, third: q.third, fine: q.fine, back: q, joined: true, total: q.total + Math.log(1 + Math.exp(sure)) + JOINED });
+      }
       const open = row.filter(p => p.total < Infinity);
-      if (!open.length) { rows.push(null); continue; } // no room left: the note is too short for the grid
+      if (!open.length) return void rows.push(null); // no room left: the note is too short for the grid
       rows.push(open); before = open;
-    }
+    });
     const out = new Array(list.length).fill(null);
     let p = before && before.reduce((a, b) => b.total < a.total ? b : a);
     const cost = p ? p.total : 0;
-    for (let k = rows.length - 1; k >= 0; k--) if (rows[k]) { out[k] = p.t; p = p.back; }
+    for (let k = rows.length - 1; k >= 0; k--) if (rows[k]) { out[k] = p.joined ? "joined" : p.t; p = p.back; }
     return { out, cost };
   }
 
   // The same, with the unevenness of the singer that explains the take best.
+  const JOINED = 2, FINER = 2, THIRDS = 4;
   const BLURS = [0.02, 0.03, 0.045, 0.065, 0.09];
-  function settle(list, make, limits, usual, exact) {
+  function settle(list, make, limits, usual, exact, joins) {
     return BLURS.map(blur => {
-      const options = { ...limits, blur }, late = exact ? usual : lateness(list, make, options, usual), { out, cost } = onsets(list, make(late), options);
+      const options = { ...limits, blur }, late = exact ? usual : lateness(list, make, options, usual), { out, cost } = onsets(list, make(late), options, joins);
       return { out, late, cost: cost + list.length * Math.log(blur) + Math.log(blur / 0.045) ** 2 * 2 };
     }).reduce((a, b) => b.cost < a.cost ? b : a);
+  }
+
+  // A voice keeps to simple rhythms. Shorter notes and triplets have to explain the take better by so much, all in all.
+  function simplest(list, make, limits, usual, exact, joins) {
+    if (limits.quick) return settle(list, make, limits, usual, exact, joins);
+    const ways = [480, 240, 120].filter((g, k) => g >= limits.shortest || !k).flatMap((shortest, k) => (limits.triplets ? [false, true] : [false]).map(triplets => ({ shortest: Math.max(shortest, limits.shortest), triplets, price: FINER * k + THIRDS * triplets })));
+    return ways.map(w => { const r = settle(list, make, { ...limits, ...w }, usual, exact, joins); return { ...r, grid: w.shortest, cost: r.cost + w.price }; }).reduce((a, b) => b.cost < a.cost ? b : a);
+  }
+
+  // How likely each note is a beginning of its own, and not a slide into the next one or the voice settling, as the logarithm of
+  // the odds. Fitted to 40 songs whose notes were written down by two listeners. Only what was sung, which has "dip", is judged.
+  function slides(list) {
+    return list.map((n, k) => {
+      const a = list[k - 1], c = list[k + 1], far = a ? Math.abs(n.pitch - a.pitch) : 0;
+      if (!a || n.dip === undefined || n.start - a.end > 0.1) return Infinity;
+      const long = a.end - a.start, scoop = long < 0.2 && far < 1.6 && (k === 1 || a.start - list[k - 2].end > 0.1), tail = n.end - n.start < 0.2 && far < 1.6 && (!c || c.start - n.end > 0.1);
+      return -1.2 + 0.65 * Math.min(2.5, far) + 0.28 * Math.min(15, n.dip) + 2.7 * Math.min(0.5, long) - (scoop ? 0.4 : 0) - (tail ? n.end - n.start < 0.13 ? 2 : 0.5 : 0) - (far < 0.6 && n.dip < 4 ? 3 : 0);
+    });
   }
 
   // How much later than the click everything came, which depends on the microphone, the
@@ -72,9 +98,9 @@ const Rhythm = (() => {
     if (list.length < 4) return usual;
     if (list.length > 300) list = list.filter((n, k) => k % Math.ceil(list.length / 300) === 0); // enough to tell
     let best = usual, least = Infinity;
-    for (let k = -15; k <= 15; k++) {
+    for (let k = -15; k <= (options.fresh ? 35 : 15); k++) { // wireless headphones can be a third of a second late
       const late = usual + k / 100, time = make(late);
-      const cost = list.reduce((s, n) => s + Math.min(...places(time.tick(n.start), time.perSecond(n.start), { ...options, from: -Infinity }).map(p => p.cost)), 0) + (k / 8) ** 2 / 2;
+      const cost = list.reduce((s, n) => s + Math.min(...places(time.tick(n.start), time.perSecond(n.start), { ...options, from: -Infinity }).map(p => p.cost)), 0) + (options.fresh && k > 0 ? k / 20 : (k / 8) ** 2 / 2);
       if (cost < least) { least = cost; best = late; }
     }
     return best;
@@ -260,41 +286,68 @@ const Rhythm = (() => {
 
   // ---- Pitch ----
 
-  // The nearest note names, where those of the key are a little nearer than others.
-  function names(pitch, key) {
+  // The nearest note names, where those of the key are nearer than others by "out". In minor its leading note is half as far.
+  function names(pitch, key, out = 0.25) {
     const list = [];
-    for (let p = Math.floor(pitch) - 1; p <= Math.floor(pitch) + 2; p++) list.push({ p, cost: Math.abs(pitch - p) + (key === null || SHARP.includes(((p - key * 7) % 12 + 12) % 12) ? 0 : 0.12) });
+    for (let p = Math.floor(pitch) - 1; p <= Math.floor(pitch) + 2; p++) list.push({ p, cost: Math.abs(pitch - p) + (key === null ? 0 : foreign(((p - key * 7) % 12 + 12) % 12) * out) });
     return list.sort((a, b) => a.cost - b.cost);
   }
-  // How far the whole take is from concert pitch, in semitones.
+  // How far the whole take is from concert pitch, in semitones, and its key, as sharps or -flats. What was sung decides, as
+  // a new piece says C major until someone changes it. The key of the piece only has the edge where both fit.
   function tuning(list, key) {
-    let best = 0, least = Infinity;
-    for (let k = -45; k <= 45; k += 3) {
-      const cost = list.reduce((s, n) => s + Math.min(0.6, n.end - n.start) * names(n.pitch - k / 100, key)[0].cost, 0) + Math.abs(k) / 100 * 0.05 * list.length * 0.3;
-      if (cost < least - 1e-9) { least = cost; best = k / 100; }
+    let best = null;
+    const weight = n => Math.min(0.6, n.end - n.start) + 0.1, few = Math.ceil(list.length / 300);
+    list = list.filter((n, k) => k % few === 0); // enough to tell
+    const weights = list.map(weight), whole = weights.reduce((a, b) => a + b, 0) || 1;
+    const far = Array.from({ length: 12 }, (_, own) => Array.from({ length: 12 }, (_, p) => names(p, own - 5).find(n => n.p === p).cost));
+    for (let own = -5; own <= 6; own++) for (let k = -45; k <= 45; k += 3) {
+      const same = key !== null && (own - key) % 12 === 0;
+      let sum = 0;
+      for (let i = 0; i < list.length; i++) {
+        const x = list[i].pitch - k / 100, p = Math.floor(x);
+        sum += weights[i] * Math.min(x - p + far[own + 5][p % 12], p + 1 - x + far[own + 5][(p + 1) % 12], x - p + 1 + far[own + 5][(p + 11) % 12], p + 2 - x + far[own + 5][(p + 2) % 12]);
+      }
+      const cost = sum / whole * list.length + Math.abs(k) / 100 * 0.3 + (same ? 0 : 0.3);
+      if (!best || cost < best.cost - 1e-9) best = { cost, off: k / 100, key: own };
     }
-    return best;
+    return best || { off: 0, key };
   }
 
   // options: from (the tick where the take begins), bpm or beats, shortest (ticks), triplets,
   // hands (0 for one voice, as when singing, else 1 or 2 hands at a piano, whose pitches are certain),
-  // key (sharps or -flats, or null), middle (the pitch around which the part lies, or null), late (seconds).
+  // key (sharps or -flats, or null), quick (a first look, while the take goes on), fresh (true if nobody knows yet how late this microphone is), middle (the pitch around which the part lies, or null), late (seconds).
   function write(heard, options) {
-    const { bpm, from = 0, shortest = 240, triplets = true, key = null, middle = null, late: usual = 0, exact = false, hands: played = 0 } = options;
+    const { bpm, from = 0, shortest = 240, triplets = true, key = null, middle = null, late: usual = 0, exact = false, quick = false, fresh = false, hands: played = 0 } = options;
     const make = late => { const t = options.beats ? beats(options.beats) : steady(bpm, from); return { tick: s => t.tick(s - late), perSecond: s => t.perSecond(s - late) }; };
-    const limits = { from, shortest, triplets }, list = heard.filter(n => make(usual).tick(n.end) > from + 60 || played && make(usual).tick(n.start) > from - 120);
+    const limits = { from, shortest, triplets, quick, fresh }, list = heard.filter(n => make(usual).tick(n.end) > from + 60 || played && make(usual).tick(n.start) > from - 120);
     if (played) return play(list, make, limits, usual, exact, played);
-    const { out, late } = settle(list, make, limits, usual, exact), time = make(late);
-    const off = exact ? 0 : tuning(list, key), notes = [];
+    const { out, late, grid } = exact ? settle(list, make, limits, usual, exact) : simplest(list, make, limits, usual, exact, slides(list)), time = make(late);
+    const { off, key: own } = exact ? { off: 0, key } : tuning(list, key), notes = [];
     const sorted = list.map(n => n.pitch - off).sort((a, b) => a - b), mean = sorted[sorted.length >> 1];
     // People sing where their voice is. The part may lie some octaves away.
     const octaves = middle === null || !list.length || Math.abs(middle - mean) < 7 ? 0 : Math.round((middle - mean) / 12);
     list.forEach((n, k) => {
       if (out[k] === null) return;
-      const [a, b] = names(n.pitch - off, key), doubt = !exact && b.cost - a.cost < 0.3;
-      notes.push({ on: out[k], pitch: a.p + 12 * octaves, other: doubt ? b.p + 12 * octaves : null, heard: n });
+      const last = notes[notes.length - 1];
+      if (out[k] === "joined") { // the longest part says which note it is
+        last.parts.push(n); last.heard = { ...n, start: last.heard.start };
+        return;
+      }
+      notes.push({ on: out[k], parts: [n], heard: n });
     });
-    lengths(notes, time, shortest);
+    for (const n of notes) n.main = n.parts.reduce((a, b) => b.end - b.start > a.end - a.start ? b : a);
+    // Without a piano a voice drifts, so half of what the notes around are off by is taken to be the drift.
+    const wrong = notes.map(n => n.main.pitch - off - names(n.main.pitch - off, own)[0].p), long = n => Math.min(0.6, n.main.end - n.main.start);
+    const drift = notes.map((n, k) => {
+      let sum = 0, all = 1;
+      for (let j = Math.max(0, k - 4); j <= Math.min(notes.length - 1, k + 4); j++) if (j !== k) { sum += long(notes[j]) * wrong[j]; all += long(notes[j]); }
+      return exact ? 0 : sum / all / 2;
+    });
+    for (const [k, n] of notes.entries()) {
+      const [a, b] = names(n.main.pitch - off - drift[k], own), doubt = !exact && b.cost - a.cost < 0.3;
+      Object.assign(n, { pitch: a.p + 12 * octaves, other: doubt ? b.p + 12 * octaves : null }); delete n.parts; delete n.main;
+    }
+    lengths(notes, time, grid || shortest);
     return { notes, late, octaves };
   }
 

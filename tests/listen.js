@@ -65,6 +65,19 @@ function trial(bpm, blur, cents, options = {}) {
   const share = x => Math.round(x / all * 100);
   return { right: share(right), place: share(place), name: share(name), doubt: share(doubt), wrong: share(sure) };
 }
+// Sung off the cuff: joined notes that slide in from below and sag at the end, a little flat, in another key than the piece says.
+{
+  const tune = [[59, 2], [63, 1], [66, 1], [71, 2], [70, 1.5], [68, .5], [66, .5], [68, .5], [66, 1], [63, 1], [61, .5], [63, .5], [61, .5], [59, .5], [null, 1], [59, 2], [63, 1], [64, .5], [63, .5], [61, 1], [59, 3]];
+  const notes = laid(tune), at = t => t / 960 / 2, heard = notes.flatMap((n, k) => {
+    const a = at(n.on) + 0.02 * Math.sin(k * 7), b = at(n.off) + (notes[k + 1] && notes[k + 1].on === n.off ? 0.02 * Math.sin(k * 7 + 7) : -0.1), pitch = n.pitch - 0.25 + 0.12 * Math.sin(k * 5);
+    const first = !k || notes[k - 1].off < n.on, last = b - a > 0.3 && (!notes[k + 1] || notes[k + 1].on > n.off), sing = (start, end, pitch, dip) => ({ start, end, pitch, dip, sure: 0.9 });
+    return [...(first ? [sing(a, a + 0.13, pitch - 1, 30), sing(a + 0.13, b - (last ? 0.1 : 0), pitch, 1)] : [sing(a, b - (last ? 0.1 : 0), pitch, k % 3 ? 2 : 12)]), ...(last ? [sing(b - 0.1, b, pitch + 0.8, 2)] : [])];
+  });
+  const got = Rhythm.write(heard, { bpm: 120, key: 0, shortest: 120 }).notes, want = notes.map(n => n.on / 960 + ":" + n.pitch).join(" "), is = got.map(n => n.on / 960 + ":" + n.pitch).join(" ");
+  check("slides aren't notes, and what was sung says the key", is === want, is === want ? "" : is + " for " + want);
+  const late = Rhythm.write(heard.map(n => ({ ...n, start: n.start + 0.3, end: n.end + 0.3 })), { bpm: 120, key: 0, shortest: 120, fresh: true });
+  check("a microphone never used before may be a third of a second late", Math.abs(late.late - 0.3) < 0.04 && late.notes[0].on === 0, late.late);
+}
 for (const [what, least, ...more] of [["steady singer", 90, 80, 0.025, 12], ["less steady", 75, 80, 0.045, 20], ["fast", 75, 126, 0.03, 15]]) {
   const r = trial(...more);
   check(`${what}: most notes right`, r.right >= least, JSON.stringify(r));
