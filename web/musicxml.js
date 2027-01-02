@@ -59,7 +59,7 @@
 
   // What stands over and under a staff: words, dynamics and hairpins, each at its time. "late" ones belong to the end
   // of what comes before. Those at the same time are in the order in which they must be read.
-  function directionsOf(v, number, dynamics, numbered, barOf) {
+  function directionsOf(v, number, dynamics, numbered, barOf, last) {
     const out = [], levels = new Set(Object.keys(Score.LEVELS));
     const add = (t, rank, where, what, sound = "", late = false) => out.push({ t, rank, late, xml:
       `<direction placement="${where}"><direction-type>${what}</direction-type><staff>${number}</staff>${sound}</direction>` });
@@ -86,6 +86,9 @@
     // Those that are open at once need different numbers, also on the other staves of the part, which are written a bar
     // at a time. Two that only meet get different ones as well.
     for (const h of hairpins) {
+      // Snapped to the grid, the last note can reach a little past the last bar. Nothing is written there.
+      if (h.from >= last) continue;
+      if (h.to >= last) Object.assign(h, { to: last, late: true });
       Object.assign(h, { number, first: barOf(h.from), last: barOf(h.to) });
       const taken = new Set(numbered.filter(o => o.number === number ? o.from <= h.to && h.from <= o.to : o.first <= h.last && h.first <= o.last).map(o => o.n));
       h.n = 1;
@@ -122,10 +125,10 @@
     const raised = staves[0].octave, all = [], last = measures[measures.length - 1].end, open = new Map(); // open: the slurs that haven't ended, with their numbers
     staves.forEach((v, s) => {
       const signs = group(v.data.signs.filter(x => x.kind === "mark" || x.kind === "slur"), x => x.on);
-      v.data.layers.forEach((layer, k) => all.push({ staff: s, number: all.length + 1, layer, at: v.data.slots[k], signs, open, slurs: v.data.signs.filter(x => x.kind === "slur" && x.layer === v.data.slots[k]) }));
+      v.data.layers.forEach((layer, k) => all.push({ staff: s, number: all.length + 1, layer, at: v.data.slots[k], signs, open, last, slurs: v.data.signs.filter(x => x.kind === "slur" && x.layer === v.data.slots[k]) }));
     });
     const directions = [], numbered = [], barOf = t => { const k = measures.findIndex(m => t < m.end); return k < 0 ? measures.length : k; };
-    staves.forEach((v, s) => directions.push(directionsOf(v, s + 1, opts.dynamics, numbered, barOf)));
+    staves.forEach((v, s) => directions.push(directionsOf(v, s + 1, opts.dynamics, numbered, barOf, last)));
     measures.forEach((m, k) => {
       const before = measures[k - 1], long = m.end - m.start;
       out.push(`<measure number="${k + 1}">`);
@@ -190,10 +193,10 @@
     for (const a in GESTURES) if (p.notes.some(n => n.on === p.a && n.arts.includes(a))) inside.articulations += GESTURES[a];
     // A slur ends where the last of the notes under it does. Until then its number is taken.
     let slur = "";
-    for (const x of voice.slurs) if (voice.open.has(x) && p.heads.some(h => h.n.on === x.to) && p.b >= Math.max(...p.heads.filter(h => h.n.on === x.to).map(h => h.n.off))) {
+    for (const x of voice.slurs) if (voice.open.has(x) && p.heads.some(h => h.n.on === x.to) && p.b >= Math.min(voice.last, Math.max(...p.heads.filter(h => h.n.on === x.to).map(h => h.n.off)))) {
       slur += `<slur type="stop" number="${voice.open.get(x)}"/>`; voice.open.delete(x);
     }
-    for (const x of own) if (x.kind === "slur") {
+    for (const x of own) if (x.kind === "slur" && x.to < voice.last) {
       const taken = [...voice.open.values()], free = [1, 2, 3, 4, 5, 6].find(n => !taken.includes(n));
       if (free) { voice.open.set(x, free); slur += `<slur type="start" number="${free}"/>`; }
     }

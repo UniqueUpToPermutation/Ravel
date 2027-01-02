@@ -86,6 +86,10 @@ check("signs", order, "pizz. p crescendo C D arco E stop ff crescendo F -480 sto
 check("on notes", notes(m).map(n => (one(n, "notations") || { kids: [] }).kids.map(k => k.name + (k.at.type ? "-" + k.at.type : "") + k.kids.map(x => "-" + x.name).join("")).join("+")).join(" "), "slur-start slur-stop+ornaments-trill-mark+articulations-staccato  articulations-falloff");
 check("none if they are hidden", /<(dynamics|wedge)/.test(write([{ name: "Violin", notes: [note(0, 4, 60, { level: .3, shape: [-12, 0, -12] })] }], { dynamics: false })), false);
 
+// A last note that is held a little past the last bar, but not long enough for another one.
+const held = write([{ name: "Violin", notes: [note(0, 2, 60, { arts: ["slur"] }), note(2, 2.125, 62, { shape: [-12, -6, 0] })] }]), count = what => held.split(what).length - 1;
+check("signs end with the last bar", [first(held).length, count("<slur type=\"start"), count("<slur type=\"stop"), count("crescendo"), count("<wedge type=\"stop"), count("<tie ")].join(), "1,1,1,1,1,0");
+
 const song = [{ name: 'A <b> & "c"', notes: [note(0, 4, 60, { lyric: "r&b" })] }];
 check("names are escaped", say(read(write(song, { lyrics: true })), "part-list", "score-part", "part-name"), "A &lt;b&gt; &amp; &quot;c&quot;");
 check("words", say(notes(first(write(song, { lyrics: true }))[0])[0], "lyric", "text") + say(notes(first(write(song))[0])[0], "lyric", "text"), "r&amp;b");
@@ -97,9 +101,13 @@ check("two staves", notes(all(score, "part")[0].kids[0]).map(n => say(n, "pitch"
 check("a new meter", say(all(score, "part")[1].kids[1], "attributes", "time", "beats"), "3");
 check("nothing at all", first(write([{ name: "Flute", notes: [] }])).length, 1);
 
-// Random scores.
-const R = Math.random, METERS = [[4, 4], [3, 4], [6, 8], [2, 4], [5, 8], [7, 8], [2, 2], [12, 8], [4, 2]], ARTS = ["slur", "staccato", "accent", "pizzicato", "trill", "scoop", "breath", "con-sordino"];
-for (let k = 0; k < 500; k++) {
+// Random scores. Each has a seed of its own, which is printed if it goes wrong: SEED=123 node tests/musicxml.js tries that one alone.
+const SEED = +process.env.SEED || 0, ROUNDS = SEED ? 1 : +process.env.ROUNDS || 500, FIRST = SEED || 1 + Math.floor(Math.random() * 1e9);
+let state = 0;
+const R = () => { state = state + 0x6d2b79f5 | 0; let t = Math.imul(state ^ state >>> 15, 1 | state); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
+const METERS = [[4, 4], [3, 4], [6, 8], [2, 4], [5, 8], [7, 8], [2, 2], [12, 8], [4, 2]], ARTS = ["slur", "staccato", "accent", "pizzicato", "trill", "scoop", "breath", "con-sordino"];
+for (let k = FIRST; k < FIRST + ROUNDS; k++) {
+  state = k; const before = bad;
   const meters = [[0, ...METERS[k % 9]], [2, ...METERS[k % 4]]], grid = [480, 240, 120][k % 3], clef = ["auto", "grand", "alto"][k % 3];
   const parts = ["Violin", "French Horn", "Double Bass", "Piano"].map(name => {
     const list = []; let t = 0;
@@ -120,6 +128,7 @@ for (let k = 0; k < 500; k++) {
       check(name + " all end", open.size, 0);
     }
   });
+  if (bad > before) console.log("SEED=" + k);
 }
 
 if (process.argv[2]) {
