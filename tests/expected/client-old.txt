@@ -11,10 +11,17 @@ Key signature: G major or its relative minor, as Ravel guesses
 Length: 2 bars
 
 Tracks:
-1. Violin: 8 notes, G4 to D5
+1. Violin: 8 notes, G4 to D5, throughout
 2. Line: no notes
 
 Selected in Ravel: 2 notes of 1. Violin, bar 1
+These bars, as read_music gives them:
+Tracks: 1. Violin
+A track that isn't listed in a bar is silent there.
+
+Bar 1 (4 quarters long)
+1: 1 G4 1 [p, slur]; 2 A4 1 [slur]; 3 B4 1; 4 C5 1 [ff, staccato, accent]
+
 Playhead: bar 1
 
 > read_music {"from_bar":1,"to_bar":2}
@@ -27,12 +34,16 @@ Bar 1 (4 quarters long)
 Bar 2
 1: 1 D5 0.5 [pizzicato]; 1.5 C5 0.5 [pizzicato]; 2 B4 1 [pizzicato]; 3 G4 2 [tenuto]
 
+This is reading N. Give it as "since" the next time you read.
+
 > read_music {"from_bar":1,"to_bar":1,"tracks":[2]}
 Tracks: 2. Line
 A track that isn't listed in a bar is silent there.
 
 Bar 1 (4 quarters long)
 silent
+
+This is reading N. Give it as "since" the next time you read.
 
 > read_harmony {"from_bar":1,"to_bar":9}
 Keys:

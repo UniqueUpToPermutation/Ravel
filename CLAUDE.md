@@ -197,6 +197,9 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - `write_music` takes whole bars in the words of `read_music`. `web/writing.js` reads them and matches them with the old
   notes, which keep what the words leave out. Claude must have read a bar with notes as it is now (`seen` in `claude.js`).
   `tests/drivers/writing.js` goes through all of it.
+- Reading is what the user waits for, so keep answers short and steps few. `look_at_piece` brings the selected bars and where each track plays.
+  Each `read_music` has a number (`readings` in `claude.js`), and with `since` the next one holds only what changed. Several conversations share
+  the page, so never leave out something only because `seen` has it. `tests/drivers/reading.js` checks it.
 - Changes other than notes are `{ k: "do", run }` steps in `undo` (`proposeDone`), or `track-…` ones (`proposeTracks`). They show in `#strip`
   and count as Claude's changes too. `tests/drivers/conducting.js` and `managing.js` check them.
   A step puts a value back only if it is still what Claude set (`swap` in `conducting.js`).

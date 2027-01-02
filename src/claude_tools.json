@@ -2,14 +2,14 @@
   {
     "name": "look_at_piece",
     "title": "Look at the piece",
-    "description": "Describes the piece that is open in Ravel: title, tempo, meter, key, length, the tracks with their numbers and ranges, and what the user has selected. Use it first, and again when the user may have selected something else or opened another project.",
+    "description": "Describes the piece that is open in Ravel: title, tempo, meter, key, length, the tracks with their numbers, ranges and the bars they play in, and what the user has selected, with its notes if it isn't long. Use it first, and again when the user may have selected something else or opened another project. It is often enough to tell which few bars and tracks a request needs.",
     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
     "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
   },
   {
     "name": "read_music",
     "title": "Read music",
-    "description": "Reads the notes in some bars, bar by bar, for all tracks or some. Each note is written as: where it starts in the bar, its pitch, its length. Both are in quarter notes whatever the meter, and the bar starts at 1, so \"2.5 F#4 0.5\" is an eighth note on the second half of beat 2 in 4/4. C4 is middle C, and pitches are as they sound; the user sees a double bass written an octave higher. Notes joined with + sound together. Articulations, dynamics, swells and chosen voices follow in brackets, and lyrics if Ravel shows them. Long passages are cut short with a note on where to read on.",
+    "description": "Reads the notes in some bars, bar by bar, for all tracks or some. Each note is written as: where it starts in the bar, its pitch, its length. Both are in quarter notes whatever the meter, and the bar starts at 1, so \"2.5 F#4 0.5\" is an eighth note on the second half of beat 2 in 4/4. C4 is middle C, and pitches are as they sound; the user sees a double bass written an octave higher. Notes joined with + sound together. Articulations, dynamics, swells and chosen voices follow in brackets, and lyrics if Ravel shows them. \"As in bar 5\" means that the track repeats that bar. The user waits while you read, so read only the bars and tracks that the request needs, and with \"since\" only what changed. For questions about chords or keys alone, read_harmony is much shorter. Long passages are cut short with a note on where to read on.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -29,7 +29,11 @@
             "type": "integer",
             "minimum": 1
           },
-          "description": "Track numbers from look_at_piece. Leave out for all tracks."
+          "description": "Track numbers from look_at_piece. Leave out for all tracks, which only makes sense if the request is about the whole texture."
+        },
+        "since": {
+          "type": "integer",
+          "description": "The number of your latest reading in this conversation, which read_music gave at its end. Bars you have read since then or before and that haven't changed are then only named. Give it also when you read other bars. Leave it out if you can no longer see what you read."
         }
       },
       "required": [

@@ -8,8 +8,8 @@ Key signature: Eb major or its relative minor, chosen by the user
 Length: 2 bars
 
 Tracks:
-1. Piano: 4 notes, C4 to Ab4
-2. Viola: 4 notes, F4 to Bb4
+1. Piano: 4 notes, C4 to Ab4, throughout
+2. Viola: 4 notes, F4 to Bb4, throughout
 
 Selected in Ravel: nothing
 Playhead: bar 1
@@ -23,6 +23,8 @@ Bar 1 (4 quarters long)
 Bar 2 (3 quarters long)
 1: 1 Ab4 3 [swell 0/4/-2 dB]
 2: held from before: F4 until 2
+
+This is reading N. Give it as "since" the next time you read.
 Keys:
 Bars 1 to 2: C minor (unsure)
 
