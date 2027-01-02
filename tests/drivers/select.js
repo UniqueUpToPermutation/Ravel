@@ -44,7 +44,7 @@ addEventListener("load", async () => {
   // Bars across staves are edited together and undone together.
   const both = l => log("  " + l + ": " + [0, 1].map(i => tracks[i].map(n => n[0] + "/" + n[2] + "@" + n[6] + "(" + n[4].join("+") + ")").join(" ")).join(" || ") + " msg=" + msg());
   const block = l => log(l + ": bar=" + [S.bar.voice, S.bar.last, S.bar.from, S.bar.to] + " notes=" + [S.sel, ...S.others.map(p => p.sel)].map(x => x.length) + " heads=" + document.querySelectorAll("#paper .abcjs-notehead.chosen").length + " boxes=" + document.querySelectorAll("#overlay .box").length);
-  clickBar(1, 0); key("n"); key("5"); for (const k of "cdef") key(k); await settle(); key("Escape"); both("flute notes added");
+  clickBar(1, 0); key("n"); key("5"); for (const k of "cdef") key(k); await settle(); key("Escape"); both("lower notes added");
   clickBar(0, 0); clickBar(1, 1, { shiftKey: true }); block("two staves, two bars");
   clickBar(1, 0, { shiftKey: true }); block("back to one bar");
   key("ArrowUp", { metaKey: true }); await settle(); both("octave up"); block("still selected");

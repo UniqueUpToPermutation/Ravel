@@ -22,7 +22,7 @@ addEventListener("load", async () => {
   key("i"); check("opens", box.open);
   await press("Add Violin"); log(names() + " | " + says());
   check("starts empty and stays selected nowhere", tracks[2].length === 0 && !Editor.selection().notes.length);
-  check("shares the staff of the first", view.voices.some(v => same(v.tracks, [0, 2])));
+  check("has its own staff, right under the first", same(view.voices.slice(0, 2).map(v => v.tracks), [[0], [2]]));
   await press("Add Oboe"); log(names() + " | " + says());
   await press("Add Cello"); log(names() + " | " + says());
   check("an empty cello has a bass clef", view.voices.find(v => v.tracks.includes(4)).clef === "bass");
@@ -33,7 +33,7 @@ addEventListener("load", async () => {
   // Removing the first renumbers the others.
   await press("Remove Violin I"); log(names() + " | " + says());
   check("its notes went with it", !tracks.hasOwnProperty(4) && Object.values(tracks).every(n => !n.length));
-  await press("Remove Flute"); await press("Remove Oboe"); await press("Remove Cello");
+  await press("Remove Line"); await press("Remove Oboe"); await press("Remove Cello");
   log(names() + " | " + says());
   check("the last one stays", [...box.querySelectorAll("li button")].every(b => b.disabled));
   key("ArrowUp"); check("no editing behind the window", !Editor._busy());
@@ -67,17 +67,18 @@ addEventListener("load", async () => {
 
   // Showing one track, then removing another before it.
   $("part").value = String(at); $("part").dispatchEvent(new Event("change"));
-  key("i"); await press("Remove Flute"); await press("Done");
+  key("i"); await press("Remove Line"); await press("Done");
   check("the same track is still shown", meta.tracks[+$("part").value].name === "Violin I" && view.voices.length === 1);
   // Closing goes to the staff of what was added.
   $("part").value = "all"; $("part").dispatchEvent(new Event("change")); $("b-edit").click(); await sleep(100);
   key("i"); await press("Add Tuba"); await press("Done");
   check("the new track is selected", Editor.on && same(Editor._state.bar && Editor.selection().bars.tracks.map(i => meta.tracks[i].name), ["Tuba"]));
   key("i"); await press("Add Violin"); await press("Done");
-  check("also on a shared staff", meta.tracks[Editor._state.track].name === "Violin III" && !Editor.selection().notes.length);
+  check("also beside others", meta.tracks[Editor._state.track].name === "Violin III" && !Editor.selection().notes.length);
+  log("staves from the top: " + view.voices.map(v => v.name).join(", "));
   key("i"); await press("Add Piccolo"); await press("Add Trumpet"); await press("Choose sound…");
   log(msg());
-  check("opens the one whose sound is chosen", await until(() => meta.tracks[meta.current].name === "Oboe"));
+  check("opens the one whose sound is chosen", await until(() => meta.tracks[meta.current].name === "Piccolo"));
   // Names: the first of a pair is renamed with the second, unless the user numbered it.
   const naming = async (have, add) => {
     const was = meta, sent = [], edit = Transport.edit;

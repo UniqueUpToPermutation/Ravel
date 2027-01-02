@@ -25,7 +25,7 @@ nothing lost true, marked 0, strip: hidden
 > a new part
 Done. The user sees it marked in the score, can play it, and can keep or undo it.
 These bars now:
-Tracks: 2. Flute
+Tracks: 2. Line
 A track that isn't listed in a bar is silent there.
 
 Bar 1 (4 quarters long)
@@ -51,7 +51,7 @@ plays true
 undo takes back the last true, marked 1, strip: Claude added a flute part in bars 1 to 3
 
 > after the user's edit
-error: Bar 1 of 2. Flute has changed since you read it, so nothing was written. Read it first, then write it with what should stay.
+error: Bar 1 of 2. Line has changed since you read it, so nothing was written. Read it first, then write it with what should stay.
 
 > taken back
 Took back: added a flute part in bars 1 to 3. 1 note stays, as the user changed the music there since. Read those bars again before you write in them.
@@ -82,25 +82,25 @@ undone with the keyboard, marked 0, strip: hidden
 redone, marked 1, strip: Claude added a flute note
 
 > 1 H4 1
-error: Bar 1 of 2. Flute: "H4" isn't a pitch. Write a capital letter, # or b, and the octave, such as F#4.
+error: Bar 1 of 2. Line: "H4" isn't a pitch. Write a capital letter, # or b, and the octave, such as F#4.
 
 > 5 C4 1
-error: Bar 1 of 2. Flute: "5 C4 1" starts outside the bar, which goes from 1 to just before 5, in quarter notes.
+error: Bar 1 of 2. Line: "5 C4 1" starts outside the bar, which goes from 1 to just before 5, in quarter notes.
 
 > 1 C4
-error: Bar 1 of 2. Flute: can't read "1 C4". Write where it starts, the pitch and the length, such as "1 D4+F#4 2 [mf, slur]", with a semicolon between notes. Leave rests out.
+error: Bar 1 of 2. Line: can't read "1 C4". Write where it starts, the pitch and the length, such as "1 D4+F#4 2 [mf, slur]", with a semicolon between notes. Leave rests out.
 
 > 1 C4 1 [loud]
-error: Bar 1 of 2. Flute: Ravel doesn't know "loud". It knows ppp, pp, p, mp, mf, f, ff, fff, staccato, tenuto, accent, slur, trill-major, tremolo, portamento, harmonic, breath, scoop, doit, fall, stopped, open, trill-minor, pizzicato, arco, col-legno, sul-ponticello, sul-tasto, ordinario, con-sordino, senza-sordino, cup-mute, stem-mute, straight-mute, trill, crescendo, diminuendo, swell, and voice 1 or 2.
+error: Bar 1 of 2. Line: Ravel doesn't know "loud". It knows ppp, pp, p, mp, mf, f, ff, fff, staccato, tenuto, accent, slur, trill-major, tremolo, portamento, harmonic, breath, scoop, doit, fall, stopped, open, trill-minor, pizzicato, arco, col-legno, sul-ponticello, sul-tasto, ordinario, con-sordino, senza-sordino, cup-mute, stem-mute, straight-mute, trill, crescendo, diminuendo, swell, and voice 1 or 2.
 
 > 1 C4 1 [lyric "la"]
-error: Bar 1 of 2. Flute: lyrics can't be written yet. Leave them out; notes that stay keep theirs.
+error: Bar 1 of 2. Line: lyrics can't be written yet. Leave them out; notes that stay keep theirs.
 
 > 1 C4 2; 2 C4 1
-error: 2. Flute: C4 in bar 1 would sound twice at once, as the same note already sounds then. Shorten or leave out one of them.
+error: 2. Line: C4 in bar 1 would sound twice at once, as the same note already sounds then. Shorten or leave out one of them.
 
 > 1 C10 1
-error: Bar 1 of 2. Flute: "C10" isn't a pitch. Write a capital letter, # or b, and the octave, such as F#4.
+error: Bar 1 of 2. Line: "C10" isn't a pitch. Write a capital letter, # or b, and the octave, such as F#4.
 
 > no such track
 error: There is no track 9. Use the numbers from look_at_piece.
@@ -124,7 +124,7 @@ nothing changed by these true, marked 0, strip: hidden
 > refused in part
 Instrument X refused 1 of 2 changes: add: no. Tell the user, or read the bars and try another way.
 These bars now:
-Tracks: 2. Flute
+Tracks: 2. Line
 A track that isn't listed in a bar is silent there.
 
 Bar 1 (4 quarters long)

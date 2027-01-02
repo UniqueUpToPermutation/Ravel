@@ -25,28 +25,22 @@ const Instruments = (() => {
   const silentTrack = i => mute.includes(meta.tracks[i].name);
   const sources = name => mates(name).sort((a, b) => silentTrack(a) - silentTrack(b));
 
-  // "Violin I.2" is the second voice of the first violins. Numbers may be Roman or not.
-  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
-  function partOf(name) {
-    const [, text, voice] = /\s(\d+|[ivx]+)(?:\.(\d+))?$/i.exec(name.trim()) || [], roman = !!text && !/\d/.test(text);
-    const part = roman ? ROMAN.indexOf(text.toUpperCase()) : +text;
-    return part > 0 ? { part, roman, voice: !!voice } : null;
-  }
+  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
   // What to call one more of an instrument. The first is just "Violin"; with a second they
   // are "Violin I" and "Violin II". Names that the user numbered otherwise stay, and the
   // new one follows them, with the lowest number that is free.
   function nextName(name) {
-    const same = mates(name).map(i => ({ i, name: meta.tracks[i].name.trim(), part: partOf(meta.tracks[i].name) }));
+    const same = mates(name).map(i => ({ i, name: meta.tracks[i].name.trim(), ...Score.parseName(meta.tracks[i].name) }));
     if (!same.length) return { name };
-    const base = Score.baseName(same[0].name.replace(/\.\d+$/, "")), plain = same.filter(t => !t.part);
+    const base = same[0].base, plain = same.filter(t => !t.part);
     if (same.length === 1 && plain.length && same[0].name === base)
       return { name: base + " II", rename: { i: same[0].i, was: meta.tracks[same[0].i].name, to: base + " I" } };
-    const used = new Set(same.filter(t => t.part).map(t => t.part.part));
+    const used = new Set(same.filter(t => t.part).map(t => t.part));
     const free = () => { let n = 1; while (used.has(n)) n++; used.add(n); return n; };
     plain.forEach(free); // they count, though their names don't say so
-    const n = free(), roman = !same.some(t => t.part && !t.part.roman) && ROMAN[n];
-    return { name: base + " " + (roman || n) };
+    const n = free(), figures = same.some(t => t.part && !t.roman && /\D\d/.test(t.name)); // not "1st Violin"
+    return { name: base + " " + (!figures && ROMAN[n] || n) };
   }
 
   async function run(work, done) {
@@ -60,7 +54,7 @@ const Instruments = (() => {
 
   function add(wanted) {
     const like = sources(wanted)[0] ?? null, quiet = like === null || silentTrack(like);
-    const { name, rename } = partOf(wanted) ? { name: wanted } : nextName(wanted);
+    const typed = Score.parseName(wanted), { name, rename } = typed.part || typed.voice ? { name: wanted } : nextName(wanted);
     const from = like === null ? "" : rename && rename.i === like ? rename.to : nameOf(like);
     return run(() => Editor.addTrack(name, like, rename), () => {
       steps++; added = name;
@@ -84,7 +78,7 @@ const Instruments = (() => {
     const count = meta.tracks.length; // hosts add tracks at the end, so that is where one comes back
     return run(() => Editor.undo(), () => {
       steps--; added = meta.tracks.length > count ? meta.tracks[meta.tracks.length - 1].name : null;
-      return added ? `${added} is back, as the last track.` : "Undone.";
+      return added ? `${added} is back.` : "Undone.";
     });
   }
 

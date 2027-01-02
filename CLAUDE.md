@@ -55,8 +55,12 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   its second voice (a chosen voice is kept as script data). `view.voices` lists
   staves; `tracks` the tracks on each, `data.slots` the voices in use, and `ids` and
   `data.layers` their drawing, in the same order.
-- Shared staves: `Score.group` puts tracks named alike ("Violin", "Violin 2") on one staff,
-  up to four, unless Combine is off. Main voices are numbered first, then second ones, so
+- Order of staves: `order()` in `index.html` follows `Score.scoreOrder`, by track name; the host's order only breaks
+  ties and orders names that say no instrument, which go last. Never assume track 0 is the top staff.
+- Names: `Score.parseName` reads "Violin II.2" as part 2, voice 2 (also "Violin 2b", "2nd Violin 2").
+- Shared staves: `Score.group` puts players of a wind instrument ("Horn 1", "Horn 2") on one staff, and for others
+  only the voices of one part ("Violin I", "Violin I.2"), up to four, unless Combine is off. By request, Violin I and
+  Violin II have a staff each. Main voices are numbered first, then second ones, so
   `n.layer` with two tracks is 0, 1 for the main voices and 2, 3 for the second ones. Get the
   track with `trackOf(v, layer)`, never from the staff alone. Signs that tracks share are
   written once and carry the others in `also`.

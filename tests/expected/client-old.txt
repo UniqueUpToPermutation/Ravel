@@ -12,13 +12,13 @@ Length: 2 bars
 
 Tracks:
 1. Violin: 8 notes, G4 to D5
-2. Flute: no notes
+2. Line: no notes
 
 Selected in Ravel: 2 notes of 1. Violin, bar 1
 Playhead: bar 1
 
 > read_music {"from_bar":1,"to_bar":2}
-Tracks: 1. Violin, 2. Flute
+Tracks: 1. Violin, 2. Line
 A track that isn't listed in a bar is silent there.
 
 Bar 1 (4 quarters long)
@@ -28,7 +28,7 @@ Bar 2
 1: 1 D5 0.5 [pizzicato]; 1.5 C5 0.5 [pizzicato]; 2 B4 1 [pizzicato]; 3 G4 2 [tenuto]
 
 > read_music {"from_bar":1,"to_bar":1,"tracks":[2]}
-Tracks: 2. Flute
+Tracks: 2. Line
 A track that isn't listed in a bar is silent there.
 
 Bar 1 (4 quarters long)
@@ -56,7 +56,7 @@ error: There is no track 7. Use the numbers from look_at_piece.
 > write_music {"title":"added two flute notes","bars":[{"track":2,"bar":1,"notes":"1 C5 1 [p]; 3 E5 2 [f]"}]}
 Done. The user sees it marked in the score, can play it, and can keep or undo it.
 These bars now:
-Tracks: 2. Flute
+Tracks: 2. Line
 A track that isn't listed in a bar is silent there.
 
 Bar 1 (4 quarters long)

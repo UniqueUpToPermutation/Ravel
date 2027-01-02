@@ -32,8 +32,9 @@ Then transpose it, change its rhythm, or add articulations, dynamics and hairpin
 
 ### Voices where they belong
 
-Overlapping lines become separate voices, and tracks of the same instrument, such as Violin and
-Violin 2, share a staff. Woodwind and brass get one voice per player, so four horns are
+Staves are in the order of an orchestral score, whatever the order of the tracks. Violin I and Violin II each have
+their own, and overlapping lines become separate voices. For another voice on the staff of Violin I, name
+its track **Violin I.2**. Woodwind and brass get one voice per player, so four horns are
 written on two staves, the higher pair on top.
 
 ![Four horn voices on a treble and a bass staff](docs/horns.png)
@@ -120,7 +121,7 @@ The scroll wheel zooms, and dragging with the right button moves the score.
 - To add or remove an instrument, choose **Home > Instruments**. If the piece has no such instrument yet, choose
   the new track's sound in Instrument X.
 - To change a clef, click a bar of that track first.
-- To give every track its own staff, turn off **View > Combine same instruments**.
+- To give every track its own staff, turn off **View > Combine players and voices**.
 - Ravel never writes your music to disk. Edits travel through the clipboard, which is put back afterwards.
 - What Claude reads while its switch is on leaves Ravel: it becomes part of your conversation with Claude, and is kept with it.
 

@@ -64,7 +64,7 @@ addEventListener("load", async () => {
   await write("on a page", 0, 7680, 33); await undo(); $("panorama").click(); await sleep(200);
   key("Escape"); $("b-edit").click();
   const hear = receive, real = tracks[1]; receive = m => { if (m.t !== "track") hear(m); };
-  meta.tracks[1].name = "Piano"; tracks[1] = [[0, 960, 72, "", [], 1, null, null, null, null], [960, 1920, 76, "", [], 1, null, null, null, null], [0, 960, 48, "", [], 1, null, null, null, null]];
+  meta.tracks[1].name = "Keys"; tracks[1] = [[0, 960, 72, "", [], 1, null, null, null, null], [960, 1920, 76, "", [], 1, null, null, null, null], [0, 960, 48, "", [], 1, null, null, null, null]];
   render(); $("b-edit").click(); await sleep(200); log("staves " + view.voices.map(v => v.clef).join()); key("n");
   point(Editor.place(7680).x, yAt(2, 30)); const y = head().y;
   check("a high note over the lower staff shows on the upper one", Math.abs(y - yAt(1, 30)) < 1.5);

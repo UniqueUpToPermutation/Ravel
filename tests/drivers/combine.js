@@ -1,4 +1,4 @@
-// Two tracks of one instrument share a staff, and every edit reaches the right one.
+// Two voices of the first violins share a staff, and every edit reaches the right track.
 onunhandledrejection = e => log("JSERR " + (e.reason.stack || e.reason));
 addEventListener("load", async () => {
   await until(() => view && tracks[0] && tracks[1] && pos); await sleep(300);
@@ -15,9 +15,9 @@ addEventListener("load", async () => {
 
   const staves = () => view.voices.map(v => v.clef + " " + v.data.slots.map(k => "voice " + (k + 1)).join("+")).join("; ");
   log("different instruments: " + view.voices.length + " staves");
-  names("Violin 1", "Violin 2"); log("same instrument: " + view.voices.map(v => v.name + " tracks " + v.tracks) + " " + abc());
-  $("combine").checked = false; $("combine").dispatchEvent(new Event("change")); await settle(); names("Violin 1", "Violin 2"); log("switched off: " + view.voices.map(v => v.name));
-  $("combine").checked = true; $("combine").dispatchEvent(new Event("change")); await settle(); await sleep(200); names("Violin 1", "Violin 2");
+  names("Violin 1", "Violin 1.2"); log("voices of one part: " + view.voices.map(v => v.name + " tracks " + v.tracks) + " " + abc());
+  $("combine").checked = false; $("combine").dispatchEvent(new Event("change")); await settle(); names("Violin 1", "Violin 1.2"); log("switched off: " + view.voices.map(v => v.name));
+  $("combine").checked = true; $("combine").dispatchEvent(new Event("change")); await settle(); await sleep(200); names("Violin 1", "Violin 1.2");
 
   // Voice 2 is the second track, 3 and 4 the second voices.
   $("b-edit").click(); await sleep(150); clickBar(0); key("n"); digit("2", { altKey: true }); digit("5"); for (const k of "cdef") key(k); key("Escape"); await settle(); both("written in voice 2");
@@ -65,7 +65,7 @@ addEventListener("load", async () => {
     "; dynamics: " + Editor._marks().filter(m => m.sign.kind === "dynamic").map(m => m.sign.label + (m.box.bottom < staff.top ? " above" : " below")).join(", "));
   $("b-edit").click(); names("Horn 1", "Horn 2"); await load([n(0, 4, 67), n(0, 4, 60)], [n(0, 4, 55), n(0, 4, 48)]); log("four horns in two tracks: " + view.voices.map(v => v.clef + " " + v.notes.map(q => q.p + "/" + (q.layer + 1))).join("; "));
   // Winds: adding to a note gives another player, and a third opens a second staff.
-  names("Trumpet", "Flute"); await load([n(0, 4, 72)], []); $("b-edit").click(); await sleep(150);
+  names("Trumpet", "Cornet"); await load([n(0, 4, 72)], []); $("b-edit").click(); await sleep(150);
   click(0, 72); key("n"); S.caret.t = 3840; digit("7"); key("c"); key("E", { shiftKey: true }); log("trumpet with a note added: " + staves() + " " + abc());
   digit("3", { altKey: true }); S.caret.t = 3840; key("g"); log("third voice: " + staves() + " " + abc() + " msg=" + msg()); key("Escape");
   key("Escape"); const third = tracks[0].find(x => x[9] === 3); click(3840, third[2]); log("clicked it: " + sel()); key("Delete"); log("deleted: " + staves());

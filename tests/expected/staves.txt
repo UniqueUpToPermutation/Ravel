@@ -10,7 +10,7 @@ yes selected in the score
 yes and in the staves
 F5 · ViolinPassing toneAgainst C major (I). Reached by step from E5, then goes by step to G5.
 yes a tritone in the chord
-B3 · FluteTritone with F4, not resolvedBoth are in G seventh (V). Reached by leap from G3, then leaps down to G3.
+B3 · LineTritone with F4, not resolvedBoth are in G seventh (V). Reached by leap from G3, then leaps down to G3.
 yes every note adds more
 yes no arrows
 yes no dissonances
