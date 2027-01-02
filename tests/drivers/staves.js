@@ -38,6 +38,11 @@ addEventListener("load", async () => {
   const pair = [59, 65].map(p => at(12, p));
   check("a tritone in the chord", q("#staves .clash").length === 1 && pair.every(h => h && h.e.classList.contains("odd") && h.h.inside));
   click(pair[0].e); await sleep(200); log($("dissonance").textContent); $("dissonance").hidePopover();
+  // Notes with the same dissonance before it resolves share one arrow.
+  tracks[0].push(note(66, 0, 3)); tracks[1].push(note(66, 1, 3), note(67, 3, 4)); for (const i of [0, 1]) tracks[i].sort((a, b) => a[0] - b[0]); render(); await sleep(400);
+  check("one arrow for both", [0, 1].map(t => at(t, 66).h.arrows.length).join() === "0,1");
+  check("drawn as reduced", q("#staves .tip").length === Staves.reduced.dissonances.reduce((n, d) => n + d.arrows.length, 0));
+  give(); await sleep(300);
   const few = Staves.heads.length; await set("everynote", true); give(); await sleep(300); check("every note adds more", Staves.heads.length > few);
   await set("resolutions", false); check("no arrows", !q("#staves .tip").length);
   await set("dissonances", false); check("no dissonances", !q("#staves .odd, #staves .clash").length);

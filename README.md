@@ -42,7 +42,7 @@ drag an end to change its length, or its middle to move it. The other bars stay 
 Staves are in the order of an orchestral score, whatever the order of the tracks. Violin I and Violin II each have
 their own, and overlapping lines become separate voices. For another voice on the staff of Violin I, name
 its track **Violin I.2**. Woodwind and brass get one voice per player, so four horns are
-written on two staves, the higher pair on top.
+written on two staves, the higher pair on top. Double basses are written an octave above their sound, as usual.
 
 ![Four horn voices on a treble and a bass staff](docs/horns.png)
 

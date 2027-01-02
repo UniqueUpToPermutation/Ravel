@@ -47,7 +47,7 @@ addEventListener("load", async () => {
 
   await show("show_ideas"); check("the board is open, with the switch in sight", Ideas.shown && $("claude").offsetWidth > 0);
   await show("arrange_board", { add: [{ kind: "heading", text: "Slow movement", x: 40, y: 20 }, { kind: "note", text: "Try the oboe" }], move: [{ idea: "Opening", x: 40, y: 80 }] });
-  log(JSON.stringify((await disk()).texts) + " " + [...document.querySelectorAll("#board .text")].map(e => e.textContent).join(", ") + " | " + $("said").textContent);
+  log(JSON.stringify((await disk()).texts) + " " + [...document.querySelectorAll("#board .jotting")].map(e => e.textContent).join(", ") + " | " + $("said").textContent);
   await first("arrange_board", { change: [{ number: 1, text: "Finale" }], remove: [2] }); log(JSON.stringify((await disk()).texts));
   $("said").querySelector("button").click(); await pause(); log("undone on the board " + JSON.stringify((await disk()).texts));
   await first("change_idea", { idea: "Opening", delete: true }); log(JSON.stringify((await disk()).ideas)); await show("undo"); log(JSON.stringify((await disk()).ideas));

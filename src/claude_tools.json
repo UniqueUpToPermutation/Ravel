@@ -9,7 +9,7 @@
   {
     "name": "read_music",
     "title": "Read music",
-    "description": "Reads the notes in some bars, bar by bar, for all tracks or some. Each note is written as: where it starts in the bar, its pitch, its length. Both are in quarter notes whatever the meter, and the bar starts at 1, so \"2.5 F#4 0.5\" is an eighth note on the second half of beat 2 in 4/4. C4 is middle C, and pitches are as they sound. Notes joined with + sound together. Articulations, dynamics, swells and chosen voices follow in brackets, and lyrics if Ravel shows them. Long passages are cut short with a note on where to read on.",
+    "description": "Reads the notes in some bars, bar by bar, for all tracks or some. Each note is written as: where it starts in the bar, its pitch, its length. Both are in quarter notes whatever the meter, and the bar starts at 1, so \"2.5 F#4 0.5\" is an eighth note on the second half of beat 2 in 4/4. C4 is middle C, and pitches are as they sound; the user sees a double bass written an octave higher. Notes joined with + sound together. Articulations, dynamics, swells and chosen voices follow in brackets, and lyrics if Ravel shows them. Long passages are cut short with a note on where to read on.",
     "inputSchema": {
       "type": "object",
       "properties": {

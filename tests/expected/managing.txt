@@ -72,7 +72,6 @@ Bar 1, 1: Em7/G, iii65 (chosen by the user)
 Bar 1, 3: G/B, V6 (unsure; other readings: B°, Em, Cmaj7)
 Bar 1, 4: C, I
 Bar 2, 1: C, I (chosen by the user)
-Bar 2, 3: C/G, I64 (chosen by the user)
 yes the readings are gone
 
 > correct_harmony {"corrections":[{"from_bar":1,"chord":"Gsus"}]}

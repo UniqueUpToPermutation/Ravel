@@ -70,6 +70,9 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
 - Winds (`isWind`, by track name): one note per player, so `assignLines` gives each
   simultaneous note its own voice, up to four per track (`v.most`). Other instruments keep
   chords. The lower staff of horns is in bass clef unless it lies above middle C.
+- Double basses are written an octave above their sound (`Score.writtenUp`, by track name; `v.octave`), in any
+  clef. Only the drawing changes: notes, and steps in `editor.js`, are always as they sound. Turn a place on a
+  staff into a step with `lowest(v)`, never from the clef alone. The harmony staves show the pitch that sounds.
 - Spacing: abcjs puts articulations beside the notehead, so `setStems` adds an unused
   ornament ("wedge") to keep room outside divided voices, and `spreadMarks` in `index.html`
   swaps the real marks in and keeps accents off the staff lines. `tests/drivers/spacing.js`
@@ -116,10 +119,11 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   what changed. `showEmpty` is the page without notes.
 - Harmony: `Harmony.analyze` finds keys and chords together, as the best path through (key, chord)
   over the beats, from every pitched track whatever is shown. Then `settle` puts visits to another key
-  back into the one around them unless they last three bars and have a cadence. `steps` is the same a
+  back into the one around them unless they last three bars and have a cadence; chords before them that
+  fit the old key don't count, and a piece that opens on the tonic of its second key needs six. `steps` is the same a
   little at a time. The format of the result is at the top of `harmony.js`; anything that needs chords uses
   that result (`Numerals.found` in the page). `tests/harmony.js` checks it. `COST` was tuned on eight Bach
-  chorales with published analyses; on nine others about 90% of roots and 67% of keys agreed.
+  chorales with published analyses; on nine others about 90% of roots and 66% of keys agreed.
 - Harmony bar: `numerals.js` draws it in `#harmony`, pinned under the ribbon, or in pages as a strip over
   each line, for which `makeRoom` moves the lines apart in the finished SVG. Colors are by role: blue
   tonic, green subdominant, purple dominant, as pale tints; orange and red are kept for dissonances. What the user
@@ -130,7 +134,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   inside a chord, which get a bracket; both notes count as dissonances. `tests/reduction.js` has a passage for each kind.
   `staves.js` draws its own SVG, with glyphs taken from abcjs, at the times and places of `Editor.lines()`, so it never
   touches the score's layout. In panorama it is pinned in `#staves` and as large as the score; `Staves.fit` finds
-  the zoom at which both fit. In pages `Numerals.makeRoom` leaves room for it. Arrows stop beside notes, never on them.
+  the zoom at which both fit. In pages `Numerals.makeRoom` leaves room for it. Arrows stop beside notes, never on them. A pitch
+  that repeats before it resolves has one arrow, from the last time, by request (`arrows`).
   A selection reaches it as the `selection` event; `Editor.select` goes the other way.
 - Ideas: the board (`ideas.js`) belongs to no piece and works while the host is closed. `src/ideas.rs` keeps one file per idea, in
   `RAVEL_IDEAS` or the user's application data; the format is at the top of `ideas.js`. `Ideas.keep` takes one from anywhere. Deleted

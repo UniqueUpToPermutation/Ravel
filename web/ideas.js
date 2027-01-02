@@ -245,7 +245,7 @@ const Ideas = (() => {
   }
 
   function textCard(t) {
-    const e = make("div", "text " + (t.kind === "heading" ? "heading" : "note"), t.text);
+    const e = make("div", "jotting " + (t.kind === "heading" ? "heading" : "note"), t.text);
     e.dataset.text = t.id; e.tabIndex = 0;
     e.ondblclick = () => write(e, t);
     return e;
@@ -260,7 +260,7 @@ const Ideas = (() => {
       if (more) e.querySelector(".notes").append(make("span", "more", "…"));
       e.style.width = Math.max(300, Math.ceil(wide) + (more ? 52 : 32)) + "px";
     }
-    for (const e of board.querySelectorAll(".text")) { const t = texts.find(t => t.id === e.dataset.text); put(e, t.x, t.y); }
+    for (const e of board.querySelectorAll(".jotting")) { const t = texts.find(t => t.id === e.dataset.text); put(e, t.x, t.y); }
     const sizes = new Map([...board.children].map(e => [e, { w: e.offsetWidth, h: e.offsetHeight }]));
     for (const e of board.children) { const at = e.dataset.id ? places[e.dataset.id] : [parseFloat(e.style.left), parseFloat(e.style.top)]; if (at) { put(e, ...at); taken.push({ x: at[0], y: at[1], ...sizes.get(e) }); } }
     let fresh = false;
@@ -291,7 +291,7 @@ const Ideas = (() => {
   // Dragging moves a card; the empty board scrolls with the right button, like the score.
   let drag = null;
   desk.addEventListener("mousedown", e => {
-    const on = e.target.closest(".card, .text");
+    const on = e.target.closest(".card, .jotting");
     if (e.button === 2) { drag = { pan: true, x: e.clientX, y: e.clientY }; return; }
     if (e.button || e.target.closest("button, [contenteditable=plaintext-only]")) return;
     if (!on) return choose(null);

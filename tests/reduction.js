@@ -35,6 +35,12 @@ check("chords in one track", say(run("F:2 C:2", "A4+C5+F5:2 G4+C5+F5:1 G4+C5+E5:
 check("no clear chord", say(run("?:4", "C5:2 B4:2", "C4:4")), "B4 passing stays".replace("passing", "escape"));
 check("drums", say(Reduction.reduce({ tracks: [{ id: 0, name: "Drum Kit", notes: line("F#2:4") }, { id: 1, name: "Flute", notes: line("C5:4") }], meters: [[0, 4, 4]], chords: spans("C:4") })), "");
 
+// A pitch that repeats before it resolves has one arrow, from the last time.
+const arrows = r => r.dissonances.map(d => named(d.p) + " at " + d.t / Q + ": " + d.arrows.map(w => named(w.p) + " at " + w.t / Q).join(" ")).join(", ");
+check("one arrow", arrows(run("G7:4 C:4", "F4:1 G4:3 E4:4", "-:1 F4:1 G4:2 E4:4", "-:2 F4:1 D4:1 E4:4", "G2:4 C3:4")), "F4 at 0: , F4 at 1: , F4 at 2: E4 at 4");
+check("an arrow each", arrows(run("C:4", "E4:.5 F4:.5 G4:1 E4:.5 F4:.5 G4:1", bass)), "F4 at 0.5: G4 at 1, F4 at 2.5: G4 at 3");
+check("other pitches keep theirs", arrows(run("G7:2 C:2", "F5:2 E5:2", "B4:2 C5:2", "G3:2 C3:2")), "B4 at 0: C5 at 2, F5 at 0: E5 at 2");
+
 // Inside chords: both notes of a tritone pull, and a bracket joins them.
 const joined = r => r.clashes.map(c => named(c.low) + "-" + named(c.high) + " at " + c.t / Q).join(", ");
 const v7 = run("G7:2 C:2", "F5:2 E5:2", "B4:2 C5:2", "G3:2 C3:2");
