@@ -45,7 +45,7 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   `numerals.js` (the harmony bar), `reduction.js` (chords and dissonances for the harmony staves, pure, also loads in
   Node), `staves.js` (draws those staves), `index.html` (ribbon, layout, playhead,
   navigation).
-  `instruments.js` is the window that adds and removes tracks. `claude.js` answers Claude, and `chat.js` is the conversation with it. There is no web server; files are compiled in, so rebuild after changing them.
+  `instruments.js` is the window that adds and removes tracks. `claude.js` answers Claude, `writing.js` reads the notes it writes, and `chat.js` is the conversation with it. There is no web server; files are compiled in, so rebuild after changing them.
 
 - Navigation: no scroll bars, by request. `#desk` is the only scroller; right-drag pans,
   the wheel or a pinch zooms at the pointer. Zoom only resizes the finished SVG
@@ -118,8 +118,13 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - The helper opens no window, writes only MCP to stdout, and must not install the panel.
 - `rmcp` speaks both the older protocol, with a handshake, and the one of 2026-07-28, without.
 - `scripts/bundle.sh` puts the same program into `Ravel.mcpb`, which the Claude app installs.
-- So far Claude only reads. Next, agreed with the user: changes go straight into the score as one undo
-  step, highlighted in yellow until kept, with Play, Undo and Keep in a strip.
+- Claude's changes, as the user chose: straight into the score as one undo step, in yellow until kept, with Play, Undo and
+  Keep in `#strip`. `Editor.propose` and `takeBack` do it; the step in `undo` carries its `change`. Taking back leaves alone
+  what the user changed since. Yellow is only for this.
+- `write_music` takes whole bars in the words of `read_music`. `web/writing.js` reads them and matches them with the old
+  notes, which keep what the words leave out. Claude must have read a bar with notes as it is now (`seen` in `claude.js`).
+  `tests/drivers/writing.js` goes through all of it. Next in the plan: tools to show bars, play, and change settings.
+- New tools reach the Claude app only when the user installs `Ravel.mcpb` again, so raise the version in `Cargo.toml`.
 - `tests/claude.js` stands in for Claude; the `claude` check runs it against the page.
 
 ### The conversation in the window
@@ -225,6 +230,7 @@ Not yet confirmed in the real Instrument X:
 - adding and removing tracks: whether a copy keeps its instrument, and whether a removed one comes back whole
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
+- Claude's changes, and how many notes the host confirms within 4 seconds (`MOST` in `editor.js`)
 
 Also untested: printing, dark mode, Intel Macs, macOS's paste permission prompt.
 

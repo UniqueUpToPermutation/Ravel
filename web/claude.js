@@ -1,4 +1,4 @@
-// Answers what Claude asks about the score, as text, while the Claude switch is on.
+// Answers what Claude asks about the score, as text, and makes its changes, while the Claude switch is on.
 // The switch is off each time the app opens, by request: what Claude reads leaves Ravel.
 // src/claude_tools.json tells Claude about the tools and how notes are written.
 const Claude = (() => {
@@ -6,12 +6,12 @@ const Claude = (() => {
   const button = document.getElementById("claude");
   let on = false, calm = null;
 
-  class Problem extends Error {} // something Claude can act on or pass on
+  const { Problem, tidy } = Writing;
 
   function show() {
     button.setAttribute("aria-checked", on);
-    button.title = on ? "Claude can read this score. What it reads is kept with your conversation. Click to stop."
-      : "Let Claude read the score that is open here. What it reads is kept with your conversation.";
+    button.title = on ? "Claude can read and change this score. What it reads is kept with your conversation. Click to stop."
+      : "Let Claude read and change the score that is open here. What it reads is kept with your conversation.";
   }
   button.onclick = () => { button.blur(); on = !on; show(); document.dispatchEvent(new Event("claude")); };
   show();
@@ -22,9 +22,6 @@ const Claude = (() => {
   const nameOf = i => `${i + 1}. ${meta.tracks[i].name || "Track " + (i + 1)}`;
 
   // ---- The piece ----
-
-  // Times played by hand land near the beat; the small difference isn't music to read.
-  const tidy = t => { const near = Math.round(t / 40) * 40; return Math.abs(near - t) <= 12 ? near : t; };
 
   async function piece() {
     if (!meta || connection === "opening" || connection === "closed")
@@ -53,11 +50,39 @@ const Claude = (() => {
   const pitch = (n, key) => { const s = Score.spell(n[2], key, n[8]); return s.letter + (s.alter < 0 ? "b" : "#").repeat(Math.abs(s.alter)) + s.octave; };
   const old = () => connection === "clipboard" ? "\nThis is the score as Ravel last saw it. If the user changed it in Instrument X since, ask them to click Refresh in Ravel." : "";
 
+  // ---- What Claude has seen ----
+
+  // Claude rewrites whole bars, so it must know what is in them now. This keeps each bar as Claude
+  // last saw it. "met" is whether Claude has looked at this project, with its tracks as they are.
+  let met = false, seen = new Map();
+  const startingIn = (notes, m) => notes.filter(n => tidy(n[0]) >= m.start && tidy(n[0]) < m.end);
+  const remember = (i, k, m) => seen.set(i + "|" + k, JSON.stringify(startingIn(tracks[i], m)));
+  const forget = () => { met = false; seen = new Map(); };
+  const acquainted = () => { if (!met) throw new Problem("Use look_at_piece first: the user opened another project, or its tracks changed, since you last looked."); };
+
+  const levelsNow = () => meta.levels || Score.LEVELS;
+  const titleOf = args => { const t = String(args.title || "").trim().replace(/\s+/g, " ").replace(/^Claude /, "").replace(/\.$/, ""); if (!t) throw new Problem("Give the change a title."); return t.length > 90 ? t.slice(0, 89) + "…" : t; };
+  const trackAt = n => { if (!Number.isInteger(n) || !meta.tracks[n - 1]) throw new Problem(`There is no track ${n}. Use the numbers from look_at_piece.`); return n - 1; };
+
+  // What became of a change, with the bars as the host holds them now.
+  async function told(result, before) {
+    if (result.problem) throw new Problem(result.sent ? result.problem + " Read the bars again before you try again, as some of it may have arrived." : result.problem);
+    if (!result.count) return "Nothing changed: the score is like that already.";
+    const all = result.change.where.flatMap(w => w.bars), a = Math.min(...all), b = Math.max(...all), list = result.change.where.map(w => w.track);
+    const out = [result.errors.length ? `Instrument X refused ${result.errors.length} of ${result.count} changes: ${[...new Set(result.errors)].slice(0, 3).join("; ")}. Tell the user, or read the bars and try another way.`
+      : "Done. The user sees it marked in the score, can play it, and can keep or undo it."];
+    const p = await piece();
+    for (const key of before) { const [i, k] = key.split("|").map(Number); if (p.bars[k]) remember(i, k, p.bars[k]); else seen.delete(key); }
+    if (b - a < 12 && a < p.bars.length) out.push("These bars now:", music(p, list, a, Math.min(b, p.bars.length - 1)));
+    return out.join("\n");
+  }
+
   // ---- The tools ----
 
   const TOOLS = {
     async look_at_piece() {
-      const p = await piece(), { bars, key } = p, out = [`Title: ${scoreTitle()}`, `Tempo: ${number(meta.bpm)} at the start`];
+      const p = await piece(), { bars, key } = p; met = true;
+      const out = [`Title: ${scoreTitle()}`, `Tempo: ${number(meta.bpm)} at the start`];
       out.push("Meter: " + meta.meters.map(([bar, a, b]) => `${a}/${b}` + (bar ? ` from bar ${bar + 1}` : "")).join(", "));
       out.push(`Key signature: ${Score.KEYS[key]} major or its relative minor` + ($("key").value === "auto" ? ", as Ravel guesses" : ", chosen by the user"));
       out.push("Length: " + (bars.length ? `${bars.length} ${bars.length === 1 ? "bar" : "bars"}` : "no notes yet"));
@@ -76,28 +101,85 @@ const Claude = (() => {
 
     async read_music(args) {
       const p = await piece(), [a, b] = barsOf(p, args);
-      const wanted = args.tracks && args.tracks.length ? args.tracks.map(n => n - 1) : order();
-      const wrong = wanted.find(i => !meta.tracks[i]);
-      if (wrong !== undefined) throw new Problem(`There is no track ${wrong + 1}. Use the numbers from look_at_piece.`);
-      const inBar = new Map(wanted.map(i => [i, p.bars.map(() => [])])), levels = {};
-      for (const i of wanted) for (const raw of p.all[i]) {
-        const n = raw.slice(); n[0] = tidy(n[0]); n[1] = tidy(n[1]);
-        const first = barAt(p.bars, n[0]), last = barAt(p.bars, n[1] - 1);
-        for (let k = Math.max(a, first); k <= Math.min(b, last); k++) inBar.get(i)[k].push(k === first ? n : { from: first, n });
-      }
-      const out = ["Tracks: " + wanted.map(nameOf).join(", "), "A track that isn't listed in a bar is silent there."];
-      let size = 0, meter = "";
-      for (let k = a; k <= b; k++) {
-        const m = p.bars[k], length = number((m.end - m.start) / Q), lines = [];
-        for (const i of wanted) {
-          const here = inBar.get(i)[k];
-          if (here.length) lines.push(`${i + 1}: ` + bar(here, m, p.key, i, levels));
+      met = true;
+      return music(p, args.tracks && args.tracks.length ? args.tracks.map(trackAt) : order(), a, b) + old();
+    },
+
+    // Claude gives the whole new content of some bars of some tracks.
+    async write_music(args) {
+      const title = titleOf(args), list = args.bars;
+      if (!Array.isArray(list) || !list.length) throw new Problem("Give at least one bar to write.");
+      const { key } = await piece(), levels = levelsNow();
+      let touched = [];
+      const result = await Editor.propose(title, () => {
+        acquainted();
+        const work = new Map(), known = { key, levels, articulations: new Set([...Editor.articulations, ...Object.values(tracks).flatMap(t => t.flatMap(n => n[4]))]) };
+        for (const x of list) {
+          const i = trackAt(x.track), k = x.bar - 1;
+          if (!Number.isInteger(k) || k < 0 || k > 1998) throw new Problem("bar must be a whole number from 1.");
+          if (typeof x.notes !== "string") throw new Problem('notes must be text, such as "1 D4 2; 3 A4 2", or "silent".');
+          if (!work.has(i)) work.set(i, new Map());
+          if (work.get(i).has(k)) throw new Problem(`Bar ${k + 1} of track ${i + 1} is there twice.`);
+          work.get(i).set(k, x.notes);
         }
-        const text = `\nBar ${k + 1}` + (length !== meter ? ` (${length} quarters long)` : "") + "\n" + (lines.join("\n") || "silent");
-        if (size && size + text.length > LONG) { out.push(`\nStopped before bar ${k + 1}, as this is long. Read on from there.`); break; }
-        out.push(text); size += text.length; meter = length;
-      }
-      return out.join("\n") + old();
+        const last = Math.max(...[...work.values()].flatMap(m => [...m.keys()])), ms = [...bigEnough(last)], out = [], fresh = [];
+        touched = [];
+        for (const [i, bars] of work) {
+          let after = tracks[i].slice(), carried = { level: null, fresh: false };
+          for (const k of [...bars.keys()].sort((a, b) => a - b)) {
+            const m = ms[k], were = startingIn(tracks[i], m), id = i + "|" + k, where = `Bar ${k + 1} of ${nameOf(i)}`;
+            if (were.length && seen.get(id) !== JSON.stringify(were))
+              throw new Problem(`${where} ${seen.has(id) ? "has changed since you read it" : "has notes that you haven't read"}, so nothing was written. Read it first, then write it with what should stay.`);
+            const prior = after.filter(n => tidy(n[0]) < m.start).reduce((a, n) => !a || n[0] >= a[0] ? n : a, null);
+            const done = Writing.notes(Writing.parse(bars.get(k), m, known, where), were, prior, carried, known, where);
+            carried = done.carried; touched.push(id);
+            after = after.filter(n => !were.includes(n)).concat(done.made);
+          }
+          const clash = Writing.collide(after, tracks[i]);
+          if (clash) throw new Problem(`${nameOf(i)}: ${pitch(clash.n, key)} in bar ${barAt(ms, clash.n[0]) + 1} would sound twice at once, as the same note already sounds then. Shorten or leave out one of them.`);
+          fresh.push(...after.filter(n => !tracks[i].includes(n)));
+          out.push([i, after]);
+        }
+        const grid = Writing.finest(fresh, ms);
+        if (grid < +$("grid").value) Settings.change("grid", String(grid));
+        return out;
+      });
+      return told(result, touched);
+    },
+
+    // Markings on the notes that are there.
+    async mark_music(args) {
+      const title = titleOf(args), p = await piece(), [a, b] = barsOf(p, args), levels = levelsNow();
+      acquainted();
+      if (!Array.isArray(args.tracks) || !args.tracks.length) throw new Problem("Say which tracks.");
+      const list = [...new Set(args.tracks.map(trackAt))], add = args.add || [], remove = args.remove || [];
+      const names = new Set([...Editor.articulations, ...Object.values(tracks).flatMap(t => t.flatMap(n => n[4]))]), odd = [...add, ...remove].find(x => !names.has(x));
+      if (odd) throw new Problem(`Ravel doesn't know "${odd}". It knows ${[...names].join(", ")}.`);
+      for (const d of [args.dynamic, args.dynamic_to]) if (d !== undefined && !(d in levels)) throw new Problem(`dynamic must be one of ${Object.keys(levels).join(", ")}.`);
+      if (args.dynamic_to && !args.dynamic) throw new Problem("dynamic_to needs dynamic, the level to start from.");
+      if (!add.length && !remove.length && !args.dynamic) throw new Problem("Say what to add or remove, or give a dynamic.");
+      const from = p.bars[a].start + Math.round(((args.from_quarter || 1) - 1) * Q), to = args.to_quarter ? p.bars[b].start + Math.round((args.to_quarter - 1) * Q) + 1 : p.bars[b].end;
+      let touched = [];
+      const result = await Editor.propose(title, () => {
+        const inside = n => tidy(n[0]) >= from && tidy(n[0]) < to, times = list.flatMap(i => tracks[i].filter(inside).map(n => tidy(n[0])));
+        if (!times.length) throw new Problem("No notes start there.");
+        const first = Math.min(...times), span = Math.max(...times) - first, low = levels[args.dynamic], high = levels[args.dynamic_to || args.dynamic];
+        touched = list.flatMap(i => p.bars.slice(a, b + 1).map((m, k) => [i, a + k, m])).filter(([i, k, m]) => seen.get(i + "|" + k) === JSON.stringify(startingIn(tracks[i], m))).map(([i, k]) => i + "|" + k);
+        return list.map(i => [i, tracks[i].map(n => {
+          if (!inside(n)) return n;
+          const c = n.slice();
+          c[4] = [...new Set([...n[4].filter(x => !remove.includes(x)), ...add])];
+          if (args.dynamic) c[6] = Math.round((low + (span ? (high - low) * (tidy(n[0]) - first) / span : 0)) * 1000) / 1000;
+          return c;
+        })]);
+      });
+      return told(result, touched);
+    },
+
+    async take_back() {
+      const r = await Editor.takeBack();
+      if (r.problem) throw new Problem(r.problem);
+      return `Took back: ${r.change.title}.` + (r.left ? ` ${r.left} ${r.left === 1 ? "note stays" : "notes stay"}, as the user changed the music there since.` : "") + (r.errors.length ? " Instrument X refused a part: " + r.errors[0] : "") + " Read those bars again before you write in them.";
     },
 
     async read_harmony(args) {
@@ -117,6 +199,37 @@ const Claude = (() => {
       return out.join("\n") + old();
     }
   };
+
+  // The measures up to bar k, also past the end of the piece.
+  function bigEnough(k) {
+    let end = 4 * Q, ms;
+    while ((ms = Score.buildMeasures(meta.meters, end)).length <= k) end *= 2;
+    return ms;
+  }
+
+  // Some bars of some tracks, in words.
+  function music(p, wanted, a, b) {
+    const inBar = new Map(wanted.map(i => [i, p.bars.map(() => [])])), levels = {};
+    for (const i of wanted) for (const raw of p.all[i]) {
+      const n = raw.slice(); n[0] = tidy(n[0]); n[1] = tidy(n[1]);
+      const first = barAt(p.bars, n[0]), last = barAt(p.bars, n[1] - 1);
+      for (let k = Math.max(a, first); k <= Math.min(b, last); k++) inBar.get(i)[k].push(k === first ? n : { from: first, n });
+    }
+    const out = ["Tracks: " + wanted.map(nameOf).join(", "), "A track that isn't listed in a bar is silent there."];
+    let size = 0, meter = "";
+    for (let k = a; k <= b; k++) {
+      const m = p.bars[k], length = number((m.end - m.start) / Q), lines = [];
+      for (const i of wanted) {
+        const here = inBar.get(i)[k];
+        if (here.length) lines.push(`${i + 1}: ` + bar(here, m, p.key, i, levels));
+      }
+      const text = `\nBar ${k + 1}` + (length !== meter ? ` (${length} quarters long)` : "") + "\n" + (lines.join("\n") || "silent");
+      if (size && size + text.length > LONG) { out.push(`\nStopped before bar ${k + 1}, as this is long. Read on from there.`); break; }
+      out.push(text); size += text.length; meter = length;
+      wanted.forEach(i => remember(i, k, m));
+    }
+    return out.join("\n");
+  }
 
   // One track's bar on a line, such as "1 D4+F#4 2 [mf, slur]; 3 A4 2".
   function bar(here, m, key, track, levels) {
@@ -162,5 +275,31 @@ const Claude = (() => {
     }
   }
 
-  return { answer, pitch, nameOf, get on() { return on; } };
+  // ---- The strip under the score, while there are changes to keep or take back ----
+
+  const strip = document.getElementById("strip"), [text, play, back, keep] = strip.querySelectorAll("button");
+  function showStrip() {
+    const list = Editor.changes(), last = list[list.length - 1];
+    strip.hidden = !last;
+    if (!last) return;
+    text.replaceChildren(Object.assign(document.createElement("b"), { textContent: "Claude" }), " " + last.title + (list.length > 1 ? `, and ${list.length - 1} more` : ""));
+    text.title = last.title;
+  }
+  document.addEventListener("changes", showStrip);
+  text.onclick = () => { text.blur(); Editor.showChange(); };
+  play.onclick = () => {
+    play.blur();
+    const last = Editor.changes().slice(-1)[0], first = Math.min(...last.where.flatMap(w => w.bars));
+    Editor.playFrom(bigEnough(first)[first].start);
+  };
+  back.onclick = async () => {
+    back.blur(); back.disabled = true;
+    const r = await Editor.takeBack();
+    back.disabled = false;
+    if (r.problem) Editor.message(r.problem);
+    else if (r.left) Editor.message(`${r.left} ${r.left === 1 ? "note of this change stays" : "notes of this change stay"}, as you changed the music there since.`);
+  };
+  keep.onclick = () => { keep.blur(); Editor.keepChanges(); };
+
+  return { forget, answer, pitch, nameOf, get on() { return on; } };
 })();

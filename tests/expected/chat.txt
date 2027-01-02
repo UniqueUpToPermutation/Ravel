@@ -1,5 +1,5 @@
 starts closed: true
-for the app: Ask about Bar 2 in a new chat in the Claude app. Add your question there and send it. Claude can read the score once you turn it on. What it reads goes to Anthropic., sent 0
+for the app: Ask about Bar 2 in a new chat in the Claude app. Add your question there and send it. Claude can read and change the score once you turn it on. What it reads goes to Anthropic., sent 0
 opened: app About bar 2, all tracks, in the score open in Ravel: | on true
 straight there: app About bar 1, all tracks, in the score open in Ravel: | panel false
 added: add 

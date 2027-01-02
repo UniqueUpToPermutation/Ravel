@@ -16,7 +16,7 @@ const Chat = (() => {
   log.setAttribute("role", "log");
   const box = make("textarea"), tag = make("span"), chip = make("button", "tag", tag, " ✕"), send = make("button", "send"), form = make("form", "", box, make("div", "", chip, send));
   const fresh = make("button", "", "New conversation"), shut = make("button", "", "✕"), on = make("button", "", "Turn on");
-  const off = make("div", "off", make("span", "", "Claude can’t read the score until you turn it on. What it reads goes to Anthropic."), on);
+  const off = make("div", "off", make("span", "", "Claude can’t read or change the score until you turn it on. What it reads goes to Anthropic."), on);
   const title = make("span", "", "Claude");
   title.style.marginRight = "auto"; shut.setAttribute("aria-label", "Close"); chip.title = "Ask about the whole piece instead";
   box.placeholder = "Ask about the music"; box.setAttribute("aria-label", "Your question"); log.append(hint);
@@ -28,7 +28,7 @@ const Chat = (() => {
   const button = (text, cls, run) => { const b = make("button", cls, text); b.onclick = () => { b.blur(); run(); }; return b; };
   const what = make("p"), go = button("", "main", () => { if (!Claude.on) document.getElementById("claude").click(); toApp(); }), wrong = make("p", "wrong");
   const app = make("div", "app", what, go, wrong,
-    make("h3", "", "The first time"), make("p", "", "Add Ravel to the Claude app, so that Claude can read your score. Choose Install there."),
+    make("h3", "", "The first time"), make("p", "", "Add Ravel to the Claude app, so that Claude can read and change your score. Choose Install there. Do it again after updating Ravel."),
     button("Add Ravel to the Claude app", "outlined", () => { wrong.textContent = ""; Transport.chat("add"); }),
     make("h3", "", "Or talk here"), make("p", "", "The conversation can also be in this panel. That needs Claude Code on this computer."),
     button("Talk in this panel", "outlined", () => choose(true)));
@@ -54,7 +54,7 @@ const Chat = (() => {
   function show() {
     app.hidden = here; log.hidden = fresh.hidden = leave.hidden = !here;
     what.replaceChildren(...(topic ? ["Ask about ", make("span", "tag", topic.label), " in a new chat in the Claude app."] : ["Ask about the music in a new chat in the Claude app."]),
-      " Add your question there and send it." + (Claude.on ? "" : " Claude can read the score once you turn it on. What it reads goes to Anthropic."));
+      " Add your question there and send it." + (Claude.on ? "" : " Claude can read and change the score once you turn it on. What it reads goes to Anthropic."));
     go.textContent = Claude.on ? "Open the Claude app" : "Turn on and open the Claude app";
     off.hidden = !here || Claude.on; form.hidden = !here || !Claude.on;
     chip.hidden = !topic; tag.textContent = topic ? topic.label : "";

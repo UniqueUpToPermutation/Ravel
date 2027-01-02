@@ -100,13 +100,15 @@ const Editor = (() => {
     } catch (e) { result = { ok: false, lost: true, errors: [], tracks: [] }; }
     busy = false;
     result.tracks.forEach(t => server[t.i] = t.notes);
+    const outcome = { ok: result.ok, errors: result.errors, reason: result.ok ? "" : refusal(result, stopped) };
     if (!result.ok) {
-      queue = []; undo = []; redo = [];
+      queue = []; undo = []; redo = []; settled();
       message(refusal(result, stopped));
     } else message(result.errors.length ? "Instrument X refused a change: " + result.errors[0] : "");
-    if (queue.length) return flush();
+    if (queue.length) { flush(); return outcome; }
     Object.keys(server).forEach(i => tracks[i] = server[i]);
     render();
+    return outcome;
   }
 
   // ---- Adding and removing tracks ----
@@ -134,7 +136,7 @@ const Editor = (() => {
     busy = arranging = false;
     const now = held; held = null;
     if (!result.ok || result.errors.length || !now) {
-      if (!result.ok || to) { undo = []; redo = []; }
+      if (!result.ok || to) { undo = []; redo = []; settled(); }
       if (now) receive(now);
       if (queue.length) flush();
       Object.keys(server).forEach(i => tracks[i] = server[i]);
@@ -144,7 +146,8 @@ const Editor = (() => {
     // Steps to undo on a track that went are kept under its key until it is back.
     const at = result.at, went = op.k === "track-del";
     const place = i => went ? i === at ? op.key : i > at ? i - 1 : i : i === op.key ? at : i >= at ? i + 1 : i;
-    for (const list of [undo, redo]) list.forEach((ops, k) => list[k] = ops.map(o => ({ ...o, i: place(o.i) })));
+    for (const list of [undo, redo]) list.forEach((ops, k) => { list[k] = ops.map(o => ({ ...o, i: place(o.i) })); list[k].change = ops.change; });
+    changes.forEach(c => c.where.forEach(w => w.track = place(w.track)));
     if (!to) { redo = []; to = undo; }
     to.push([{ ...op, i: at }]);
     for (const i in server) if (i >= now.tracks.length) delete server[i];
@@ -231,12 +234,91 @@ const Editor = (() => {
       return arrange(k === "track-del" ? { k: "track-back", key, name } : { k: "track-del", i, key: makeKey(), name, notes: tracks[i].length }, to)
         .then(problem => { message(problem); return problem; });
     }
-    const back = invert(ops);
+    const back = invert(ops), change = back.change = ops.change;
     to.push(back);
+    if (change && !change.kept) { changes = changes.filter(c => c !== change); if (to === undo) changes.push(change); news(); }
     plain();
     const ids = [...new Set(back.map(o => o.i))].map(i => ({ track: i, sel: back.filter(o => o.i === i && o.to).map(o => o.to) }));
     S.track = ids[0].track; S.sel = ids[0].sel; S.others = ids.slice(1);
     apply(back);
+  }
+
+  // ---- Changes by Claude ----
+
+  // Each is one step to undo. Its bars stay marked until the user keeps it or takes it back.
+  let changes = []; // { title, where: [{ track, bars }] }, oldest first
+  const news = () => document.dispatchEvent(new Event("changes"));
+  const settled = () => { changes = []; news(); };
+  const MOST = 500; // notes at once, as the host has only a few seconds to confirm them
+
+  // Waits for the user's own edits to arrive first.
+  async function rest() {
+    for (let k = 0; arranging || busy || queue.length || drag; k++) {
+      if (k === 200) return "Ravel is busy with another change. Try again in a moment.";
+      await new Promise(done => setTimeout(done, 50));
+    }
+    return !attached ? "Ravel shows a pasted score, which can't be changed." : blocked() ? refusal({}, true) : "";
+  }
+
+  // "make" returns the new notes of each track it changes, as [track, notes], from the tracks as they are then.
+  async function propose(title, make) {
+    const problem = await rest();
+    if (problem) return { problem };
+    const ops = make().flatMap(([i, after]) => diff(i, tracks[i], after));
+    if (!ops.length) return { count: 0, errors: [] };
+    if (ops.length > MOST) return { problem: `That changes ${ops.length} notes at once, and Ravel takes up to ${MOST}. Do it in several parts.` };
+    const found = new Map(), ends = Math.max(...ops.flatMap(o => [o.from, o.to]).filter(Boolean).map(n => n[1])), ms = Score.buildMeasures(meta.meters, ends);
+    for (const o of ops) for (const n of [o.from, o.to]) if (n) {
+      if (!found.has(o.i)) found.set(o.i, new Set());
+      found.get(o.i).add(ms.findIndex(m => n[0] < m.end));
+    }
+    const change = ops.change = { title, where: [...found].map(([track, bars]) => ({ track, bars: [...bars].sort((a, b) => a - b) })) };
+    undo.push(ops); redo = []; changes.push(change);
+    alter(ops); queue.push(...ops);
+    const sent = flush();
+    render(); news();
+    if (!S.input && !(pos && pos.playing)) showChange();
+    const { ok, errors, reason } = await sent;
+    if (!ok) return { problem: reason, sent: true };
+    if (errors.length >= ops.length) { undo = undo.filter(o => o !== ops); changes = changes.filter(c => c !== change); news(); draw(); }
+    return { count: ops.length, errors, change };
+  }
+
+  // Takes back the last one, but leaves alone what the user has changed since.
+  async function takeBack() {
+    const problem = await rest(), change = changes[changes.length - 1], step = undo.find(o => o.change === change);
+    if (problem) return { problem };
+    if (!change || !step) return { problem: "There is no change by Claude to take back. The user may have kept or undone it." };
+    const id = n => JSON.stringify([...n.slice(0, 4), n[4].slice().sort(), n[6] === null ? null : Math.round(n[6] * 1000), n[8] ?? null, n[9] ?? null]);
+    const now = {}, ops = [];
+    let left = 0;
+    for (const o of invert(step)) {
+      const notes = now[o.i] || (now[o.i] = (tracks[o.i] || []).slice()), j = o.from ? notes.findIndex(n => id(n) === id(o.from)) : -1;
+      const blocks = o.to && notes.some((n, k) => k !== j && n[2] === o.to[2] && n[0] < o.to[1] && n[1] > o.to[0]
+        && !step.some(s => s.i === o.i && s.to && id(s.to) === id(n))); // the change's own notes go too
+      if (o.from && j < 0 || blocks) { left++; continue; }
+      if (j >= 0) notes.splice(j, 1);
+      if (o.to) notes.push(o.to);
+      ops.push(o);
+    }
+    changes = changes.filter(c => c !== change); news();
+    if (!ops.length) { draw(); return { left, count: 0, errors: [], change }; }
+    if (!left && undo[undo.length - 1] === step) { undo.pop(); redo.push(ops); ops.change = change; }
+    else { undo.push(ops); redo = []; }
+    alter(ops); queue.push(...ops);
+    const sent = flush();
+    render();
+    const { ok, errors, reason } = await sent;
+    return ok ? { left, count: ops.length, errors, change } : { problem: reason };
+  }
+
+  function keepChanges() { changes.forEach(c => c.kept = true); settled(); draw(); }
+
+  // Brings the last one into view.
+  function showChange() {
+    draw();
+    const marks = el("overlay").querySelectorAll(".claude.last");
+    if (marks.length) reveal(marks[0]);
   }
 
   // ---- Editing operations ----
@@ -926,18 +1008,26 @@ const Editor = (() => {
     if (S.mark && !picked()) S.mark = null; // it was removed in Instrument X
     buttons();
     document.dispatchEvent(new Event("selection"));
-    if (!S.on || !view) return;
+    if (!view) return;
     const put = (cls, css) => { const d = document.createElement("div"); d.className = cls; Object.assign(d.style, css); over.append(d); return d; };
-    if (S.bar) for (const system of new Set(layout.map(e => e.system))) {
-      const row = layout.filter(e => e.system === system && e.voice >= S.bar.voice && e.voice <= S.bar.last);
+    const box = (cls, top, low, from, to) => { for (const system of new Set(layout.map(e => e.system))) {
+      const row = layout.filter(e => e.system === system && e.voice >= top && e.voice <= low);
       if (!row.length) continue;
       const staff = row.reduce((a, e) => e.staff.top < a.top ? e.staff : a, row[0].staff), bottom = Math.max(...row.map(e => e.staff.bottom));
       const ms = row.map(e => e.measure), first = Math.min(...ms);
-      const a = Math.max(S.bar.from, first) - first, b = Math.min(S.bar.to, Math.max(...ms)) - first;
+      const a = Math.max(from, first) - first, b = Math.min(to, Math.max(...ms)) - first;
       if (a > b) continue;
       const left = a ? staff.bars[a - 1] : staff.left, right = staff.bars[b] || staff.right, pad = (staff.bottom - staff.top) * 0.4;
-      put("box bar", { left: left + "px", width: right - left + "px", top: staff.top - pad + "px", height: bottom - staff.top + 2 * pad + "px" });
-    }
+      put(cls, { left: left + "px", width: right - left + "px", top: staff.top - pad + "px", height: bottom - staff.top + 2 * pad + "px" });
+    } };
+    const marked = new Set(); // bars that several changes touched are marked once
+    for (const c of changes.slice().reverse()) for (const { track, bars } of c.where) view.voices.forEach((v, k) => {
+      if (!v.tracks.includes(track)) return;
+      const fresh = bars.filter(b => !marked.has(k + "|" + b) && marked.add(k + "|" + b));
+      for (let i = 0, j; i < fresh.length; i = j) { for (j = i + 1; fresh[j] === fresh[j - 1] + 1;) j++; box("claude" + (c === changes[changes.length - 1] ? " last" : ""), k, k, fresh[i], fresh[j - 1]); }
+    });
+    if (!S.on) return;
+    if (S.bar) box("box bar", S.bar.voice, S.bar.last, S.bar.from, S.bar.to);
     const chosen = parts(), pieces = marks.filter(m => m.id === S.mark);
     pieces.forEach(m => m.part && m.part.classList.add("picked"));
     if (pieces.length && !/slur|hairpin|shape/.test(pieces[0].sign.kind)) {
@@ -1278,7 +1368,7 @@ const Editor = (() => {
 
   // Another project: nothing chosen or done in the last one applies to it.
   function opened() {
-    queue = []; undo = []; redo = [];
+    queue = []; undo = []; redo = []; settled();
     drag = pressed = null;
     reset(); moved(); draw();
   }
@@ -1402,5 +1492,5 @@ const Editor = (() => {
     if (box) reveal(box);
   }
 
-  return { selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || queue.length > 0 };
+  return { propose, takeBack, keepChanges, showChange, changes: () => changes, articulations: [...ALL, "trill"], selectBars, get on() { return S.on; }, keyName, draw, lines, select, goTo, selected: () => S.on ? parts() : [], linked, place, measureAt, playFrom, showPlaying, message, moved, holdsBack, addTrack, removeTrack, undo: () => history(undo, redo), received, reset, opened, selection, chosen, reclef, save, blocked, outdated, RESCAN, attached: () => attached, clefFor, groupsFor, spreadFor, keepSpread, keyFor, detach, _state: S, _layout: () => layout, _marks: () => marks, _beams: () => beams, _busy: () => arranging || busy || queue.length > 0 };
 })();
