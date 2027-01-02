@@ -22,7 +22,9 @@ const Editor = (() => {
     "con-sordino": "Con Sordino", "senza-sordino": "Senza Sordino", "cup-mute": "Cup", "stem-mute": "Stem", "straight-mute": "Straight" };
   const ALL = [...COMMON, ...EFFECTS, ...PLAYING, ...MUTES];
 
-  const S = { on: false, input: false, base: 960, dot: false, trip: false, acc: null,
+  const S = { on: false, input: false,
+    roll: false,  // during input, the bar under the pointer is a piano roll
+    base: 960, dot: false, trip: false, acc: null,
     caret: null, layer: 0, sel: [], track: null,
     others: [],   // notes selected on further tracks: { track, sel }
     bar: null,    // selected bars: { voice, last, from, to, anchor }, first and last staff and measure
@@ -760,6 +762,11 @@ const Editor = (() => {
         if (dynamics.length) addMark(voice, dynamics.reduce((a, b) => off(b.e) < off(a.e) ? b : a).s, part, r);
       }
     }
+    for (const part of el("paper").querySelectorAll(".abcjs-staff-extra")) { // clefs, keys and meters
+      const at = k => +(new RegExp("abcjs-" + k + "(\\d+)").exec(part.getAttribute("class")) || [])[1];
+      const staff = drawn[at("v")] && staves[at("l") * view.voices.length + drawn[at("v")].voice];
+      if (staff) (staff.heads = staff.heads || []).push(inStage(part.getBoundingClientRect()).right);
+    }
     for (const s of staves) { s.bars.sort((a, b) => a - b); s.first = Infinity; }
     for (const e of layout) e.staff.first = Math.min(e.staff.first, e.measure);
     timeline = lineUp();
@@ -919,6 +926,7 @@ const Editor = (() => {
   // the notes in it, on the staff where it began.
   function startDrag(event) {
     if (event.button || !view) return;
+    if (rolling()) return pressRoll(event);
     // Editing makes room for more bars, so work out first what was clicked.
     first = !S.on; skipClick = false;
     pressed = S.on ? null : { at: aim(event) };
@@ -969,6 +977,7 @@ const Editor = (() => {
 
   function dragged(event) {
     if (!drag) return;
+    if (drag.roll) return pullRoll(event);
     const o = el("stage").getBoundingClientRect(), x = event.clientX - o.left, y = event.clientY - o.top;
     if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
     drag.moved = true; pressed = null;
@@ -998,6 +1007,7 @@ const Editor = (() => {
   }
 
   function released(event) {
+    if (drag && drag.roll) return dropRoll();
     const done = drag, moved = done && done.moved, opened = first;
     drag = null; first = false;
     // Turning editing on drew the page again under the pointer, and a browser sends no
@@ -1011,7 +1021,7 @@ const Editor = (() => {
   let skipClick = false, first = false; // first: this press turned editing on
 
   function click(event) {
-    if (!S.on || skipClick) return;
+    if (!S.on || skipClick || rolling()) return;
     refresh();
     const at = pressed ? pressed.at : S.input ? locate(event) : aim(event);
     pressed = null; typing = false;
@@ -1132,11 +1142,12 @@ const Editor = (() => {
     }
     // A beam follows the notes it joins, once all of them are selected.
     for (const b of beams) if (b.joins.length && b.joins.every(e => whole.has(e))) tint(b.part, b.joins[0].layer);
-    if (S.input && S.caret) {
+    if (S.input && S.caret && (!rolling() || typing)) {
       const row = line(S.caret.voice);
       const e = row.find(x => x.a <= S.caret.t && S.caret.t < x.b) || row[row.length - 1];
       if (!e) return;
-      const h = e.staff.bottom - e.staff.top, x = spotOf(S.caret.t, e.staff, e.measure) - h * 0.17 - 4;
+      const h = e.staff.bottom - e.staff.top, inRoll = rolling() && rolled && rolled.bar === e.measure && rollStaves(rolled.voice).includes(S.caret.voice);
+      const x = inRoll ? rollX(e.staff, e.measure, S.caret.t) - 1 : spotOf(S.caret.t, e.staff, e.measure) - h * 0.17 - 4;
       const d = put("caret" + COLORS[Math.min(S.layer, 3)], { left: x + "px", top: e.staff.top - 14 + "px", height: e.staff.bottom - e.staff.top + 28 + "px" });
       reveal(d);
     }
@@ -1203,7 +1214,9 @@ const Editor = (() => {
     const over = el("overlay"), stage = el("stage"), color = layer => COLORS[Math.min(layer, 3)];
     over.querySelectorAll(".ghost:not(.moved), .next").forEach(e => e.remove());
     stage.classList.remove("taken");
+    drawRoll();
     if (!S.on || !S.input || !view || !view.visual || drag && drag.moved) return;
+    if (rolling() && !typing) return;
     const ticks = S.base * (S.dot ? 1.5 : 1);
     if (pointer && !typing) {
       const at = locate(pointer), to = landing(at);
@@ -1241,6 +1254,324 @@ const Editor = (() => {
     over.append(d);
   }
 
+  // ---- Piano roll ----
+
+  // During input with S.roll, the bar under the pointer shows its notes as bars, as long as
+  // they sound. They stay on the staff, and the bar keeps its width, so nothing else moves.
+  // rollPlan says what the pointer would change; it is both what is shown and what is done.
+  const rolling = () => S.on && S.input && S.roll;
+  let rolled = null, hidden = ""; // the bar: { voice, bar }
+
+  // Both staves of a grand staff open together, as a pitch decides between them.
+  const rollStaves = k => { const v = view.voices[k]; return v.staves < 2 || v.spread ? [k] : view.voices.map((x, i) => i).filter(i => view.voices[i].part === v.part); };
+  const rollStaff = (k, bar) => layout.find(e => e.voice === k && e.measure === bar)?.staff;
+
+  // Where a bar's time begins and ends. In between, time runs evenly.
+  function rollEdges(staff, bar) {
+    const k = bar - staff.first, h = staff.bottom - staff.top, left = k ? staff.bars[k - 1] : staff.left, right = staff.bars[k] || staff.right;
+    return [Math.max(left, ...(staff.heads || []).filter(x => x > left && x < right).map(x => x + h * 0.25)), right];
+  }
+  function rollX(staff, bar, t) {
+    const [a, b] = rollEdges(staff, bar), m = view.measures[bar];
+    return a + (b - a) * (t - m.start) / (m.end - m.start);
+  }
+  // The finest step: the shortest note shown, the chosen length if that is shorter, or a triplet of it.
+  const rollStep = () => S.trip ? Math.min(480, S.base) * 2 / 3 : Math.min(+el("grid").value, S.base);
+
+  // The staff, bar, pitch and time at a point in the window.
+  function rollAt(event) {
+    const o = el("stage").getBoundingClientRect(), x = event.clientX - o.left, y = event.clientY - o.top;
+    let near = null, best = Infinity;
+    for (const e of layout) {
+      const d = Math.max(e.staff.top - y, y - e.staff.bottom, 0);
+      if (d < best) { best = d; near = e; }
+    }
+    if (!near || best > (near.staff.bottom - near.staff.top) * 1.5) return null;
+    const { staff, voice } = near, bar = barOn(staff, x), m = view.measures[bar], [a, b] = rollEdges(staff, bar);
+    const t = m.start + Math.max(0, Math.min(1, (x - a) / (b - a))) * (m.end - m.start);
+    return { x, y, staff, voice, bar, m, t, step: BOTTOM[view.voices[voice].clef] + Math.round((staff.bottom - y) / ((staff.bottom - staff.top) / 8)) };
+  }
+
+  // The bars open now. While dragging, a note may run on into the next ones.
+  function rollBars() {
+    const to = drag && drag.roll && drag.at ? drag.at.bar : rolled.bar, out = [];
+    for (let b = Math.min(rolled.bar, to); b <= Math.max(rolled.bar, to); b++) if (rollStaff(rolled.voice, b) === rollStaff(rolled.voice, rolled.bar)) out.push(b);
+    return out;
+  }
+
+  // What the pointer would change, as { ops, made }. Nothing is erased, except where the same pitch
+  // would sound twice at once in a track. to is null for a note that goes.
+  function rollPlan() {
+    const ops = [], made = [];
+    if (drag && drag.roll) {
+      const { kind, raw, layer, v } = drag.roll;
+      if (drag.canceled || !drag.at) return { ops, made };
+      const { t, m } = drag.at, unit = rollStep(), snap = (x, by = Math.round) => m.start + by((x - m.start) / unit + (by === Math.floor ? 1e-6 : 0)) * unit;
+      if (kind === "draw") {
+        const from = drag.roll.t, to = drag.moved ? Math.max(from + unit, Math.min(snap(t, Math.floor) + unit, m.end)) : from + length();
+        ops.push(rollNote(v, layer, from, to, drag.roll.pitch, drag.roll.written));
+      } else if (drag.moved) {
+        const by = kind === "body" ? Math.round((t - drag.roll.t) / unit) * unit : snap(t) - raw[kind === "start" ? 0 : 1];
+        const all = parts().flatMap(p => p.sel.map(n => ({ track: p.track, n })));
+        const least = kind === "end" ? by : Math.max(by, -Math.min(...all.map(o => o.n[0]))); // not before the beginning
+        for (const { track, n } of all) {
+          const to = n.slice(), short = Math.min(unit, n[1] - n[0]);
+          if (kind !== "end") to[0] = kind === "body" ? n[0] + least : Math.min(n[0] + least, n[1] - short);
+          if (kind !== "start") to[1] = kind === "body" ? n[1] + least : Math.max(n[1] + by, n[0] + short);
+          if (kind === "body" && drag.steps) {
+            const pitch = pitchAt(stepOf(n[2], n[8]) + drag.steps, null);
+            if (pitch >= 0 && pitch <= 127) { to[2] = pitch; to[8] = null; }
+          }
+          if (to.slice(0, 3).some((x, k) => x !== n[k])) ops.push({ track, from: n, to });
+        }
+      }
+    } else if (pointer && !typing) {
+      const at = rollAt(pointer);
+      if (at && !rollHit(at)) { const to = rollStart(at); if (to) ops.push(rollNote(to.v, to.layer, to.t, to.t + length(), to.pitch, to.written)); }
+    }
+    made.push(...ops);
+    for (const track of new Set(made.map(o => o.track))) {
+      const own = made.filter(o => o.track === track);
+      for (const n of tracks[track]) {
+        if (own.some(o => o.from && same(o.from, n))) continue;
+        const over = own.map(o => o.to).filter(x => x[2] === n[2] && x[0] < n[1] && x[1] > n[0]);
+        if (!over.length) continue;
+        const cut = Math.min(...over.map(x => x[0]));
+        ops.push({ track, from: n, to: cut > n[0] ? [n[0], cut, ...n.slice(2)] : null });
+      }
+      // A voice can't hold notes that overlap in another rhythm, so let the page find them a voice.
+      const v = view.voices.find(v => v.tracks.includes(track)), others = view.voices.filter(x => x.part === v.part).flatMap(x => x.notes);
+      for (const o of own) if (o.to[9]) {
+        const clash = others.some(q => trackOf(v, q.layer) === track && inTrack(v, q.layer) === o.to[9] && !ops.some(p => p.track === track && p.from && same(p.from, q.raw))
+          && q.raw[0] < o.to[1] && q.raw[1] > o.to[0] && (v.most > 2 || q.raw[0] !== o.to[0] || q.raw[1] !== o.to[1]));
+        if (!clash) continue;
+        o.to = [...o.to]; o.to[9] = null;
+        if (!o.from && v.most === 2) o.layer += (o.layer < v.tracks.length ? 1 : -1) * v.tracks.length; // most likely
+      }
+    }
+    return { ops, made };
+  }
+
+  // What a press on an empty place starts, or null outside the range of pitches.
+  function rollStart(at) {
+    const own = view.voices[at.voice], unit = rollStep(), pitch = pitchAt(at.step, S.acc);
+    if (pitch < 0 || pitch > 127) return null;
+    const v = staffFor(own, pitch), cells = Math.ceil((at.m.end - at.m.start) / unit - 1e-6);
+    return { v, layer: holds(own, S.layer) ? S.layer : own.data.slots[0], pitch, written: writtenAs(LETTERS[((at.step % 7) + 7) % 7]),
+      t: at.m.start + Math.min(cells - 1, Math.floor((at.t - at.m.start) / unit + 1e-6)) * unit };
+  }
+  function rollNote(v, layer, from, to, pitch, written) {
+    const track = trackOf(v, layer), before = v.notes.filter(n => n.on < from && trackOf(v, n.layer) === track).pop(); // as loud as the one before it
+    return { track, layer, from: null, to: [from, to, pitch, "", [], -1, before ? before.raw[6] : null, null, written, inTrack(v, layer)] };
+  }
+
+  // The notes of the open bars, with where each goes: several boxes if it runs over a barline.
+  function rollNotes(bars, { ops, made }) {
+    const out = [], first = view.measures[bars[0]].start, end = view.measures[bars[bars.length - 1]].end;
+    const add = (v, layer, raw, source, track) => {
+      if (raw[0] >= end || raw[1] <= first) return;
+      const s = Score.spell(raw[2], view.key, raw[8]), k = view.voices.indexOf(v), staff = rollStaff(k, bars[0]);
+      if (!staff) return;
+      const step = s.octave * 7 + LETTERS.indexOf(s.letter), gap = (staff.bottom - staff.top) / 4;
+      const pieces = bars.map(b => [b, view.measures[b]]).filter(([, m]) => raw[0] < m.end && raw[1] > m.start)
+        .map(([b, m]) => ({ x0: rollX(staff, b, Math.max(raw[0], m.start)), x1: rollX(staff, b, Math.min(raw[1], m.end)) }));
+      out.push({ raw, source, track, layer, v, staff, gap, step, pieces, y: staff.bottom - (step - BOTTOM[v.clef]) * gap / 2, h: gap * 0.94,
+        sign: s.alter === Score.keyAlter(s.letter, view.key) ? "" : { "-2": "𝄫", "-1": "♭", 0: "♮", 1: "♯", 2: "𝄪" }[s.alter],
+        begins: raw[0] >= first, ends: raw[1] <= end });
+    };
+    for (const k of rollStaves(rolled.voice)) {
+      const v = view.voices[k];
+      for (const q of v.notes) {
+        const track = trackOf(v, q.layer), op = ops.find(o => o.track === track && o.from && same(o.from, q.raw));
+        if (op ? !op.to : q.on >= end || q.off <= first) continue;
+        const raw = op ? op.to : q.raw;
+        add(made.includes(op) ? staffFor(v, raw[2]) : v, q.layer, raw, q.raw, track);
+      }
+    }
+    for (const o of ops) if (!o.from) { add(staffFor(view.voices[rolled.voice], o.to[2]), o.layer, o.to, null, o.track); }
+    // Notes a step apart, or on the same line, such as F and F sharp, are made thinner to fit.
+    for (const a of out) {
+      const beside = out.filter(b => b !== a && b.staff === a.staff && b.raw[0] < a.raw[1] && b.raw[1] > a.raw[0] && Math.abs(b.step - a.step) < 2);
+      if (beside.length) a.h = a.gap * 0.46;
+      const level = beside.filter(b => b.step === a.step);
+      if (level.length) a.lift = level.some(b => b.raw[2] > a.raw[2] || b.raw[2] === a.raw[2] && b.layer < a.layer) ? 0.25 : -0.25;
+    }
+    for (const a of out) if (a.lift) a.y += a.lift * a.gap;
+    return out;
+  }
+
+  // The note at a point, and which part of it: its start, its end or its body.
+  function rollHit(at) {
+    if (!rolled || at.bar !== rolled.bar || !rollStaves(rolled.voice).includes(at.voice)) return null;
+    let best = null;
+    for (const n of rollNotes([at.bar], { ops: [], made: [] })) {
+      const { x0, x1 } = n.pieces[0], w = x1 - x0, dx = Math.max(x0 - at.x, at.x - x1, 0), dy = Math.abs(at.y - n.y);
+      // The middle of the next step is free, so that a second can be written there.
+      if (dx > (n.ends && at.x > x1 ? 3 : 0) || dy > n.h * (n.h < n.gap / 2 ? 0.5 : 0.38)) continue;
+      const part = n.ends && x1 - at.x < Math.min(7, w * 0.35) ? "end" : n.begins && w > 20 && at.x - x0 < Math.min(6, w * 0.25) ? "start" : "body";
+      const off = dx * 10 + dy;
+      if (!best || off < best.off) best = { raw: n.raw, track: n.track, layer: n.layer, part, off };
+    }
+    return best;
+  }
+
+  function pressRoll(event) {
+    refresh(); typing = false; message("");
+    pointer = { clientX: event.clientX, clientY: event.clientY };
+    const at = rollAt(pointer);
+    if (!at) return;
+    rolled = { voice: at.voice, bar: at.bar };
+    const hit = rollHit(at), before = parts(), more = event.shiftKey || adds(event);
+    plain();
+    if (!hit) {
+      if (more) { choose([], before); return draw(); }
+      const to = rollStart(at);
+      if (!to) return;
+      S.sel = []; S.layer = to.layer;
+      drag = { x: at.x, y: at.y, moved: false, at, roll: { kind: "draw", ...to } };
+      return draw();
+    }
+    const on = before.some(p => p.track === hit.track && p.sel.some(n => same(n, hit.raw)));
+    if (more && on) choose([], before.map(p => p.track === hit.track ? { ...p, sel: p.sel.filter(n => !same(n, hit.raw)) } : p).filter(p => p.sel.length));
+    else choose([hit], more || on ? before : []);
+    S.layer = hit.layer;
+    S.caret = { voice: at.voice, t: hit.raw[0] };
+    if (!more) drag = { x: at.x, y: at.y, moved: false, at, steps: 0, roll: { kind: hit.part, raw: hit.raw, track: hit.track, t: at.t, alone: on } };
+    draw();
+  }
+
+  function pullRoll(event) {
+    event.preventDefault();
+    const page = el("desk"); // keep going past the window's edge
+    if (event.clientX > page.clientWidth - 40) page.scrollLeft += 24; else if (event.clientX < 40) page.scrollLeft -= 24;
+    const o = el("stage").getBoundingClientRect(), staff = rollStaff(rolled.voice, rolled.bar);
+    if (!drag.moved && Math.hypot(event.clientX - o.left - drag.x, event.clientY - o.top - drag.y) < 4) return;
+    drag.moved = true;
+    // Time is read along the staff where the drag began, however far up or down the pointer goes.
+    const at = rollAt({ clientX: event.clientX, clientY: o.top + (staff.top + staff.bottom) / 2 });
+    if (at) drag.at = at;
+    if (drag.roll.kind === "body") drag.steps = Math.round((drag.y - (event.clientY - o.top)) / ((staff.bottom - staff.top) / 8));
+    pointer = { clientX: event.clientX, clientY: event.clientY };
+    preview();
+  }
+
+  function dropRoll() {
+    const { ops, made } = rollPlan(), { kind, raw, track, alone, v } = drag.roll, moved = drag.moved, canceled = drag.canceled;
+    drag = null;
+    if (canceled) return draw();
+    if (!ops.length) { if (alone && !moved) choose([{ track, raw }]); return draw(); } // a click on one of several takes it alone
+    const was = rollStaff(rolled.voice, rolled.bar), left = was && rollX(was, rolled.bar, view.measures[rolled.bar].start);
+    batch = [];
+    for (const i of new Set(ops.map(o => o.track))) {
+      const own = ops.filter(o => o.track === i);
+      commit(i, [...tracks[i].map(n => { const o = own.find(o => o.from && same(o.from, n)); return o ? o.to : n; }).filter(Boolean), ...own.filter(o => !o.from).map(o => o.to)]);
+    }
+    const all = batch; batch = null;
+    choose(made.map(o => ({ track: o.track, raw: o.to })));
+    if (kind === "draw") { S.caret = { voice: view.voices.indexOf(v), t: made[0].to[1] }; S.acc = null; }
+    if (rollStep() < +el("grid").value && S.base < +el("grid").value) Settings.change("grid", String(S.base));
+    if (all.length) { undo.push(all); redo = []; send(all); }
+    render();
+    // More notes make a bar wider. Keep its start where it was, and the pointer in it.
+    const now = rolled && rollStaff(rolled.voice, rolled.bar);
+    if (now && was) el("desk").scrollLeft += rollX(now, rolled.bar, view.measures[rolled.bar].start) - left;
+  }
+
+  // Hides what is engraved in the open bars.
+  function hideRolled(bars) {
+    el("paper").querySelectorAll(".rolled").forEach(e => e.classList.remove("rolled"));
+    if (!bars.length) return;
+    const open = rollStaves(rolled.voice), first = rollStaff(rolled.voice, rolled.bar).first;
+    view.voices.flatMap((v, k) => v.data.slots.map(() => k)).forEach((k, voice) => {
+      if (!open.includes(k)) return;
+      for (const b of bars) el("paper").querySelectorAll(`.abcjs-mm${b}.abcjs-v${voice}:is(.abcjs-note, .abcjs-rest, .abcjs-beam-elem, .abcjs-triplet)`).forEach(e => e.classList.add("rolled"));
+      // Ties go too, and slurs that lie within the bars.
+      const line = layout.find(e => e.measure === bars[0]).system;
+      for (const e of el("paper").querySelectorAll(`.abcjs-slur.abcjs-l${line}.abcjs-v${voice}`)) {
+        const [, a, b] = /start-m(\d+).*end-m(\d+)/.exec(e.getAttribute("class")) || [], on = k => bars.includes(+k + first);
+        if (a !== undefined && (e.matches(".abcjs-tie") ? on(a) || on(b) : on(a) && on(b))) e.classList.add("rolled");
+      }
+    });
+  }
+
+  function drawRoll() {
+    const over = el("overlay"), stage = el("stage");
+    over.querySelectorAll(".roll, .size").forEach(e => e.remove());
+    stage.classList.remove("stretch", "held");
+    const at = rolling() && view && view.visual && pointer && !(drag && drag.roll) ? rollAt(pointer) : null;
+    if (at) rolled = { voice: at.voice, bar: at.bar };
+    if (rolled && (!view || !view.voices[rolled.voice] || !rollStaff(rolled.voice, rolled.bar))) rolled = null;
+    if (!rolling() || !rolled) { if (hidden) { hidden = ""; hideRolled([]); } return; }
+    const bars = rollBars(), key = [rolled.voice, ...bars].join();
+    // A new drawing of the score starts with everything showing.
+    if (key !== hidden || !el("paper").querySelector(".rolled")) { hidden = key; hideRolled(bars); }
+
+    const plan = rollPlan(), notes = rollNotes(bars, plan), hit = at && !typing && rollHit(at), unit = rollStep();
+    if (drag && drag.roll) stage.classList.add(drag.roll.kind === "body" ? "held" : "stretch");
+    else if (hit) stage.classList.add(hit.part === "body" ? "taken" : "stretch");
+    const box = document.createElement("div"), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const make = (tag, attributes, into = svg) => { const e = document.createElementNS(svg.namespaceURI, tag); for (const k in attributes) e.setAttribute(k, attributes[k]); into.append(e); return e; };
+    box.className = "roll"; box.append(svg);
+    for (const k of rollStaves(rolled.voice)) {
+      const staff = rollStaff(k, bars[0]), gap = (staff.bottom - staff.top) / 4, own = notes.filter(n => n.staff === staff);
+      const top = Math.min(staff.top - gap * 1.5, ...own.map(n => n.y - gap)), bottom = Math.max(staff.bottom + gap * 1.5, ...own.map(n => n.y + gap));
+      for (const b of bars) {
+        const m = view.measures[b], [x0, x1] = rollEdges(staff, b), beat = 3840 / m.den, wide = (x1 - x0) * unit / (m.end - m.start);
+        make("rect", { class: "ground", x: x0, y: top, width: x1 - x0, height: bottom - top, rx: 3 });
+        const lines = (by, cls) => { for (let t = m.start + by; t < m.end - 1; t += by) if (cls === "beat" || Math.abs((t - m.start) / beat - Math.round((t - m.start) / beat)) > 1e-6) { const x = rollX(staff, b, t); make("line", { class: cls, x1: x, x2: x, y1: top, y2: bottom }); } };
+        if (wide >= 4) lines(unit, "cell");
+        lines(beat, "beat");
+      }
+      for (const n of own) for (const p of n.pieces)
+        for (let s = n.step < BOTTOM[n.v.clef] ? BOTTOM[n.v.clef] - 2 : BOTTOM[n.v.clef] + 10; n.step < BOTTOM[n.v.clef] ? s >= n.step : s <= n.step; s += n.step < BOTTOM[n.v.clef] ? -2 : 2) {
+          const y = staff.bottom - (s - BOTTOM[n.v.clef]) * gap / 2;
+          make("line", { class: "ledger", x1: p.x0 - gap * 0.3, x2: p.x1 + gap * 0.3, y1: y, y2: y });
+        }
+    }
+    const chosen = parts();
+    for (const n of notes) {
+      const fresh = plan.made.some(o => o.to === n.raw), on = fresh && drag || n.source && chosen.some(p => p.track === n.track && p.sel.some(s => same(s, n.source)));
+      const g = make("g", { class: (fresh && !drag ? "coming" : on ? "on" : "") + COLORS[Math.min(n.layer, 3)] }), r = n.h * 0.28;
+      n.pieces.forEach((p, k) => {
+        // An end that runs over a barline is a point, so it doesn't look like the end of the note.
+        const a = p.x0 + 0.7, b = Math.max(a + 2, p.x1 - 0.7), t = n.y - n.h / 2, d = n.y + n.h / 2, tip = Math.min(n.h * 0.6, (b - a) / 3);
+        const from = k || !n.begins, to = k < n.pieces.length - 1 || !n.ends, c = Math.min(r, (b - a) / 3);
+        make("path", { class: "long", d: (from ? `M${a} ${t}L${a + tip} ${n.y}L${a} ${d}` : `M${a + c} ${t}Q${a} ${t} ${a} ${t + c}V${d - c}Q${a} ${d} ${a + c} ${d}`)
+          + (to ? `H${b - tip}L${b} ${n.y}L${b - tip} ${t}Z` : `H${b - c}Q${b} ${d} ${b} ${d - c}V${t + c}Q${b} ${t} ${b - c} ${t}Z`) }, g);
+      });
+      if (!n.sign) continue;
+      const { x0, x1 } = n.pieces[0], inside = x1 - x0 > n.gap * 1.5;
+      make("text", { class: "sign", x: inside ? x0 + n.gap * 0.75 : (x0 + x1) / 2, y: inside ? n.y : n.y - n.gap * 1.25, "font-size": n.gap * 1.7, "stroke-width": n.gap * 0.3 }, g).textContent = n.sign;
+    }
+    over.append(box);
+    if (drag && drag.roll && drag.roll.kind !== "body" && plan.made.length) {
+      const o = plan.made.find(o => !o.from || same(o.from, drag.roll.raw)), n = o && notes.find(n => n.raw === o.to);
+      if (n) drawSize(n, over);
+    }
+  }
+
+  // While a length changes, a tag beside the note shows it in notation.
+  function drawSize(n, over) {
+    const gap = n.gap * 0.8, pad = gap * 0.7, list = [];
+    let left = n.raw[1] - n.raw[0];
+    const third = Math.abs(left / 120 - Math.round(left / 120)) > 0.02, sizes = LENGTHS.flatMap(l => third ? [l[1]] : [l[1] * 1.5, l[1]]).filter(t => t >= 120 && t <= 3840);
+    while (left > 20 && list.length < 5) { const t = sizes.find(t => t * (third ? 2 / 3 : 1) <= left + 2); if (!t) break; list.push(t); left -= t * (third ? 2 / 3 : 1); }
+    if (!list.length) return;
+    const d = document.createElement("div"), all = list.map(t => shapeOfNote(34, "treble", t, null, "up"));
+    const top = Math.min(...all.map(s => s.top)) - (third ? 2.2 : 0), low = Math.max(...all.map(s => s.bottom)) + (all.length > 1 ? 0.8 : 0), height = (low - top) * gap + 2 * pad;
+    let x = pad;
+    d.className = "size" + COLORS[Math.min(n.layer, 3)];
+    const spots = all.map(s => { const at = x - s.left * gap; x = at + s.right * gap + gap * 0.9; drawNote(d, s, at, pad - top * gap, gap, third); return at; });
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), y = pad + (all[0].head + 0.8 - top) * gap;
+    spots.slice(1).forEach((b, k) => { // ties
+      const p = document.createElementNS(svg.namespaceURI, "path"), a = spots[k], mid = (a + b) / 2;
+      p.setAttribute("d", `M${a} ${y}Q${mid} ${y + gap} ${b} ${y}Q${mid} ${y + gap * 0.6} ${a} ${y}`); svg.append(p);
+    });
+    d.append(svg);
+    Object.assign(d.style, { left: n.pieces[n.pieces.length - 1].x1 + 6 + "px", top: n.y - height - n.gap + "px", width: x - gap * 0.9 + pad + "px", height: height + "px" });
+    over.append(d);
+  }
+
   // Which way a drawn note's stem goes.
   function stemOf(e) {
     const s = e.svg.querySelector(".abcjs-stem").getBoundingClientRect(), h = e.svg.querySelector(".abcjs-notehead").getBoundingClientRect();
@@ -1260,7 +1591,9 @@ const Editor = (() => {
     pointer = on ? { clientX: event.clientX, clientY: event.clientY } : null;
     if (was && pointer && was.clientX === pointer.clientX && was.clientY === pointer.clientY) return; // the page moved, not the pointer
     if (!was && !pointer) return;
-    if (S.input) { typing = false; refresh(); preview(); }
+    if (!S.input) return;
+    const typed = typing; typing = false; refresh();
+    if (rolling() && typed) draw(); else preview(); // takes the caret away
   }
 
   // ---- Icons: 20x20, drawn with the current text color ----
@@ -1280,6 +1613,7 @@ const Editor = (() => {
     trip: icon('<path d="M3 9V6h4M17 9V6h-4"/><text class="f" stroke="none" x="10" y="9.5" text-anchor="middle" font-size="9" font-weight="700">3</text>' +
       [4, 10, 16].map(x => `<circle class="f" cx="${x}" cy="15" r="1.5"/>`).join("")),
     rest: icon('<path d="M8 3l4 4.6L9.2 11l3.6 4c-3-1-4.6.6-2.6 2.6" stroke-width="1.9"/>'),
+    roll: icon('<path d="M2 4.500h16M2 10h16M2 15.500h16" stroke-width=".9"/><path class="f" stroke="none" d="M3 11h5.500v3.400H3zM8.500 5.600h4v3.400h-4zM12.500 11H18v3.400h-5.500z"/>'),
     edit: icon('<path d="M4 16l.8-3.4L13.6 3.8l2.6 2.6-8.8 8.8L4 16z"/>'),
     del: icon('<path d="M4 6h12M8 6V4h4v2M5.500 6l.8 10h7.400l.8-10M8.500 9v4.500M11.500 9v4.500"/>'),
     all: icon('<path d="M3.500 6V3.500H6M14 3.500h2.500V6M16.500 14v2.500H14M6 16.500H3.500V14"/><path class="f" d="M7 7h6v6H7z" stroke="none"/>'),
@@ -1427,7 +1761,8 @@ const Editor = (() => {
     group("home", "Output", "", button("print", "Print", "", printScore, look));
     group("home", "Help", "", button("help", "Shortcuts", "", () => el("help").togglePopover(), look));
 
-    group("input", "Input", "", button("input", "Note input", "N", toggleInput, big));
+    group("input", "Input", "", button("input", "Note input", "N", () => toggleInput(), big),
+      button("roll", "Piano roll", "R", toggleRoll, big));
     group("input", "Note length", "", ...LENGTHS.map(([name, ticks, key]) => button("len" + ticks, name, key, () => setLength(ticks), big)));
     group("input", "Rhythm", "", button("dot", "Dotted", ".", () => { S.dot = !S.dot; S.trip = false; resize(); draw(); }, big),
       button("trip", "Triplet", "T", () => { S.trip = !S.trip; S.dot = false; resize(); draw(); }, big),
@@ -1480,7 +1815,7 @@ const Editor = (() => {
 
   function buttons() {
     const press = (id, on) => controls[id].setAttribute("aria-pressed", String(!!on));
-    press("input", S.input);
+    press("input", S.input && !S.roll); press("roll", rolling());
     LENGTHS.forEach(([, t]) => press("len" + t, S.base === t));
     const layers = S.input || !view ? [] : view.voices.flatMap(v => v.notes.filter(q => parts().some(p => p.track === trackOf(v, q.layer) && p.sel.some(n => same(n, q.raw)))).map(q => q.layer));
     [0, 1, 2, 3].forEach(k => press("voice" + (k + 1), layers.length ? layers.every(l => l === k) : S.layer === k));
@@ -1535,8 +1870,11 @@ const Editor = (() => {
     draw();
   }
 
-  function toggleInput() {
-    S.input = !S.input;
+  // N and R each turn their own way of writing on, or off again.
+  const toggleRoll = () => toggleInput(true);
+  function toggleInput(roll = false) {
+    S.input = !S.input || S.roll !== roll;
+    S.roll = roll; rolled = null;
     if (S.input) { if (S.bar) S.sel = []; plain(); }
     if (S.input && !S.caret && view) S.caret = { voice: 0, t: 0 };
     draw();
@@ -1644,6 +1982,7 @@ const Editor = (() => {
     const erases = /^(Backspace|Delete)$/.test(e.key) && e.target.matches("select, [type=checkbox], [type=radio]");
     if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName) && !erases || arranging || document.querySelector("dialog[open]")) return;
     const cmd = e.metaKey || e.ctrlKey, k = e.key;
+    if (drag && drag.roll) { if (k === "Escape") { drag.canceled = true; draw(); } return e.preventDefault(); }
     if (drag && drag.note && drag.moved) { // Esc puts the note back; other keys wait
       if (k === "Escape") { drag.note.canceled = true; drag.note.steps = 0; draw(); }
       return e.preventDefault();
@@ -1667,6 +2006,7 @@ const Editor = (() => {
     else if (k === "=") accidental(0);
     else if (k === ".") controls.dot.onclick();
     else if (/^[nN]$/.test(k)) toggleInput();
+    else if (/^[rR]$/.test(k)) toggleRoll();
     else if (/^[tT]$/.test(k)) controls.trip.onclick();
     else if (/^[a-gA-G]$/.test(k)) {
       if (!S.input) message("Press N to start note input.");

@@ -54,6 +54,11 @@ addEventListener("load", async () => {
   $("desk").scrollLeft = 0; await shot("select");
   key("Escape"); $("b-edit").click(); await sleep(200);
 
+  $("tab-input").click(); $("b-edit").click(); await sleep(200); key("r");
+  const last = staff(3);
+  $("stage").dispatchEvent(new MouseEvent("mousemove", { clientX: o().left + last.bars[2] + 24, clientY: o().top + last.bottom, bubbles: true }));
+  await shot("roll"); key("r"); $("b-edit").click(); await sleep(200);
+
   // Four horns, on a staff of their own each pair.
   SCORE[2].push("-:4 | F#3:4 | G3:3( A3:1 | A3:4 | A3:2 A3:2 | B3:2( G3:2 | A3:4 | A3:4", "-:4 | B2:2 F#2:2 | G2:4 | A2:4 | D3:2 D3:2 | G2:4 | A2:4 | D3:4");
   load(); SCORE.forEach((_, i) => { if (i !== 2) delete tracks[i]; }); meta.tracks = [meta.tracks[2]]; tracks = { 0: tracks[2] }; meta.tracks[0].i = 0;

@@ -218,6 +218,17 @@
   #overlay .next { box-sizing: border-box; color: #2557d6; background: #fff; border: 1.5px solid; border-radius: 5px 5px 5px 0; }
   #overlay :is(.ghost, .next).second { color: #1f8f4e; } #overlay :is(.ghost, .next).third { color: #b8620f; } #overlay :is(.ghost, .next).fourth { color: #a8328c; }
   #overlay :is(.ghost, .next) svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; fill: currentColor; font: italic 600 10px var(--serif); }
+  /* The bar that is a piano roll: what is engraved there gives way to bars as long as the notes. */
+  #stage:not(.zooming) #paper .rolled { visibility: hidden; }
+  #overlay .roll { inset: 0; } #stage.stretch { cursor: ew-resize; } #stage.held { cursor: grabbing; }
+  #overlay .roll svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; color: #2557d6; }
+  .roll .second { color: #1f8f4e; } .roll .third { color: #b8620f; } .roll .fourth { color: #a8328c; }
+  .roll .ground { fill: #2557d60d; } .roll .beat { stroke: #5b6b8a; stroke-opacity: .5; } .roll .cell { stroke: #5b6b8a; stroke-opacity: .2; } .roll .ledger { stroke: #16181d; stroke-opacity: .6; }
+  .roll .long { fill: color-mix(in srgb, currentColor 38%, #fff); stroke: currentColor; } .roll .on .long { fill: currentColor; }
+  .roll .coming { opacity: .55; } .roll .coming .long { stroke-dasharray: 3 2; }
+  .roll .sign { fill: #16181d; stroke: #fff; paint-order: stroke; stroke-linejoin: round; font-weight: 600; text-anchor: middle; dominant-baseline: central; } .roll .on .sign { fill: #fff; stroke: currentColor; }
+  #overlay .size { color: #2557d6; background: #fff; border: 1.5px solid; border-radius: 5px; }
+  #overlay .size svg { position: absolute; left: 0; top: 0; overflow: visible; fill: currentColor; font: italic 600 10px var(--serif); }
   [aria-pressed=true] .sign { color: inherit; }
   #message { position: fixed; z-index: 3; bottom: 24px; left: 50%; transform: translateX(-50%); max-width: min(620px, 90vw);
     padding: 11px 18px; border-radius: 10px; background: #23262d; color: #fff; box-shadow: 0 8px 28px #0005; }
@@ -284,6 +295,7 @@
   <h2>Editing shortcuts</h2>
   <dl>
     <dt>N</dt><dd>Note input on or off</dd>
+    <dt>R</dt><dd>Piano roll on or off: the bar under the pointer shows notes as bars. Drag to draw one, drag an end to change its length, drag its middle to move it</dd>
     <dt>A–G</dt><dd>Enter a note</dd>
     <dt>Shift+A–G</dt><dd>Add to the chord</dd>
     <dt>0</dt><dd>Enter a rest</dd>

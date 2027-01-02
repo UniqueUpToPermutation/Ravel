@@ -30,6 +30,13 @@ Then transpose it, change its rhythm, or add articulations, dynamics and hairpin
 
 ![Two bars of horns and violins selected, each voice in its own color, under the Notations buttons](docs/select.png)
 
+### Draw notes as bars
+
+Press **R**, and the bar under the pointer becomes a piano roll on its staff. Drag to draw a note as long as you like,
+drag an end to change its length, or its middle to move it. The other bars stay as notation.
+
+![A bar of the violin part as a piano roll, in the middle of the score](docs/roll.png)
+
 ### Voices where they belong
 
 Staves are in the order of an orchestral score, whatever the order of the tracks. Violin I and Violin II each have
@@ -105,6 +112,7 @@ On Windows, use Ctrl for Cmd and Alt for Option. **Home > Shortcuts** lists them
 | P | Play from the selection |
 | I | Add or remove instruments |
 | N | Turn note input on or off |
+| R | Turn the piano roll on or off |
 | A–G | Write a note; add Shift to add it to the chord |
 | 2–7 | Note length, from a 32nd to a whole note |
 | Option+1 to 4 | Choose a voice |

@@ -78,6 +78,11 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   typing, as a tag on the caret. It and `click` both use `locate` and `landing`, so what is
   shown is what gets written; keep it that way. Times come from `spotOf`, never from where a
   rest is drawn, as whole-bar rests stand mid-bar.
+- Piano roll (R, `S.roll` during `S.input`): the bar under the pointer, on one staff, is drawn as bars in the overlay and its
+  engraving is hidden (`.rolled`). It never changes the layout, so the score stays still, and time runs evenly only inside that bar.
+  `rollPlan` says what the pointer would do, and is both shown and carried out; keep it that way. Drawing over other notes erases
+  nothing but the same pitch; a note that overlaps in another rhythm loses its chosen voice, so that the page finds one.
+  Every altered note shows its sign there, whatever came before it in the bar.
 - Dragging a note (`dragNote`, `drawMove`) draws only the moving notes, in the overlay, and edits
   once on release through `move`, as redrawing a long orchestral score takes most of a second.
 - A press that turns editing on draws the page again, so the browser sends no click for it:
