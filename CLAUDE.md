@@ -152,6 +152,7 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
   `settings {was,piece,tracks:[{i,was,settings}]}`; `was` is the id it replaces, or null.
   `track-new {name,like?,likeName?}`, `track-del {i,key,name,notes}` and `track-back {key}` are sent alone; the ack's `at` is the
   track's number. `like` is a track to copy without its notes. `meta.arrange` says whether the host can do this.
+  `explore` is answered with a `found` message, which must hold no music or names.
 - `meta.protocol` is 2. The page sends nothing to an older panel and asks for a Rescan.
 - Articulations have our own names (`pizzicato`, `sul-tasto`); `ARTICULATIONS` in the
   panel translates them. Never use a host's names in `web/`, except on the buttons.
@@ -167,6 +168,8 @@ Claude app ── stdio, MCP ──> ravel --mcp ── private socket ──> D
 - Bundle id `com.dreamtonics.instx.pro`. After changing the script, choose Rescan.
 - The panel script doesn't run until the scripts tab has been shown (seen by the user). The
   docs give no autostart, so the app asks for it.
+- A new track says "Select an instrument…" until the user does (seen by the user). `explore` lists the functions scripts
+  really have, for **Shortcuts > Troubleshooting**, as the docs leave some out.
 - Scripts can add, copy, name and remove tracks, but the docs show no way to choose a track's instrument, nor its place in
   the list. Copies keep the voice in Synthesizer V, so `track-new` copies a track of the same instrument if there is one.
 - Notes can't be added to a track's main group; they go in library groups with an
@@ -212,7 +215,7 @@ Not yet confirmed in the real Instrument X:
 - a real note edit, Play, articulations, dynamics and swells
 - whether settings, chosen voices and accidentals survive saving and reopening a project
 
-- adding and removing tracks: whether a copy keeps its instrument, what a new track plays, and whether a removed one comes back whole
+- adding and removing tracks: whether a copy keeps its instrument, and whether a removed one comes back whole
 - Claude through the real Claude app, and installing `Ravel.mcpb`
 - the conversation in the window with a signed-in Claude Code
 

@@ -226,6 +226,7 @@ fn main() {
                 Some("chat-end") => chat.end(),
                 Some("chat-help") => chat::help(),
                 Some("open") => link.open(),
+                Some("show") => process::show(),
                 Some("relaunch") => link.relaunch(),
                 Some("print") => drop(proxy.send_event(Task::Print)),
                 Some("log") if cfg!(debug_assertions) => println!("{}", message["text"].as_str().unwrap_or("")),

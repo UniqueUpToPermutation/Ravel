@@ -10,7 +10,7 @@ function getClientInfo() {
     "name": SCRIPT_TITLE,
     "category": "Utilities",
     "author": "Local",
-    "versionNumber": 6,
+    "versionNumber": 7,
     "minEditorVersion": 65537,
     "type": "SidePanelSection"
   };
@@ -246,6 +246,7 @@ function readMeta() {
     "t": "meta",
     "protocol": 2, // 2: our own articulation names, and settings
     "storage": typeof project.setScriptData == "function",
+    "explore": true,
     "arrange": typeof project.addTrack == "function" && typeof project.removeTrack == "function",
     "settings": readSettings(project),
     "file": String(project.getFileName() || "").split(/[\/\\]/).pop(),
@@ -459,8 +460,59 @@ function arrange(op) {
   return at;
 }
 
+// ---- What scripts can do here ----
+
+// Instrument X has functions that its documentation leaves out. This lists what is
+// there, to find a way to choose a track's instrument. It changes nothing, and leaves
+// out notes, lyrics and the names of tracks and files.
+function namesIn(thing) {
+  var names = [], seen = {}, owner = thing;
+  function note(name) { if(!seen.hasOwnProperty(name)) { seen[name] = true; names.push(name); } }
+  try { for(var key in thing) note(key); } catch(e) { }
+  for(var depth = 0; owner && owner !== Object.prototype && owner !== Function.prototype && depth < 8; depth ++) {
+    try { Object.getOwnPropertyNames(owner).forEach(note); } catch(e) { }
+    try { owner = Object.getPrototypeOf(owner); } catch(e) { owner = null; }
+  }
+  return names.sort();
+}
+
+function describe(get) {
+  try {
+    var text = JSON.stringify(get());
+    return text === undefined ? "nothing" : text.slice(0, 1500);
+  } catch(e) {
+    return "error: " + e;
+  }
+}
+
+function explore() {
+  var project = SV.getProject(), editor = SV.getMainEditor(), things = { "SV": SV, "project": project, "editor": editor }, values = {};
+  function look(name, get) { try { things[name] = get(); } catch(e) { values[name] = "error: " + e; } }
+  look("arrangement", function() { return SV.getArrangement(); });
+  look("arrangementSelection", function() { return SV.getArrangement().getSelection(); });
+  look("track", function() { return project.getTrack(0); });
+  look("reference", function() { return project.getTrack(0).getGroupReference(0); });
+  look("group", function() { return project.getTrack(0).getGroupReference(0).getTarget(); });
+  look("mixer", function() { return project.getTrack(0).getMixer(); });
+  var functions = {};
+  for(var name in things) functions[name] = namesIn(things[name]);
+  // Reads what has to do with instruments, for the first tracks: some have one and some don't.
+  function read(label, thing) {
+    namesIn(thing).forEach(function(name) {
+      if(/^(get|is|has).*(voice|instrument|database|singer|sound|timbre|library|vendor|product)/i.test(name) && typeof thing[name] == "function" && !thing[name].length)
+        values[label + "." + name] = describe(function() { return thing[name](); });
+    });
+  }
+  read("SV", SV); read("project", project); read("editor", editor);
+  for(var i = 0; i < Math.min(8, project.getNumTracks()); i ++) {
+    read("track" + i, project.getTrack(i));
+    read("track" + i + ".reference", project.getTrack(i).getGroupReference(0));
+  }
+  return { "t": "found", "host": SV.getHostInfo(), "functions": functions, "values": values };
+}
+
 function applyOp(op) {
-  if(op.k == "read") return;
+  if(op.k == "read" || op.k == "explore") return;
   if(op.k == "settings") return writeSettings(op);
   if(op.k == "play") {
     if(typeof op.at == "number") {
@@ -524,7 +576,8 @@ function answer(touched, ops) {
   var meta = readMeta(), out = frame(meta);
   out += frame({ "t": "link", "allow": allowEditing, "clipboard": "readable" });
   for(var j = 0; j < ops.length; j ++)
-    if(ops[j].k == "read")
+    if(ops[j].k == "explore") out += frame(explore());
+    else if(ops[j].k == "read")
       for(var i = 0; i < meta.tracks.length; i ++) touched[i] = true;
   for(var t in touched) out += frame(readTrack(Number(t)));
   return out;
@@ -573,6 +626,7 @@ function checkForEdits() {
         } else {
           if(settings || at !== null) sendIfChanged("meta", readMeta());
           for(var t in touched) sendIfChanged("track" + t, readTrack(Number(t)));
+          for(var p = 0; p < batch.ops.length; p ++) if(batch.ops[p].k == "explore") SV.print(frame(explore()));
           SV.print(ack);
         }
       }

@@ -16,6 +16,13 @@ pub fn instrument_x() -> Option<i32> {
     })
 }
 
+/// Brings it to the front, as clicking it in the Dock does.
+pub fn show() {
+    if !config::hidden() && instrument_x().is_some() {
+        let _ = std::process::Command::new("/usr/bin/open").arg("-a").arg(config::app_path()).spawn();
+    }
+}
+
 /// Asks it to quit as if the user had, so it can offer to save first.
 pub fn ask_to_quit() {
     if let Some(app) = instrument_x().and_then(NSRunningApplication::runningApplicationWithProcessIdentifier) {
