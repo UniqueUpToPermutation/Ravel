@@ -93,6 +93,7 @@
   #help { width: 400px; max-height: calc(100vh - 165px); overflow: auto; }
   #help h2 { margin: 0 0 10px; font-size: 14px; }
   #help dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; }
+  #foundtitle { margin-top: 18px !important; } #help p { margin: 0 0 9px; color: var(--soft); } #help textarea { width: 100%; margin-bottom: 7px; font: 11px/1.4 ui-monospace, monospace; }
   #help dt { font-weight: 600; white-space: nowrap; } #help dd { margin: 0; color: var(--soft); }
 
   /* Moved by dragging with the right button and zoomed with the wheel. */
@@ -276,6 +277,10 @@
     <dt>Scroll wheel</dt><dd>Zoom in or out at the pointer</dd>
     <dt>Esc</dt><dd>Stop input or clear the selection</dd>
   </dl>
+  <h2 id="foundtitle">Troubleshooting</h2>
+  <p>Lists what Instrument X lets scripts do, to paste to Claude. It holds none of your music.</p>
+  <textarea id="found" readonly rows="3" aria-labelledby="foundtitle" hidden></textarea>
+  <button type="button" id="explore" class="outlined">List script functions</button>
 </div>
 <div id="menu" popover="manual" role="menu" aria-label="Bar"><button type="button" role="menuitem" id="playhere">Play from here</button></div>
 <div id="harmony" role="group" aria-label="Harmony"></div>
@@ -328,6 +333,7 @@ function receive(msg) {
     $("name").textContent = $("name").title = scoreTitle();
   }
   if (msg.t === "link") return Editor.linked(msg);
+  if (msg.t === "found") { found = msg; return; }
   if (msg.t === "diag") return console.log("Instrument X reports", msg);
   if (msg.t === "track" && !Editor.received(msg)) return;
   if (msg.t === "track") Instruments.update(false);
@@ -692,6 +698,23 @@ addEventListener("paste", e => {
   found.forEach(m => receive(JSON.parse(m[1])));
   setStatus("Pasted score", "live");
 });
+// What scripts can do in the host, for finding out about functions that its documentation leaves out.
+// The first click asks; the second copies, as copying is only allowed right after a click.
+let found = null;
+$("explore").onclick = async () => {
+  const box = $("found"), b = $("explore");
+  if (!box.hidden) {
+    box.select();
+    b.textContent = document.execCommand("copy") ? "Copied" : "Press " + Editor.keyName("Cmd+C") + " to copy";
+    return;
+  }
+  found = null; b.disabled = true;
+  const result = meta && meta.explore && !Editor.blocked() ? await Transport.edit([{ k: "explore" }]) : {};
+  b.disabled = false;
+  if (!found) { b.textContent = meta && !meta.explore ? "Choose Rescan in Instrument X, then click again" : result.reason || "Instrument X didn't answer. Try again"; return; }
+  box.value = JSON.stringify(found); box.hidden = false;
+  b.textContent = "Copy"; b.scrollIntoView({ block: "nearest" });
+};
 // How we're connected decides what the corner of the window offers.
 const MODES = {
   opening: ["Opening Instrument X…", "wait"],

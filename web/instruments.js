@@ -2,8 +2,8 @@
 // is made at once and is one step to undo, notes and all.
 //
 // A host may not let Ravel choose which instrument a track plays. A new track gets
-// the sound of one that is already there for the same instrument; for others the
-// user chooses it in the host, and the window says so.
+// the sound of one that is already there for the same instrument, if that has one; for
+// others the user chooses it in the host, and the window says so and leads there.
 const Instruments = (() => {
   const FAMILIES = {
     Strings: ["Violin", "Viola", "Cello", "Double Bass"],
@@ -12,7 +12,7 @@ const Instruments = (() => {
     Saxophones: ["Alto Saxophone", "Tenor Saxophone"]
   };
   const ALSO = { "french horn": "horn", "contrabass": "double bass", "string bass": "double bass", "violoncello": "cello", "alto sax": "alto saxophone", "tenor sax": "tenor saxophone" };
-  const SOUND = '<svg class="i" viewBox="0 0 20 20" role="img" aria-label="Plays at once"><path class="f" d="M3 8v4h3l4 3.500v-11L6 8z"/><path d="M13 7.500a3.500 3.500 0 010 5M15.300 5a7 7 0 010 10"/></svg>';
+  const SOUND = '<svg class="i" viewBox="0 0 20 20" role="img" aria-label="Copies the sound of yours"><path class="f" d="M3 8v4h3l4 3.500v-11L6 8z"/><path d="M13 7.500a3.500 3.500 0 010 5M15.300 5a7 7 0 010 10"/></svg>';
   const box = document.getElementById("instruments");
   let working = false, steps = 0, mute = [], said = "", problem = false, added = null;
 
@@ -47,7 +47,7 @@ const Instruments = (() => {
     return run(() => Editor.addTrack(name, like), () => {
       steps++; added = name;
       if (quiet) mute.push(name);
-      return `Added ${name}` + (quiet ? "." : `, with the sound of ${from}.`);
+      return `Added ${name}` + (quiet ? "." : ` as a copy of ${from}, so it has the same sound.`);
     });
   }
 
@@ -82,7 +82,7 @@ const Instruments = (() => {
         const b = button("+ " + name, "", () => add(name)), ready = sources(name).filter(i => !silentTrack(i));
         b.setAttribute("aria-label", "Add " + name);
         if (ready.length) b.insertAdjacentHTML("beforeend", SOUND);
-        b.title = ready.length ? "Gets the sound of " + nameOf(ready[0]) : "You choose its sound in Instrument X";
+        b.title = ready.length ? "Copies the sound of " + nameOf(ready[0]) : "You choose its sound in Instrument X";
         row.append(b);
       }
       left.append(make("h4", family), row);
@@ -93,7 +93,7 @@ const Instruments = (() => {
     form.onsubmit = e => { e.preventDefault(); const name = other.value.trim(); if (name && !working) { other.value = ""; add(name); } };
     const hint = make("p", "", "hint");
     hint.innerHTML = SOUND;
-    hint.append(" plays at once, with the sound of the one you have. For the others, choose the sound in Instrument X.");
+    hint.append(" copies the sound of the one you have, if you chose one. For the others, choose the sound in Instrument X.");
     left.append(make("h4", "Another instrument"), form, hint);
 
     const list = make("ul"), all = order();
@@ -110,10 +110,12 @@ const Instruments = (() => {
     panes.append(left, right);
 
     const foot = make("footer"), silent = mute.filter(name => meta.tracks.some(t => t.name === name));
-    const ask = silent.length ? ` In Instrument X, choose the sound of ${new Intl.ListFormat("en").format(silent)}.` : "";
+    const ask = silent.length ? ` Now choose the sound of ${new Intl.ListFormat("en").format(silent)} in Instrument X.` : "";
     const status = make("p", working ? "Working…" : said + (problem ? "" : ask), problem && !working ? "problem" : "");
     status.setAttribute("role", "status");
-    foot.append(status, button("Undo", "outlined", back, !steps), Object.assign(button("Done", "main", () => box.close()), { disabled: false }));
+    foot.append(status, button("Undo", "outlined", back, !steps));
+    if (silent.length) foot.append(button("Go to Instrument X", "outlined", () => { box.close(); Transport.ask("show"); }));
+    foot.append(Object.assign(button("Done", "main", () => box.close()), { disabled: false }));
     box.replaceChildren(title, panes, foot);
     [left, right].forEach((s, k) => s.scrollTop = scrolled[k] || 0);
     const fresh = list.querySelector(".new");
@@ -138,6 +140,12 @@ const Instruments = (() => {
     if (another) { steps = 0; mute = []; said = ""; added = null; }
     if (!working && !box.contains(document.activeElement?.closest("input"))) draw();
   }
+
+  // Ready to write for the instrument that was added last.
+  box.addEventListener("close", () => {
+    const at = added === null || !meta ? -1 : meta.tracks.findLastIndex(t => t.name === added);
+    if (at >= 0) Editor.goTo(at);
+  });
 
   return { open, update };
 })();

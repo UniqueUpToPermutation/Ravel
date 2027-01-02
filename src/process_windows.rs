@@ -62,6 +62,30 @@ unsafe extern "system" fn close_if_owned(window: HWND, pid: LPARAM) -> BOOL {
     1
 }
 
+unsafe extern "system" fn raise_if_owned(window: HWND, pid: LPARAM) -> BOOL {
+    let mut owner = 0;
+    unsafe {
+        GetWindowThreadProcessId(window, &mut owner);
+        if owner != pid as u32 || IsWindowVisible(window) == 0 || !GetWindow(window, GW_OWNER).is_null() {
+            return 1;
+        }
+        if IsIconic(window) != 0 {
+            ShowWindow(window, SW_RESTORE);
+        }
+        SetForegroundWindow(window);
+    }
+    0 // found it, so stop looking
+}
+
+/// Brings it to the front.
+pub fn show() {
+    if !config::hidden()
+        && let Some(pid) = instrument_x()
+    {
+        unsafe { EnumWindows(Some(raise_if_owned), pid as LPARAM) };
+    }
+}
+
 /// Asks it to quit as if the user had, so it can offer to save first.
 pub fn ask_to_quit() {
     if let Some(pid) = instrument_x() {
