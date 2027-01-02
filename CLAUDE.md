@@ -92,7 +92,8 @@ Instrument X ── panel/RavelPanel.js ── prints frames ──> holder (src
   corrects is `readings` in the piece's settings, with a checksum that shows when the notes changed.
 - Harmony staves: `Reduction.reduce` takes the chords from `Harmony` and gives each chord's pitches once, and the
   dissonances: notes outside the chord, and sevenths. Each is followed in its own track to where it resolves, or to
-  another track that takes over at the same moment (a dashed arrow). `tests/reduction.js` has a passage for each kind.
+  another track that takes over at the same moment (a dashed arrow). `clashes` are the tritones and augmented fifths
+  inside a chord, which get a bracket; both notes count as dissonances. `tests/reduction.js` has a passage for each kind.
   `staves.js` draws its own SVG, with glyphs taken from abcjs, at the times and places of `Editor.lines()`, so it never
   touches the score's layout. In panorama it is pinned in `#staves` and as large as the score; `Staves.fit` finds
   the zoom at which both fit. In pages `Numerals.makeRoom` leaves room for it. Arrows stop beside notes, never on them.

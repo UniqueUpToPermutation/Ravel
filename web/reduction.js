@@ -2,9 +2,12 @@
 // Times are in ticks, 960 per quarter.
 //
 //   Reduction.reduce({ tracks: [{ id, name, notes }], meters, grid, triplets, chords })   chords as Harmony finds them
-//     -> { chords: [{ from, to, heads: [head] }], dissonances, rest: [head] }
+//     -> { chords: [{ from, to, heads: [head] }], dissonances, clashes: [{ t, low, high }], rest: [head] }
 //   head        { t, p, alter, of: [{ track, raw }] }, a pitch and every note that plays it there
-//   dissonance  a head with { chord: index, kind, resolved, ways: [{ t, p, track, other, before, after }] }
+//   dissonance  a head with { chord: index, kind, resolved, inside, against, ways: [{ t, p, track, other, before, after }] }
+// Chords have dissonances of their own: sevenths, and two notes a tritone or an augmented fifth apart. A clash
+// joins such a pair, and against is the other pitch. They stand with the chord (inside), or if the seventh
+// comes later, both notes stand where it comes. Then the chord's heads have the other note as well.
 // A way is where one track takes the note: t and p are null if it doesn't resolve, before and after
 // are the pitches around it, and other is set where another track has the resolution.
 // It may resolve into another dissonance, which then has its own way on. rest is every other note.
@@ -140,11 +143,60 @@
       const h = head(odd, part.t, part, { chord: part.c, ways: [] });
       h.ways.push(explain(part));
     }
-    const list = [...odd.values()];
+
+    // The pairs inside a chord that pull apart. Each note goes on by step when the chord changes, or the new chord takes it in.
+    const clashes = [];
+    const pairs = c => c.members.flatMap((a, i) => c.members.slice(i + 1).flatMap(b => {
+      const d = (b.pc - a.pc + 12) % 12;
+      return d === 6 ? [[a.role, b.role, "tritone"]] : d === 8 && c.quality === "augmented" && a.role === "root" ? [[a.role, b.role, "augmented"]] : [];
+    }));
+    function leave(part, kind, up) {
+      const { n, p } = part, change = endOf(part.c), list = n.line.notes, back = nearest(around(n, false), p);
+      const way = { track: n.line.track, before: part.held ? p : back ? back.p : null, after: null, t: null, p: null, other: null, kind };
+      const go = (x, t) => ({ ...way, t, p: x.p, after: x.p });
+      if (n.parts.some(x => x.t === change && x.calm)) return go(n, change);
+      let next = [], when = null;
+      for (let i = first(list, n.on); i < list.length && list[i].on <= change + Q; i++) {
+        const x = list[i], t = Math.max(x.on, change);
+        if (x === n || x.off <= change || when !== null && t > when) continue;
+        if (when === null || t < when) { when = t; next = []; }
+        next.push(x);
+      }
+      const x = next.find(x => x.p === p) || by(next.filter(x => step(x.p - p)), x => Math.abs(x.p - p - up));
+      if (x) return go(x, when);
+      way.after = (nearest(next, p) || {}).p ?? null;
+      return elsewhere(way, p, change, step);
+    }
+    chords.forEach((c, i) => {
+      if (group[i] !== i || c.root === null) return;
+      const parts = [], done = new Set();
+      for (let k = i; group[k] === i; k++) parts.push(...inChord[k].filter(a => a.role));
+      for (let k = i; group[k] === i; k++) for (const [lower, upper, kind] of pairs(chords[k])) {
+        const a = parts.filter(x => x.role === lower), b = parts.filter(x => x.role === upper);
+        if (!a.length || !b.length || done.has(lower + upper)) continue;
+        done.add(lower + upper);
+        const t = b[0].calm ? c.from : Math.min(...b.map(x => x.t)), there = b.filter(x => x.calm || x.t === t);
+        const mark = (list, others, up) => {
+          const near = p => nearest(others, p).p, last = new Map();
+          for (const x of list) {
+            const h = x.calm ? head(odd, t, x, { chord: k, ways: [] }) : odd.get(key(t, x.p));
+            if (!h) continue;
+            h.against = near(x.p);
+            if (x.calm) { const id = x.n.line.track + "/" + x.p, was = last.get(id); if (!was || x.t >= was.x.t) last.set(id, { h, x }); }
+          }
+          for (const { h, x } of last.values()) h.ways.push(leave(x, kind, up));
+        };
+        mark(a, there, 1); mark(there, a, kind === "augmented" ? 1 : -1);
+        const low = by(a, x => Math.abs(x.p - nearest(there, x.p).p)).p, high = nearest(there, low).p;
+        clashes.push({ t, low: Math.min(low, high), high: Math.max(low, high) });
+      }
+    });
+    const list = [...odd.values()].sort((a, b) => a.t - b.t || a.p - b.p);
     for (const h of list) {
       h.ways.sort((a, b) => (a.t === null) - (b.t === null));
       h.resolved = h.ways[0].t !== null;
       h.kind = h.ways[0].kind;
+      h.inside = ["seventh", "ninth", "tritone", "augmented"].includes(h.kind) && h.t === chords[group[h.chord]].from;
     }
     const out = [];
     chords.forEach((c, i) => {
@@ -155,7 +207,7 @@
     });
     const rest = new Map();
     for (const a of all) if (!a.held && !odd.has(key(a.t, a.p))) head(rest, a.t, a);
-    return { chords: out, dissonances: list, rest: [...rest.values()].sort((a, b) => a.t - b.t || a.p - b.p) };
+    return { chords: out, dissonances: list, clashes, rest: [...rest.values()].sort((a, b) => a.t - b.t || a.p - b.p) };
   }
 
   root.Reduction = { reduce };

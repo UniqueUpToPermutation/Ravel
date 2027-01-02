@@ -33,9 +33,14 @@ addEventListener("load", async () => {
   check("selected in the score", Editor.selected().length === 1 && Editor.selected()[0].sel[0][0] === 960 && q("#paper .chosen").length > 0);
   check("and in the staves", at(1, 77).e.classList.contains("chosen"));
   log($("dissonance").textContent); $("dissonance").hidePopover();
+  // The dominant seventh: the tritone is in color, with a bracket and two arrows.
+  tracks[1].filter(n => n[0] === 12 * 960).forEach(n => { if (n[2] === 62) n[2] = 65; }); render(); await sleep(400);
+  const pair = [59, 65].map(p => at(12, p));
+  check("a tritone in the chord", q("#staves .clash").length === 1 && pair.every(h => h && h.e.classList.contains("odd") && h.h.inside));
+  click(pair[0].e); await sleep(200); log($("dissonance").textContent); $("dissonance").hidePopover();
   const few = Staves.heads.length; await set("everynote", true); give(); await sleep(300); check("every note adds more", Staves.heads.length > few);
   await set("resolutions", false); check("no arrows", !q("#staves .tip").length);
-  await set("dissonances", false); check("no dissonances", !q("#staves .odd").length);
+  await set("dissonances", false); check("no dissonances", !q("#staves .odd, #staves .clash").length);
   await set("resolutions", true); await set("dissonances", true); await set("everynote", false);
   $("choosetracks").click(); $("harmonytracks").querySelectorAll("input")[0].click(); $("harmonytracks").hidePopover(); await settle(); await until(() => meta.tracks[0].settings && meta.tracks[0].settings.apart);
   check("a track left out", Staves.heads.every(h => h.h.of.every(o => o.track !== 0)));
